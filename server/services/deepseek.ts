@@ -96,5 +96,5 @@ async function callDeepSeekWithFallback(model: string, label: string, options: D
 }
 
 export function callDeepSeek(options: DeepSeekChatOptions): Promise<string> {
-  return callDeepSeekWithFallback('deepseek-v4-flash', 'DeepSeek', options);
+  return callDeepSeekWithFallback('deepseek-flash', 'DeepSeek', options);
 }
