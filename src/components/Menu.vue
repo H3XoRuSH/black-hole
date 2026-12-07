@@ -203,9 +203,20 @@
     <!-- Footer -->
     <footer class="mt-12 pb-6 text-gray-500 dark:text-gray-400 text-xs text-center flex flex-col items-center space-y-1">
       <p>© 2026 Gab Samonte.</p>
-      <button @click="openBugReport" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition cursor-pointer underline text-[11px] font-medium">
-        Report a Bug
-      </button>
+      <div class="flex items-center space-x-2 text-[11px] font-medium">
+        <button @click="openBugReport" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition cursor-pointer underline">
+          Report a Bug
+        </button>
+        <span aria-hidden="true">·</span>
+        <a
+          href="https://ko-fi.com/gabsamonte"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hover:text-indigo-600 dark:hover:text-indigo-400 transition cursor-pointer underline"
+        >
+          Support on Ko-fi
+        </a>
+      </div>
     </footer>
   </div>
 </template>
