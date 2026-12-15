@@ -22,7 +22,7 @@ const routes: Array<RouteRecordRaw> = [
     path: '/offline',
     name: 'Offline',
     component: Offline,
-    meta: { title: 'Offline - Gab\'s Arcade' },
+    meta: { title: 'Offline - Gab\'s Arcade', robots: 'noindex, nofollow' },
   },
   {
     path: '/menu',
@@ -232,6 +232,18 @@ const router = createRouter({
 
 router.afterEach((to) => {
   document.title = (to.meta.title as string) || 'Gab\'s Arcade';
+
+  let robotsMeta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+  if (to.meta.robots) {
+    if (!robotsMeta) {
+      robotsMeta = document.createElement('meta');
+      robotsMeta.name = 'robots';
+      document.head.appendChild(robotsMeta);
+    }
+    robotsMeta.content = to.meta.robots as string;
+  } else if (robotsMeta) {
+    robotsMeta.remove();
+  }
 });
 
 export default router;

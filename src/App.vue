@@ -1,6 +1,6 @@
 <template>
   <div data-barba="wrapper" class="h-dvh md:h-screen bg-neo-bg bg-neo-grid text-neo-text overflow-hidden flex flex-col min-h-0 font-sans">
-    <div v-if="isInitialLoading" class="flex-grow flex flex-col items-center justify-center select-none">
+    <div v-if="showInitialLoader" class="flex-grow flex flex-col items-center justify-center select-none">
       <div class="flex flex-col items-center space-y-6 animate-scale-in">
         <div class="relative w-36 h-36 flex items-center justify-center">
           <div class="absolute inset-0 rounded-full border-4 border-t-indigo-600 border-r-indigo-600/30 dark:border-t-indigo-400 dark:border-r-indigo-400/30 border-b-transparent border-l-transparent animate-spin"></div>
@@ -18,6 +18,13 @@
       </div>
     </div>
     <div v-else ref="scrollContainer" class="flex-grow flex flex-col min-h-0 overflow-y-auto overflow-x-hidden">
+      <div
+        v-if="connectionStatus === 'offline' && $route.path === '/menu'"
+        class="w-full bg-amber-100 dark:bg-amber-950/60 border-b-2 border-neo-border px-4 py-2 text-center text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-200 flex items-center justify-center gap-2 shrink-0"
+      >
+        <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+        <span>Waking up the game server... Rooms will be ready in a moment.</span>
+      </div>
       <router-view
         v-slot="{ Component, route }"
         :socket="socket"
@@ -68,7 +75,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, onMounted, watch, nextTick } from 'vue';
+import { defineComponent, computed, onMounted, watch, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { useSocket } from './composables/useSocket.js';
 import { initBarba, onTransitionLeave, onTransitionEnter } from './utils/barbaTransitions.js';
@@ -82,7 +89,12 @@ export default defineComponent({
     const router = useRouter() as any;
     const socketState = useSocket(router);
 
-    watch(socketState.isInitialLoading, (loading) => {
+    const showInitialLoader = computed(() => {
+      const path = router.currentRoute.value.path;
+      return socketState.isInitialLoading.value && path !== '/menu' && path !== '/';
+    });
+
+    watch(showInitialLoader, (loading) => {
       if (!loading) {
         nextTick(() => {
           initBarba(router);
@@ -91,7 +103,7 @@ export default defineComponent({
     });
 
     onMounted(() => {
-      if (!socketState.isInitialLoading.value) {
+      if (!showInitialLoader.value) {
         nextTick(() => {
           initBarba(router);
         });
@@ -100,6 +112,7 @@ export default defineComponent({
 
     return {
       ...socketState,
+      showInitialLoader,
       onTransitionLeave,
       onTransitionEnter,
     };
@@ -109,11 +122,17 @@ export default defineComponent({
       const isLobby = to.path.endsWith('/lobby');
       const isGame = to.path.includes('/game/');
       const isOffline = to.path === '/offline';
+      if ((isLobby || isGame) && this.connectionStatus === 'offline') {
+        this.$router.push('/offline');
+        return;
+      }
       if (!isLobby && !isGame && !isOffline) {
         sessionStorage.removeItem('roomData');
         this.roomKey = '';
         this.player = null;
-        this.connectionStatus = '';
+        if (this.connectionStatus !== 'offline') {
+          this.connectionStatus = '';
+        }
       }
       this.$nextTick(() => {
         if (this.$refs.scrollContainer) {

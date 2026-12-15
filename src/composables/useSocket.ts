@@ -72,12 +72,17 @@ export function useSocket(router: any) {
 
     if (!socket.value) return;
 
-    // Start a 2-second timer to check if we connect. If not, redirect to /offline
+    const isMenuRoute = () => {
+      const path = router.currentRoute.value.path;
+      return path === '/' || path === '/menu';
+    };
+
+    // Start a 2-second timer to check if we connect. If not, mark offline (redirect non-menu routes to /offline)
     offlineTimeout = setTimeout(() => {
       if (socket.value && !socket.value.connected) {
         isInitialLoading.value = false;
         connectionStatus.value = 'offline';
-        if (router.currentRoute.value.path !== '/offline') {
+        if (!isMenuRoute() && router.currentRoute.value.path !== '/offline') {
           router.push('/offline');
         }
       }
@@ -122,7 +127,7 @@ export function useSocket(router: any) {
     socket.value.on('connect_error', () => {
       isInitialLoading.value = false;
       connectionStatus.value = 'offline';
-      if (router.currentRoute.value.path !== '/offline') {
+      if (!isMenuRoute() && router.currentRoute.value.path !== '/offline') {
         router.push('/offline');
       }
     });
@@ -131,7 +136,7 @@ export function useSocket(router: any) {
       console.log('Socket disconnected:', reason);
       if (reason === 'io server disconnect' || reason === 'transport close' || reason === 'transport error') {
         connectionStatus.value = 'offline';
-        if (router.currentRoute.value.path !== '/offline') {
+        if (!isMenuRoute() && router.currentRoute.value.path !== '/offline') {
           const { showToast } = useToast();
           showToast('Connection lost! Trying to reconnect...', 'error');
           router.push('/offline');
