@@ -20,6 +20,7 @@
     <div v-else ref="scrollContainer" class="flex-grow flex flex-col min-h-0 overflow-y-auto overflow-x-hidden">
       <div
         v-if="connectionStatus === 'offline' && $route.path === '/menu'"
+        data-nosnippet
         class="w-full bg-amber-100 dark:bg-amber-950/60 border-b-2 border-neo-border px-4 py-2 text-center text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-200 flex items-center justify-center gap-2 shrink-0"
       >
         <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
