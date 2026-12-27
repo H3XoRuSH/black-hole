@@ -117,31 +117,22 @@
             />
           </g>
 
-          <!-- Snakes -->
-          <g v-for="(snake, index) in renderedSnakes" :key="'snake-' + index">
-            <!-- Snake tongue -->
-            <path
-              :d="snake.tongue"
-              stroke="#dc2626" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round"
-              fill="none"
-            />
-            <!-- Snake body outline -->
-            <path
-              :d="snake.path"
-              stroke="var(--color-neo-border)" stroke-width="2"
-              fill="none" stroke-linecap="round" stroke-linejoin="round"
-            />
-            <!-- Snake body inner core -->
-            <path
-              :d="snake.path"
-              stroke="#ef4444" stroke-width="1"
-              fill="none" stroke-linecap="round" stroke-linejoin="round"
-            />
-            <!-- Snake head -->
-            <circle
-              :cx="snake.head.x" :cy="snake.head.y"
-              r="1.35" fill="#dc2626" stroke="var(--color-neo-border)" stroke-width="0.55"
-            />
+          <!-- Draw heads last so crossing snakes never hide a face. -->
+          <g stroke="#271923" stroke-width="0.45" stroke-linejoin="round" fill="#f43f36">
+            <g v-for="snake in renderedSnakes" :key="snake.head" :transform="snake.transform">
+              <path :d="snake.body" />
+              <path :d="snake.markings" fill="#ffe58a" stroke="none" />
+            </g>
+            <g v-for="snake in renderedSnakes" :key="'head-' + snake.head" :transform="snake.transform">
+              <path d="M-1.9 0 H-3.25 L-4.15 -0.65 M-3.25 0 L-4.15 0.65"
+                stroke="#c20f38" stroke-linecap="round" fill="none"
+              />
+              <path d="M1.6 -0.85 C2.4 -2.65 0 -2.5 -1.65 -1.35 Q-3 0 -1.65 1.35 C0 2.5 2.4 2.65 1.6 0.85" />
+              <g v-for="side in [-1, 1]" :key="side" :transform="`scale(1 ${side})`">
+                <circle cx="-0.45" cy="1.12" r="0.79" fill="white" stroke-width="0.24" />
+                <circle cx="-0.65" cy="1.07" r="0.42" fill="#18111c" stroke="none" />
+              </g>
+            </g>
           </g>
         </svg>
 
@@ -462,66 +453,42 @@ export default defineComponent({
       });
       return list;
     },
-    renderedSnakes(): any[] {
-      const list: any[] = [];
-      Object.entries(this.gameState.snakes || {}).forEach(([hStr, tStr]) => {
-        const head = Number(hStr);
-        const tail = Number(tStr);
+    renderedSnakes() {
+      return Object.entries(this.gameState.snakes || {}).map(([head, tail]) => {
+        const start = this.getCellCoords(Number(head));
+        const end = this.getCellCoords(Number(tail));
+        const dx = end.x - start.x;
+        const dy = end.y - start.y;
+        // Work in ten units per square, with the tail along the local x-axis.
+        const scale = 10 / this.gameState.gridSize;
+        const length = Math.hypot(dx, dy) / scale;
+        const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+        const transform = `translate(${start.x} ${start.y}) rotate(${angle}) scale(${scale})`;
+        const waves = Math.max(1.5, length / 19);
+        const amplitude = Math.min(2.8, length * 0.09);
+        const offset = (t: number) => amplitude * Math.sin(Math.PI * t) * Math.sin(2 * Math.PI * waves * t);
 
-        const c1 = this.getCellCoords(head);
-        const c2 = this.getCellCoords(tail);
-
-        const dx = c2.x - c1.x;
-        const dy = c2.y - c1.y;
-        const len = Math.sqrt(dx * dx + dy * dy);
-        if (len === 0) return;
-
-        const px = -dy / len;
-        const py = dx / len;
-
-        // Sample points to draw a sinusoidal wavy path
-        const samplesCount = 18;
-        let pathStr = `M ${c1.x} ${c1.y}`;
-        for (let i = 1; i <= samplesCount; i++) {
-          const t = i / samplesCount;
-          const lx = c1.x + dx * t;
-          const ly = c1.y + dy * t;
-
-          // Wave offset
-          const amplitude = Math.min(2.8, len * 0.08) * Math.sin(t * Math.PI);
-          const offset = amplitude * Math.sin(t * Math.PI * 3.5);
-          const wx = lx + px * offset;
-          const wy = ly + py * offset;
-
-          pathStr += ` L ${wx} ${wy}`;
+        // Trace both edges, narrowing the last third to a point.
+        const upper = [];
+        const lower = [];
+        const steps = Math.ceil(waves * 32);
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const x = length * t;
+          const y = offset(t);
+          const radius = 1.07 * Math.min(1, (1 - t) * 3);
+          upper.push(`${x} ${y - radius}`);
+          lower.push(`${x} ${y + radius}`);
         }
+        const body = `M${upper.join(' L')} L${lower.reverse().join(' L')} Z`;
 
-        // Direction vector for the head (pointing away from tail)
-        const hx = -dx / len;
-        const hy = -dy / len;
-        const tx = -hy; // perpendicular vector
-        const ty = hx;
-
-        // Calculate minimalist forked tongue path
-        const r = 1.35; // head radius
-        const startX = c1.x + hx * r;
-        const startY = c1.y + hy * r;
-        const midX = c1.x + hx * (r + 1.0);
-        const midY = c1.y + hy * (r + 1.0);
-        const tip1X = c1.x + hx * (r + 1.6) + tx * 0.5;
-        const tip1Y = c1.y + hy * (r + 1.6) + ty * 0.5;
-        const tip2X = c1.x + hx * (r + 1.6) - tx * 0.5;
-        const tip2Y = c1.y + hy * (r + 1.6) - ty * 0.5;
-        const tonguePath = `M ${startX} ${startY} L ${midX} ${midY} M ${midX} ${midY} L ${tip1X} ${tip1Y} M ${midX} ${midY} L ${tip2X} ${tip2Y}`;
-
-        list.push({
-          path: pathStr,
-          head: c1,
-          tail: c2,
-          tongue: tonguePath,
-        });
+        let markings = '';
+        for (let x = 3.5; x < length * 0.78; x += 3.2) {
+          const y = offset(x / length);
+          markings += `M${x - 0.95} ${offset((x - 0.95) / length)} L${x} ${y - 0.68} L${x + 0.95} ${offset((x + 0.95) / length)} L${x} ${y + 0.68} Z`;
+        }
+        return { head, transform, body, markings };
       });
-      return list;
     },
   },
   methods: {
