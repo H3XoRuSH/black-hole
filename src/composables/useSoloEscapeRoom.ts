@@ -193,6 +193,9 @@ export function useSoloEscapeRoom() {
       return { ok: false, message: 'Location not found.' };
     }
     selectedLocationId.value = locId;
+    if (!gameState.value.visitedLocations.includes(locId)) {
+      gameState.value.visitedLocations = [...gameState.value.visitedLocations, locId];
+    }
     gameState.value.playerNodePaths[SOLO_PLAYER_ID] = [];
     persist();
     return { ok: true };

@@ -10,17 +10,36 @@ const data: EscapeRoomData = {
     {
       id: 'the-crypt',
       name: 'The Crypt',
-      description: 'A vaulted stone chamber smelling of wet earth and melted wax. Your overturned coffin rests in the centre — its lid split open, a tarnished silver mirror set into the inner face. Three other coffins stand sealed along the far wall: one bears a silver plaque reading LEENA, another marked OTTO, and the largest carries a corroded bronze plaque reading ALDRIC with Roman numeral dates. On a stone altar in the alcove, a small music box stands open, its mechanism winding slowly down.',
+      description: 'Vaulted stone bathed in eerie blue sconce light. Your overturned coffin, Aldric\'s sealed bier, a stone altar with an open music box, and a barred stairwell door line the chamber.',
+      sceneImage: 'the-bloodline/the-crypt',
+      hotspots: [
+        { nodeId: 'crypt-coffin', label: 'Overturned Coffin', x: 2, y: 57, w: 22, h: 38 },
+        { nodeId: 'crypt-aldric', label: 'Aldric\'s Coffin', x: 25, y: 46, w: 25, h: 35 },
+        { nodeId: 'crypt-altar', label: 'Stone Altar', x: 52, y: 40, w: 20, h: 40 },
+        { nodeId: 'crypt-library-door', label: 'Library Door', x: 77, y: 19, w: 19, h: 66, leadsToLocationId: 'the-library', leadsToLabel: 'Enter Library →' },
+      ],
     },
     {
       id: 'the-library',
       name: 'The Dark Library',
-      description: 'Shelves of leather-bound volumes rise from floor to ceiling. Candles guttered to stubs throw unsteady orange light. A carved stone cipher-table is mounted on the far wall, its surface scored into a lettered grid. Bolted to the floor below it, four ornate candle holders each bear a small number scratched into the base. On the opposite wall, five oil portraits of vampire elders hang in gilded frames; the century of each elder\'s death is inscribed in the lower corner. A reading desk sits near the east wall, four heavy tomes left open on its surface, each with a ribbon marking a page.',
+      description: 'Guttering candles light towering shelves, a carved stone cipher-table, five gilded portraits, an open reading desk, and a serpent-ringed archway.',
+      sceneImage: 'the-bloodline/the-library',
+      hotspots: [
+        { nodeId: 'library-cipher-table', label: 'Cipher Table', x: 2, y: 33, w: 25, h: 59 },
+        { nodeId: 'library-portraits', label: 'Portrait Gallery', x: 28, y: 31, w: 19, h: 59 },
+        { nodeId: 'library-desk', label: 'Reading Desk', x: 48, y: 59, w: 29, h: 34 },
+        { nodeId: 'library-throne-door', label: 'Throne Room Door', x: 78, y: 25, w: 20, h: 63, leadsToLocationId: 'the-throne-room', leadsToLabel: 'Enter Throne Room →' },
+      ],
     },
     {
       id: 'the-throne-room',
       name: 'The Throne Room',
-      description: 'A cavernous hall of black marble. A throne of carved bone sits on a raised dais at the far end. Above it, chiselled directly into the stone, is the family genealogy — five names branching outward from a single ancestor at the crown. A wax-sealed scroll rests on the throne\'s armrest. Beyond the throne, the exit gate stands sealed, its lock glowing a faint and patient red.',
+      description: 'A black marble hall washed in pale pre-dawn light. An empty bone throne stands beneath the chiselled family tree; beyond it, the exit gate glows crimson.',
+      sceneImage: 'the-bloodline/the-throne-room',
+      hotspots: [
+        { nodeId: 'throne-bone', label: 'Bone Throne', x: 7, y: 4, w: 38, h: 92 },
+        { nodeId: 'throne-exit-seal', label: 'Exit Gate', x: 61, y: 6, w: 31, h: 83 },
+      ],
     },
   ],
   nodes: [
@@ -32,6 +51,7 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Overturned Coffin',
       narrative: 'You sit up and brush the splinters from your coat. The overturned coffin — your coffin — rests in the centre of the vaulted stone chamber. Scratched into the inside face of the lid, beside a tarnished silver mirror, is a crude sequence of angular letters: E T A G. They face you squarely, as though waiting to be read. Something about them is wrong.',
+      shortNarrative: 'Your overturned coffin lies split open. Scratched inside the lid beside a tarnished silver mirror: E T A G.',
       children: ['crypt-mirror'],
     },
     {
@@ -41,8 +61,15 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Mirror Inscription',
       narrative: 'The tarnished mirror set into the coffin lid catches the inscription from the opposite angle. A vampire casts no reflection — perhaps that is why the truth only appears backwards. The letters shift and realign.',
+      shortNarrative: 'The tarnished mirror catches E T A G from the opposite angle — a vampire casts no reflection, so truth only appears backwards.\n\nWhat four-letter word does the reflection reveal?',
       question: 'What word does the reflection reveal?',
       answer: 'gate',
+      widget: {
+        type: 'dial',
+        mode: 'letters',
+        length: 4,
+        style: 'steel',
+      },
       hints: [
         'The tarnished mirror set into the coffin lid is not decorative — it can show you what the scratched letters truly spell.',
         'Hold the inscription E, T, A, G up to the mirror and read it from the other side. The letters reverse into something meaningful.',
@@ -65,7 +92,9 @@ const data: EscapeRoomData = {
       parentId: null,
       type: 'dialogue',
       label: 'Aldric\'s Coffin',
+      propStyle: 'plaque',
       narrative: 'One sealed coffin along the far wall bears a corroded bronze plaque:\n\nCOUNT ALDRIC\nMDCCCXXXIII — MDCCCLXXXIX\n\nBeneath the dates, a sentence has been scratched into the bronze in the same cramped hand that marked the coffin lid:\n\n*What lasts longer than the blood?*\n*Kings, counts and beggars all end as me.*\n\nAn old lock on the coffin\'s clasp has four letter slots.',
+      shortNarrative: 'COUNT ALDRIC\nMDCCCXXXIII — MDCCCLXXXIX\n\nWhat lasts longer than the blood?\nKings, counts and beggars all end as me.\n\nA four-letter clasp lock seals the coffin.',
       children: ['crypt-eternal'],
     },
     {
@@ -75,8 +104,15 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Eternal Riddle',
       narrative: 'The Count\'s epitaph asks a question. The clasp lock waits for an answer.',
+      shortNarrative: '"What lasts longer than the blood? Kings, counts and beggars all end as me."\n\nSet the four-letter clasp lock to what outlasts even the bloodline.',
       question: 'What did the count believe outlasts even the bloodline?',
       answer: 'dust',
+      widget: {
+        type: 'dial',
+        mode: 'letters',
+        length: 4,
+        style: 'brass',
+      },
       hints: [
         'The epitaph scratched beneath the dates on Aldric\'s coffin asks what outlasts ancient blood — and adds that all rulers meet the same end. Read both lines again.',
         'The scratched second line tells you that kings, counts, and beggars all arrive at the same destination. What single substance is every mortal reduced to in the end?',
@@ -100,6 +136,7 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Stone Altar',
       narrative: 'The music box on the stone altar begins to play on its own. Four clear, unhurried notes ring out across the cold air — each separate, each deliberate. A tarnished brass plaque on the lid reads: *The notes speak what this castle is.*\n\nThe mechanism loops once, then falls silent.\n\nThrough a cracked glass panel in the side, you can see the brass comb inside. Each tooth is etched with a tiny letter — C, D, E, F, G, A, B — running from left to right. The pins on the cylinder strike the teeth in sequence, and you can watch which lettered tooth trembles with each note.',
+      shortNarrative: 'An open music box rests on the stone altar. Its brass plaque reads: "The notes speak what this castle is."\n\nThrough the cracked glass side, seven lettered teeth (C–B) tremble as the cylinder turns.',
       children: ['crypt-music-box'],
     },
     {
@@ -109,8 +146,15 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Music Box',
       narrative: 'The music box plays four notes. The labelled comb inside shows which letter trembles with each strike.',
+      shortNarrative: 'Wind the box and watch which four lettered teeth tremble on the brass comb.\n\nSpell the four-letter word the castle speaks.',
       question: 'Each note has a name. What four-letter word does the music box speak?',
       answer: 'dead',
+      widget: {
+        type: 'dial',
+        mode: 'letters',
+        length: 4,
+        style: 'brass',
+      },
       hints: [
         'Watch the labelled brass comb inside the music box as it plays. Each tooth carries a letter name — the pins strike them in a deliberate order.',
         'Write down the letter of the tooth that trembles with each of the four strikes, in order. The first note trembles the D tooth.',
@@ -190,7 +234,9 @@ const data: EscapeRoomData = {
       parentId: null,
       type: 'dialogue',
       label: 'Cipher Table',
+      propStyle: 'plaque',
       narrative: 'The carved stone cipher-table on the far wall is scored with a precise grid of letters:\n\n     | 1 | 2 | 3 | 4 | 5 |\n  1  | V | A | M | P | X |\n  2  | F | L | N | D | R |\n  3  | K | I | E | G | S |\n  4  | T | O | W | H | U |\n  5  | C | Y | Q | Z | J |\n\nBelow it, four ornate candle holders are bolted to the floor at careful intervals. Each base bears a scratched pair of numbers — 21, 12, 23, 34 — in the same cramped hand, as though describing a position on the table above.',
+      shortNarrative: '     | 1 | 2 | 3 | 4 | 5 |\n  1  | V | A | M | P | X |\n  2  | F | L | N | D | R |\n  3  | K | I | E | G | S |\n  4  | T | O | W | H | U |\n  5  | C | Y | Q | Z | J |\n\nScratched on the four floor candle holders below: 21, 12, 23, 34.',
       children: ['library-candle-grid'],
     },
     {
@@ -200,8 +246,15 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Candle Grid',
       narrative: 'The four candle holders stand before the cipher table. The iron-banded chest in the corner waits for a word.',
+      shortNarrative: 'Each scratched candle pair (21, 12, 23, 34) names a row and column on the Cipher Table.\n\nSet the four-letter lock on the iron-banded chest.',
       question: 'Each scratched number-pair names a row and column on the cipher table. What four-letter word do the candles spell?',
       answer: 'fang',
+      widget: {
+        type: 'dial',
+        mode: 'letters',
+        length: 4,
+        style: 'steel',
+      },
       hints: [
         'The cipher table above the candles is your reference. Each candle\'s scratched pair of numbers describes a single cell on the grid — a row and a column.',
         'Read the row first, then the column: pair 21 = row 2, column 1. Do this for all four pairs.',
@@ -224,7 +277,9 @@ const data: EscapeRoomData = {
       parentId: null,
       type: 'dialogue',
       label: 'Portrait Gallery',
+      propStyle: 'plaque',
       narrative: 'Five oil portraits of vampire elders hang in gilded frames on the west wall. The century of each one\'s final death is inscribed in the lower corner:\n\n  Yara . . . XV\n  Talitha . . . XIII\n  Radu . . . XVI\n  Carmilla . . . XVII\n  Polidor . . . XIV\n\nThey are not arranged by age. A velvet placard beneath the portraits reads: "The seal answers to their names — most recently perished first, longest dead last."',
+      shortNarrative: 'Yara . . . XV\nTalitha . . . XIII\nRadu . . . XVI\nCarmilla . . . XVII\nPolidor . . . XIV\n\nPlacard: "Most recently perished first, longest dead last."',
       children: ['library-elder-order'],
     },
     {
@@ -234,8 +289,15 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Elder Order',
       narrative: 'A portrait cabinet along the wall has a word-lock with five letter slots.',
+      shortNarrative: 'Order the five elders from most recently perished (highest century) to longest dead, then take the first letter of each name.',
       question: 'Five elders wait to be named. Let the first letter of each speak for itself, youngest first.\n\nEnter the five-letter word:',
       answer: 'crypt',
+      widget: {
+        type: 'dial',
+        mode: 'letters',
+        length: 5,
+        style: 'brass',
+      },
       hints: [
         'The portraits hang in no particular order, but each bears a Roman numeral century of death. The placard says "most recently perished first" — sort by century, from highest to lowest.',
         'Re-order from highest century to lowest: Carmilla (XVII), Radu (XVI), Yara (XV), Polidor (XIV), Talitha (XIII). Take the first letter of each name in that order.',
@@ -258,7 +320,9 @@ const data: EscapeRoomData = {
       parentId: null,
       type: 'dialogue',
       label: 'Reading Desk',
+      propStyle: 'tome',
       narrative: 'On the reading desk, four heavy tomes lie open, their spines cracked. Each has a silk ribbon marking a different page. The pages are numbered in the old style — Roman numerals — as though the castle refuses to count in any language but its own.\n\nBook I: ribbon at page III\nBook II: ribbon at page I\nBook III: ribbon at page IV\nBook IV: ribbon at page II',
+      shortNarrative: 'Four heavy tomes lie open across the desk, each marked by a silk ribbon:\n\nBook I — page III\nBook II — page I\nBook III — page IV\nBook IV — page II',
       children: ['library-book-pages'],
     },
     {
@@ -268,8 +332,15 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Book Pages',
       narrative: 'A small four-digit lock seals the reading desk\'s catalogue drawer.',
+      shortNarrative: 'A four-digit lock seals the catalogue drawer. Read the ribbon-marked Roman numeral pages on the desk, left to right.',
       question: 'Read the page numbers as the books sit on the desk, left to right.\n\nEnter the four-digit code:',
       answer: '3142',
+      widget: {
+        type: 'dial',
+        mode: 'digits',
+        length: 4,
+        style: 'brass',
+      },
       hints: [
         'The four tomes on the reading desk have silk ribbons marking specific pages. Convert each Roman numeral to an ordinary digit.',
         'Book I = III (3), Book II = I (1), Book III = IV (4), Book IV = II (2). Read the digits left to right: 3-1-4-2.',
@@ -337,6 +408,7 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Bone Throne',
       narrative: 'The throne of carved bone dominates the far end of the hall — its master conspicuously absent. Above it, chiselled directly into the black marble, is the family genealogy — five names branching outward from a single ancestor at the crown. A stone inscription beneath reads: "Root to branch — left before right."\n\nA wax-sealed scroll rests on the throne\'s armrest.',
+      shortNarrative: 'An empty throne of carved bone sits beneath a five-name genealogy chiselled into black marble: "Root to branch — left before right."\n\nA wax-sealed scroll rests on the armrest.',
       children: ['throne-family-tree', 'throne-scroll'],
     },
     {
@@ -346,8 +418,15 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Family Tree',
       narrative: 'The genealogy shows five names, carved centuries ago. The stone inscription has given you their order.',
+      shortNarrative: 'Root to branch — left before right:\n\n|           BATHOR\n|          /      \\\n|       LEENA    OTTO\n|         |        |\n|       OLAF  DRAHOMIRA\n\nTake each ancestor\'s initial in order to spell the five-letter word.',
       question: 'Root to branch, left before right:\n\n|           BATHOR\n|          /      \\\n|       LEENA    OTTO\n|         |        |\n|       OLAF  DRAHOMIRA\n\nSpeak the word the ancestors have held for centuries:',
       answer: 'blood',
+      widget: {
+        type: 'dial',
+        mode: 'letters',
+        length: 5,
+        style: 'steel',
+      },
       hints: [
         'The genealogy carved into the marble above the throne shows five names. The inscription says "Root to branch — left before right" — follow this order and look at the first letter of each.',
         'Starting at the root (Bathor), traverse generation by generation, always left before right. Take the first letter of each name you encounter.',
@@ -370,7 +449,9 @@ const data: EscapeRoomData = {
       parentId: 'throne-bone',
       type: 'dialogue',
       label: 'Wax-Sealed Scroll',
+      propStyle: 'scroll',
       narrative: 'You crack open the wax-sealed scroll. Inside, in a neat archaic hand, four questions are posed — each one reaching back to something you have already found:\n\n"Four truths seal the final door.\n\nHow many letters did the mirror show you in the crypt?\nHow many letters name the hidden word the portraits guard?\nHow many pages does the second book on the reading desk mark?\nHow many letters cry aloud in the music box\'s song?\n\nRead them as one."',
+      shortNarrative: '"Four truths seal the final door:\n\n1. Letters revealed by the crypt mirror\n2. Letters in the word guarded by the portraits\n3. Page marked in Book II on the reading desk\n4. Letters spoken by the music box\n\nRead them as one."',
       children: [],
     },
     {
@@ -391,8 +472,15 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Final Seal',
       narrative: 'The exit gate\'s final lock is a four-digit seal. The scroll on the throne\'s armrest has already told you what is needed.',
+      shortNarrative: 'A four-digit iron seal glows faint crimson on the exit gate. Combine the four truths from the Wax-Sealed Scroll on the Bone Throne.',
       question: 'Read the four truths as one and enter the four-digit code:',
       answer: '4514',
+      widget: {
+        type: 'dial',
+        mode: 'digits',
+        length: 4,
+        style: 'steel',
+      },
       hints: [
         'The four questions are sealed inside the scroll on the throne\'s armrest. If you have not yet opened it, search the Bone Throne.',
         'The mirror showed you a word in the crypt (4 letters). The portrait word was crypt (5 letters). Book II on the reading desk marked page I (1). The music box cried "dead" (4 letters).',

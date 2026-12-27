@@ -231,6 +231,7 @@
                 <PropClueCard
                   v-if="currentNode.propStyle && !isNodeStillLocked(currentNode)"
                   :prop-style="currentNode.propStyle"
+                  :title="currentNode.label"
                   :text="displayNarrative(currentNode)"
                 />
                 <div v-else class="bg-neo-bg border-2 border-black rounded-none p-2.5 sm:p-4">
@@ -268,48 +269,55 @@
               </div>
 
               <div v-if="currentNode.sound && !currentNode.solved" class="flex flex-col items-center gap-2 mb-4">
-                <div class="flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    @click="playPuzzleSound(currentNode)"
-                    :disabled="isSoundPlaying"
-                    class="bg-neo-accent text-white font-black px-4 py-2.5 min-h-11 rounded-none border-2 border-black transition-colors duration-100 cursor-pointer text-sm flex items-center space-x-1.5 uppercase tracking-wide disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation"
-                  >
-                    <svg v-if="!isSoundPlaying" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M17.95 6.05a8 8 0 010 11.9M6.5 8.8l4.7-3.5a.5.5 0 01.8.4v12.6a.5.5 0 01-.8.4l-4.7-3.5H4a1 1 0 01-1-1v-4a1 1 0 011-1h2.5z" />
-                    </svg>
-                    <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M17.95 6.05a8 8 0 010 11.9M6.5 8.8l4.7-3.5a.5.5 0 01.8.4v12.6a.5.5 0 01-.8.4l-4.7-3.5H4a1 1 0 01-1-1v-4a1 1 0 011-1h2.5z" />
-                    </svg>
-                    <span>{{ isSoundPlaying ? 'Playing...' : 'Play Sound' }}</span>
-                  </button>
-                  <button
-                    type="button"
-                    @click="toggleAudioMute"
-                    class="px-3 py-2.5 min-w-11 min-h-11 rounded-none border-2 border-black font-black text-xs uppercase cursor-pointer flex items-center justify-center touch-manipulation"
-                    :class="audioMuted ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300' : 'bg-white dark:bg-neo-card-bg text-neo-text'"
-                    :title="audioMuted ? 'Unmute Sound' : 'Mute Sound'"
-                  >
-                    {{ audioMuted ? 'Muted' : 'Audio On' }}
-                  </button>
-                  <button
-                    type="button"
-                    @click="showSoundVisual = !showSoundVisual"
-                    class="px-3 py-2.5 min-h-11 rounded-none border-2 border-black bg-white dark:bg-neo-card-bg text-neo-text font-black text-xs uppercase cursor-pointer touch-manipulation"
-                  >
-                    {{ showSoundVisual ? 'Hide Notes' : 'Visual Notes' }}
-                  </button>
-                </div>
-                <div v-if="showSoundVisual && currentNode.sound.notes?.length" class="w-full bg-neo-bg border-2 border-black p-2.5 flex flex-wrap items-center justify-center gap-1.5">
-                  <span
-                    v-for="(note, nIdx) in currentNode.sound.notes"
-                    :key="nIdx"
-                    class="px-2 py-0.5 text-xs font-mono font-black border border-black"
-                    :class="note.rest ? 'bg-slate-200 dark:bg-slate-800 text-neo-text/60' : 'bg-neo-secondary text-black'"
-                  >
-                    {{ note.rest ? '•' : note.pitch }}
-                  </span>
-                </div>
+                <MusicBoxVisualizer
+                  v-if="currentNode.sound.type === 'melody'"
+                  :key="currentNode.id"
+                  :notes="currentNode.sound.notes"
+                />
+                <template v-else>
+                  <div class="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      @click="playPuzzleSound(currentNode)"
+                      :disabled="isSoundPlaying"
+                      class="bg-neo-accent text-white font-black px-4 py-2.5 min-h-11 rounded-none border-2 border-black transition-colors duration-100 cursor-pointer text-sm flex items-center space-x-1.5 uppercase tracking-wide disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation"
+                    >
+                      <svg v-if="!isSoundPlaying" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M17.95 6.05a8 8 0 010 11.9M6.5 8.8l4.7-3.5a.5.5 0 01.8.4v12.6a.5.5 0 01-.8.4l-4.7-3.5H4a1 1 0 01-1-1v-4a1 1 0 011-1h2.5z" />
+                      </svg>
+                      <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M17.95 6.05a8 8 0 010 11.9M6.5 8.8l4.7-3.5a.5.5 0 01.8.4v12.6a.5.5 0 01-.8.4l-4.7-3.5H4a1 1 0 01-1-1v-4a1 1 0 011-1h2.5z" />
+                      </svg>
+                      <span>{{ isSoundPlaying ? 'Playing...' : 'Play Sound' }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      @click="toggleAudioMute"
+                      class="px-3 py-2.5 min-w-11 min-h-11 rounded-none border-2 border-black font-black text-xs uppercase cursor-pointer flex items-center justify-center touch-manipulation"
+                      :class="audioMuted ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300' : 'bg-white dark:bg-neo-card-bg text-neo-text'"
+                      :title="audioMuted ? 'Unmute Sound' : 'Mute Sound'"
+                    >
+                      {{ audioMuted ? 'Muted' : 'Audio On' }}
+                    </button>
+                    <button
+                      type="button"
+                      @click="showSoundVisual = !showSoundVisual"
+                      class="px-3 py-2.5 min-h-11 rounded-none border-2 border-black bg-white dark:bg-neo-card-bg text-neo-text font-black text-xs uppercase cursor-pointer touch-manipulation"
+                    >
+                      {{ showSoundVisual ? 'Hide Notes' : 'Visual Notes' }}
+                    </button>
+                  </div>
+                  <div v-if="showSoundVisual && currentNode.sound.notes?.length" class="w-full bg-neo-bg border-2 border-black p-2.5 flex flex-wrap items-center justify-center gap-1.5">
+                    <span
+                      v-for="(note, nIdx) in currentNode.sound.notes"
+                      :key="nIdx"
+                      class="px-2 py-0.5 text-xs font-mono font-black border border-black"
+                      :class="note.rest ? 'bg-slate-200 dark:bg-slate-800 text-neo-text/60' : 'bg-neo-secondary text-black'"
+                    >
+                      {{ note.rest ? '•' : note.pitch }}
+                    </span>
+                  </div>
+                </template>
               </div>
 
               <div v-if="revealedHints.length > 0" class="mb-4 space-y-1.5">
@@ -867,11 +875,12 @@ import SceneStage from './escape-room/SceneStage.vue';
 import KeypadWidget from './escape-room/KeypadWidget.vue';
 import DialLockWidget from './escape-room/DialLockWidget.vue';
 import PropClueCard from './escape-room/PropClueCard.vue';
+import MusicBoxVisualizer from './escape-room/MusicBoxVisualizer.vue';
 
 export default defineComponent({
   name: 'EscapeRoom',
   inheritAttrs: false,
-  components: { HowToPlayModal, SceneStage, KeypadWidget, DialLockWidget, PropClueCard },
+  components: { HowToPlayModal, SceneStage, KeypadWidget, DialLockWidget, PropClueCard, MusicBoxVisualizer },
   props: {
     roomId: { type: String, default: '' },
   },

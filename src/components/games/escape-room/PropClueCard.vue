@@ -84,6 +84,66 @@
     <p class="text-sm leading-relaxed whitespace-pre-line">{{ text }}</p>
   </div>
 
+  <!-- Engraved Plaque / Carved Stone Tablet prop -->
+  <div
+    v-else-if="propStyle === 'plaque'"
+    class="bg-[#1b221e] text-[#eae0ca] border-2 border-black p-4 shadow-[3px_3px_0_#000] relative"
+  >
+    <span class="pointer-events-none absolute top-2 left-2 w-1.5 h-1.5 rounded-full bg-amber-600/70 border border-black" aria-hidden="true"></span>
+    <span class="pointer-events-none absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-amber-600/70 border border-black" aria-hidden="true"></span>
+    <span class="pointer-events-none absolute bottom-2 left-2 w-1.5 h-1.5 rounded-full bg-amber-600/70 border border-black" aria-hidden="true"></span>
+    <span class="pointer-events-none absolute bottom-2 right-2 w-1.5 h-1.5 rounded-full bg-amber-600/70 border border-black" aria-hidden="true"></span>
+    <div class="border border-amber-700/45 p-3">
+      <p class="text-[10px] font-mono uppercase tracking-[0.22em] text-amber-400/90 text-center border-b border-amber-700/35 pb-1.5 mb-2.5">
+        {{ title || 'Inscribed Plaque' }}
+      </p>
+      <template v-for="(block, idx) in plaqueBlocks" :key="idx">
+        <pre
+          v-if="block.isGrid"
+          class="text-xs sm:text-sm font-mono font-bold text-amber-200 bg-black/35 border border-amber-700/40 p-2.5 my-2 overflow-x-auto leading-snug"
+        >{{ block.content }}</pre>
+        <p
+          v-else
+          class="text-sm font-serif leading-relaxed whitespace-pre-line text-[#eae0ca] mb-2 last:mb-0"
+        >{{ block.content }}</p>
+      </template>
+    </div>
+  </div>
+
+  <!-- Wax-Sealed Parchment Scroll prop -->
+  <div
+    v-else-if="propStyle === 'scroll'"
+    class="bg-[#f1e4c6] text-stone-900 border-2 border-black p-4 shadow-[3px_3px_0_#000] font-serif relative"
+  >
+    <div class="flex items-center justify-between border-b border-stone-700/30 pb-2 mb-3">
+      <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-stone-700 font-bold">
+        {{ title || 'Sealed Scroll' }}
+      </span>
+      <span class="w-5 h-5 rounded-full bg-rose-900 border border-black shadow-inner flex items-center justify-center text-[9px] text-amber-200 font-serif font-bold" aria-hidden="true">
+        ✦
+      </span>
+    </div>
+    <p class="text-sm leading-relaxed whitespace-pre-line font-semibold text-stone-900">
+      {{ text }}
+    </p>
+  </div>
+
+  <!-- Open Antique Tome prop -->
+  <div
+    v-else-if="propStyle === 'tome'"
+    class="bg-[#3d1717] p-1.5 border-2 border-black shadow-[3px_3px_0_#000]"
+  >
+    <div class="bg-[#f5ebd6] text-stone-900 border border-stone-800 p-3.5 sm:p-4 relative font-serif">
+      <div class="pointer-events-none absolute top-0 right-5 w-2.5 h-7 bg-rose-800 border-x border-b border-black" aria-hidden="true"></div>
+      <p class="text-[10px] font-mono uppercase tracking-[0.18em] text-rose-900 font-bold mb-2 pr-8">
+        {{ title || 'Open Volumes' }}
+      </p>
+      <p class="text-sm leading-relaxed whitespace-pre-line font-semibold text-stone-900">
+        {{ text }}
+      </p>
+    </div>
+  </div>
+
   <!-- Default atmospheric card -->
   <div v-else class="bg-neo-bg border-2 border-black p-3 sm:p-4">
     <p class="text-sm text-neo-text leading-relaxed whitespace-pre-line font-bold">{{ text }}</p>
@@ -91,7 +151,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, PropType } from 'vue';
+import { defineComponent, PropType, computed } from 'vue';
 import type { EscapeRoomNode } from '../../../types/shared.js';
 
 export default defineComponent({
@@ -105,8 +165,12 @@ export default defineComponent({
       type: String,
       required: true,
     },
+    title: {
+      type: String,
+      default: '',
+    },
   },
-  setup() {
+  setup(props) {
     const highlightedElements = [
       { sym: 'H', num: 1, name: 'Hydrogen' },
       { sym: 'O', num: 8, name: 'Oxygen' },
@@ -114,7 +178,25 @@ export default defineComponent({
       { sym: 'K', num: 19, name: 'Potassium' },
       { sym: 'Fe', num: 26, name: 'Iron' },
     ];
-    return { highlightedElements };
+
+    const plaqueBlocks = computed(() => {
+      const lines = props.text.split('\n');
+      const blocks: { isGrid: boolean; content: string }[] = [];
+      for (const line of lines) {
+        const isGrid = line.includes('|');
+        const last = blocks[blocks.length - 1];
+        if (last && last.isGrid === isGrid) {
+          last.content += '\n' + line;
+        } else {
+          blocks.push({ isGrid, content: line });
+        }
+      }
+      return blocks
+        .map((b) => ({ isGrid: b.isGrid, content: b.isGrid ? b.content : b.content.trim() }))
+        .filter((b) => b.content.length > 0);
+    });
+
+    return { highlightedElements, plaqueBlocks };
   },
 });
 </script>

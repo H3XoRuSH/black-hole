@@ -52,6 +52,7 @@ export const ESCAPE_ROOM_CATALOG: EscapeRoomCatalogEntry[] = [
     description: 'An ancestral crypt steeped in crimson lineage. Uncover the family\'s secrets to break the seal.',
     difficulty: 'very-easy',
     puzzleCount: 8,
+    hasScenes: true,
   },
   {
     id: 'pharaohs-tomb',

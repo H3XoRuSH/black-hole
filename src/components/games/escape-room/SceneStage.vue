@@ -231,6 +231,7 @@ import { useAudioTones } from '../../../composables/useAudioTones.js';
 
 interface ResolvedHotspot extends EscapeRoomHotspot {
   node: EscapeRoomNode | undefined;
+  activeLockNodeId: string | null;
   displayLabel: string;
   isLocked: boolean;
   isComplete: boolean;
@@ -356,25 +357,37 @@ export default defineComponent({
       return false;
     }
 
+    function findActiveLock(root: EscapeRoomNode | undefined): EscapeRoomNode | null {
+      let cur = root;
+      const visited = new Set<string>();
+      while (cur && !visited.has(cur.id)) {
+        visited.add(cur.id);
+        if (cur.type !== 'locked') return null;
+        if (cur.lockedByItem && !props.unlockedNodes.includes(cur.id)) {
+          return cur;
+        }
+        const nextLocked = (cur.children || [])
+          .map((cid) => findNode(cid))
+          .find((child) => child?.type === 'locked');
+        cur = nextLocked;
+      }
+      return null;
+    }
+
     const resolvedHotspots = computed<ResolvedHotspot[]>(() => {
       const spots = props.location.hotspots || [];
       return spots.map((spot) => {
         const node = findNode(spot.nodeId);
-        const isLocked = !!(node?.type === 'locked' && node.lockedByItem && !props.unlockedNodes.includes(node.id));
-        const isDoorOpen = !!(
-          spot.leadsToLocationId
-          && node
-          && (
-            (node.type === 'puzzle' && node.solved)
-            || (node.type === 'locked' && !isLocked)
-          )
-        );
-        const canQuickUnlock = !!(isLocked && props.equippedItem && node?.lockedByItem === props.equippedItem);
+        const activeLock = findActiveLock(node);
+        const isLocked = !!activeLock;
         const isComplete = isSubtreeComplete(node);
+        const isDoorOpen = !!(spot.leadsToLocationId && node && isComplete);
+        const canQuickUnlock = !!(activeLock && props.equippedItem && activeLock.lockedByItem === props.equippedItem);
         const hasMetaReady = hasMetaUnresolved(node);
         return {
           ...spot,
           node,
+          activeLockNodeId: activeLock?.id || null,
           displayLabel: spot.label || node?.label || spot.nodeId,
           isLocked,
           isComplete,
@@ -420,15 +433,13 @@ export default defineComponent({
 
     function onHotspotClick(spot: ResolvedHotspot) {
       playClick();
-      if (spot.canQuickUnlock && spot.node) {
-        emit('use-item-on-node', spot.node.id);
+      if (spot.canQuickUnlock && spot.activeLockNodeId) {
+        emit('use-item-on-node', spot.activeLockNodeId);
         return;
       }
       if (spot.canEnterRoom && spot.leadsToLocationId) {
-        if (props.accessibleLocationIds.includes(spot.leadsToLocationId)) {
-          emit('select-location', spot.leadsToLocationId);
-          return;
-        }
+        emit('select-location', spot.leadsToLocationId);
+        return;
       }
       emit('inspect-node', spot.nodeId);
     }
