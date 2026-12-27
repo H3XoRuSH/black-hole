@@ -258,7 +258,7 @@ export default defineComponent({
   },
   data() {
     return {
-      games: gamesData,
+      games: gamesData.filter((g) => g.status === 'active'),
       viewMode: localStorage.getItem('gamesViewMode') || 'grid',
       roomCode: '',
       validationError: '',
