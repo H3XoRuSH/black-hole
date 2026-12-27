@@ -9,8 +9,8 @@
   >
     <div class="space-y-4">
       <!-- Search & Filter -->
-      <div class="sticky top-0 z-10 flex gap-2 mt-1 bg-white dark:bg-neo-card-bg pb-2">
-        <div class="relative flex-1">
+      <div class="sticky top-0 z-10 flex flex-col sm:flex-row gap-2 mt-1 bg-white dark:bg-neo-card-bg pb-2">
+        <div class="relative flex-1 min-w-0">
           <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neo-text/60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
@@ -18,12 +18,12 @@
             v-model="searchQuery"
             type="text"
             placeholder="Search rooms..."
-            class="w-full pl-10 pr-4 py-2.5 text-sm neo-input rounded-none placeholder:text-neo-text/40"
+            class="w-full min-w-0 pl-10 pr-4 py-2.5 text-base sm:text-sm neo-input rounded-none placeholder:text-neo-text/40"
           />
         </div>
         <select
           v-model="difficultyFilter"
-          class="shrink-0 text-sm neo-input rounded-none px-3 py-2.5 cursor-pointer"
+          class="w-full sm:w-auto shrink-0 text-base sm:text-sm neo-input rounded-none px-3 py-2.5 cursor-pointer"
         >
           <option value="">All Difficulties</option>
           <option value="very-easy">Very Easy</option>
@@ -38,14 +38,14 @@
       <div v-if="sortedRooms.length === 0" class="text-center py-12 text-sm text-neo-text/60">
         No rooms match your search
       </div>
-      <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[460px] overflow-y-auto pr-1 custom-scroll">
+      <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-3 pr-1">
 
         <button
           v-for="room in sortedRooms"
           :key="room.id"
           @click="selectRoom(room.id)"
-          class="group text-left rounded-none neo-border bg-white dark:bg-neo-card-bg transition-all duration-100 focus:outline-none cursor-pointer p-0 text-neo-text"
-          :class="room.id === selectedRoomId ? 'bg-neo-secondary/30 neo-shadow' : 'hover:neo-shadow-sm'"
+          class="group text-left rounded-none neo-border transition-all duration-100 focus:outline-none cursor-pointer p-0 text-neo-text active:scale-[0.99] touch-manipulation"
+          :class="room.id === selectedRoomId ? 'bg-neo-secondary/30 neo-shadow' : 'bg-white dark:bg-neo-card-bg hover:neo-shadow-sm'"
         >
           <!-- Theme Image -->
           <div
@@ -86,8 +86,16 @@
               </span>
             </div>
             <p class="text-xs leading-relaxed line-clamp-2 text-neo-text/80 font-bold">{{ room.description }}</p>
-            <div :class="starColor(room.difficulty)" class="text-sm leading-none">
-              {{ roomStars(room.difficulty) }}
+            <div class="flex items-center justify-between gap-2">
+              <div :class="starColor(room.difficulty)" class="text-sm leading-none">
+                {{ roomStars(room.difficulty) }}
+              </div>
+              <span
+                v-if="room.id === selectedRoomId"
+                class="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 bg-neo-secondary text-black border border-black"
+              >
+                Selected
+              </span>
             </div>
           </div>
         </button>
@@ -99,7 +107,7 @@
         <span class="text-xs font-bold text-neo-text/70">{{ sortedRooms.length }} room{{ sortedRooms.length !== 1 ? 's' : '' }}</span>
         <button
           @click="$emit('close')"
-          class="text-sm font-black px-5 py-2 rounded-none transition-all duration-100 cursor-pointer bg-white dark:bg-neo-card-bg text-neo-text neo-btn uppercase tracking-wider"
+          class="text-sm font-black px-5 py-2 min-h-11 sm:min-h-0 rounded-none transition-all duration-100 cursor-pointer bg-white dark:bg-neo-card-bg text-neo-text neo-btn uppercase tracking-wider touch-manipulation"
         >
           Cancel
         </button>

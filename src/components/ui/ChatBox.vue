@@ -1,5 +1,5 @@
 <template>
-  <div v-if="visible" class="fixed bottom-4 right-4 z-50 flex flex-col items-end space-y-2">
+  <div v-if="visible" class="fixed right-4 bottom-[max(1rem,var(--safe-area-bottom))] z-50 flex flex-col items-end space-y-2">
     <!-- Toggle Button -->
     <button
       v-if="!open"
@@ -15,10 +15,10 @@
     <!-- Chat Panel -->
     <div
       v-else
-      class="w-72 sm:w-80 h-96 bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-lg flex flex-col overflow-hidden rounded-none animate-[fade_0.15s_ease]"
+      class="w-[min(18rem,calc(100vw-2rem))] sm:w-80 h-96 max-h-[calc(100dvh-2rem)] bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-lg flex flex-col overflow-hidden rounded-none animate-[fade_0.15s_ease]"
     >
       <!-- Header -->
-      <div class="flex items-center justify-between px-4 py-3 border-b-4 border-black flex-shrink-0 text-neo-text bg-neo-secondary/15">
+      <div class="flex items-center justify-between px-4 py-2 sm:py-3 border-b-4 border-black flex-shrink-0 text-neo-text bg-neo-secondary/15">
         <span class="text-sm font-black uppercase tracking-wide flex items-center space-x-2">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-neo-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
@@ -27,8 +27,9 @@
         </span>
         <button
           @click="open = false"
-          class="text-neo-text/70 hover:text-neo-text rounded-none transition-all cursor-pointer"
+          class="text-neo-text/70 hover:text-neo-text rounded-none transition-all cursor-pointer min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 -mr-2 sm:mr-0 flex items-center justify-center touch-manipulation"
           title="Close"
+          aria-label="Close chat"
         >
           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -59,7 +60,7 @@
             type="text"
             placeholder="Type a message..."
             maxlength="200"
-            class="flex-grow text-sm neo-input rounded-none px-3 py-2 placeholder:text-neo-text/40 focus:outline-none focus:!shadow-none focus-visible:!shadow-none"
+            class="flex-grow min-w-0 text-base sm:text-sm neo-input rounded-none px-3 py-2 placeholder:text-neo-text/40 focus:outline-none focus:!shadow-none focus-visible:!shadow-none"
           />
           <button
             @click="send"
@@ -102,7 +103,7 @@ export default defineComponent({
 
     const visible = computed(() => {
       if (!props.roomKey || !props.socket) return false;
-      if (route && route.path.includes('/escape-room/game/')) return false;
+      if (route && (route.path.includes('/escape-room/game/') || route.path.includes('/spot-it/game/'))) return false;
       const humanPlayers = props.players.filter((p) => !p.isAI);
       return humanPlayers.length >= 2;
     });

@@ -1,5 +1,5 @@
 <template>
-  <div data-barba="wrapper" class="h-dvh md:h-screen bg-neo-bg bg-neo-grid text-neo-text overflow-hidden flex flex-col min-h-0 font-sans">
+  <div data-barba="wrapper" class="h-dvh bg-neo-bg bg-neo-grid text-neo-text overflow-hidden flex flex-col min-h-0 font-sans">
     <div v-if="showInitialLoader" class="flex-grow flex flex-col items-center justify-center select-none">
       <div class="flex flex-col items-center space-y-6 animate-scale-in">
         <div class="relative w-36 h-36 flex items-center justify-center">

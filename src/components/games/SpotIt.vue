@@ -5,7 +5,7 @@
         <button
           type="button"
           @click="isHowToPlayOpen = true"
-          class="text-neo-text/70 hover:text-neo-muted transition-colors p-1.5 rounded-none flex items-center justify-center cursor-pointer neo-border-2 flex-shrink-0 bg-white dark:bg-neo-card-bg shadow-sm"
+          class="text-neo-text/70 hover:text-neo-muted transition-colors p-2 sm:p-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 rounded-none flex items-center justify-center cursor-pointer neo-border-2 flex-shrink-0 bg-white dark:bg-neo-card-bg shadow-sm touch-manipulation"
           title="How to Play"
           aria-label="How to Play"
         >
@@ -23,7 +23,7 @@
 
         <router-link
           to="/menu"
-          class="text-neo-text/70 hover:text-neo-accent transition-colors p-1.5 rounded-none flex items-center justify-center cursor-pointer neo-border-2 flex-shrink-0 bg-white dark:bg-neo-card-bg shadow-sm"
+          class="text-neo-text/70 hover:text-neo-accent transition-colors p-2 sm:p-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 rounded-none flex items-center justify-center cursor-pointer neo-border-2 flex-shrink-0 bg-white dark:bg-neo-card-bg shadow-sm touch-manipulation"
           title="Leave Game"
           aria-label="Leave game"
         >
@@ -74,6 +74,18 @@
               </div>
             </transition>
 
+            <transition name="fade">
+              <div
+                v-if="penaltySeconds > 0 && countdown <= 0"
+                class="absolute inset-0 z-20 flex items-center justify-center rounded-full bg-black/45 p-3 text-center select-none pointer-events-none"
+                aria-live="polite"
+              >
+                <span class="bg-neo-accent text-white border-2 border-black px-3 py-1.5 text-xs sm:text-sm font-black uppercase tracking-wider shadow-[3px_3px_0_0_#000]">
+                  Wrong! Wait {{ penaltySeconds }}s
+                </span>
+              </div>
+            </transition>
+
             <div class="image-orbit" :class="countdown > 0 ? 'opacity-0' : 'opacity-100 transition-opacity duration-300'">
               <button
                 v-for="(imageId, index) in centerCard.imageIds"
@@ -100,10 +112,6 @@
             <span class="mt-2 text-sm font-black uppercase tracking-wider">Stack empty</span>
             <span class="text-xs font-bold text-neo-text/55">The match is complete.</span>
           </div>
-
-          <p v-if="penaltySeconds > 0" class="mt-3 text-center text-xs font-black uppercase tracking-wider text-neo-accent animate-pulse" aria-live="polite">
-            Wrong image. Wait {{ penaltySeconds }}s
-          </p>
         </div>
 
         <div class="game-panel card-stage flex flex-col p-3 sm:p-5">
@@ -144,7 +152,7 @@
     </main>
 
     <transition name="fade">
-      <div v-if="gameOver" class="fixed inset-0 z-40 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]">
+      <div v-if="gameOver" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]">
         <div class="game-over-card w-full max-w-md p-5 text-center sm:p-8">
           <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center border-4 border-black bg-neo-secondary text-4xl font-black text-black shadow-[5px_5px_0_0_var(--neo-shadow)]">!</div>
           <p class="eyebrow text-neo-accent">Match complete</p>
@@ -353,7 +361,7 @@ export default defineComponent({
         };
       }
       const angle = (-90 + (index - 1) * (360 / 7)) * (Math.PI / 180);
-      const radius = 32;
+      const radius = 33.5;
       return {
         left: `${50 + Math.cos(angle) * radius}%`,
         top: `${50 + Math.sin(angle) * radius}%`,
@@ -368,7 +376,7 @@ export default defineComponent({
         hash = (hash * 31 + seed.charCodeAt(index)) >>> 0;
       }
       return {
-        scale: 0.75 + (hash % 31) / 100,
+        scale: 0.85 + (hash % 16) / 100,
         rotationOffset: (Math.floor(hash / 31) % 41) - 20,
       };
     }
@@ -523,17 +531,20 @@ export default defineComponent({
 .image-button {
   position: absolute;
   display: flex;
-  width: 26%;
-  height: 26%;
+  width: 24%;
+  height: 24%;
   aspect-ratio: 1;
   min-height: 0;
   align-items: center;
   justify-content: center;
   padding: 0;
   border: none;
+  border-radius: 50%;
   background: transparent;
   cursor: pointer;
   overflow: visible;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), filter 0.15s ease;
 }
 
@@ -542,27 +553,31 @@ export default defineComponent({
   border: none;
 }
 
-.image-button-ready:hover {
-  background: transparent;
-  box-shadow: none;
-  transform: translate(-50%, -50%) scale(1.18);
-  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--neo-accent) 80%, white));
-}
+@media (hover: hover) and (pointer: fine) {
+  .image-button-ready:hover {
+    background: transparent;
+    box-shadow: none;
+    transform: translate(-50%, -50%) scale(1.15);
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--neo-accent) 80%, white));
+  }
 
-.dark .image-button-ready:hover {
-  background: transparent;
-  box-shadow: none;
-  transform: translate(-50%, -50%) scale(1.18);
-  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--neo-accent) 80%, white));
+  .dark .image-button-ready:hover {
+    background: transparent;
+    box-shadow: none;
+    transform: translate(-50%, -50%) scale(1.15);
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--neo-accent) 80%, white));
+  }
 }
 
 .image-button-ready:active {
   box-shadow: none;
+  transform: translate(-50%, -50%) scale(0.92);
 }
 
 .image-button-disabled {
   cursor: default;
-  opacity: 0.88;
+  opacity: 0.45;
+  filter: grayscale(0.4);
 }
 
 .empty-card {
@@ -628,20 +643,6 @@ export default defineComponent({
   opacity: 0;
 }
 
-@media (max-width: 479px) {
-  .pattern-card {
-    width: min(100%, 19rem);
-  }
-
-  .center-card {
-    width: min(100%, 19rem);
-  }
-
-  .player-card {
-    width: min(100%, 17rem);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .image-button {
     transition: none;
@@ -656,15 +657,14 @@ export default defineComponent({
   max-height: 100dvh;
   overflow: hidden;
   padding-inline: clamp(0.5rem, 2vw, 1.5rem);
-  padding-top: clamp(0.75rem, 2dvh, 1.5rem);
-  padding-bottom: clamp(0.5rem, 1.5dvh, 1rem);
+  padding-top: max(clamp(0.5rem, 1.5dvh, 1.25rem), var(--safe-area-top));
+  padding-bottom: max(clamp(0.5rem, 1.5dvh, 1rem), var(--safe-area-bottom));
 }
 
 .pattern-header {
   display: flex;
   width: 100%;
   max-width: 32rem;
-  min-height: 10dvh;
   margin-inline: auto;
   flex: 0 0 auto;
   flex-direction: column;
@@ -677,26 +677,6 @@ export default defineComponent({
   justify-content: space-between;
   gap: 0.65rem;
   flex: 0 0 auto;
-}
-
-.topbar-button {
-  display: flex;
-  width: 1.75rem;
-  height: 1.75rem;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  background: transparent;
-  color: color-mix(in srgb, var(--neo-text) 55%, transparent);
-  border-radius: 0.375rem;
-  cursor: pointer;
-  transition: color 0.15s ease, background-color 0.15s ease;
-}
-
-.topbar-button:hover {
-  color: var(--neo-text);
-  background: color-mix(in srgb, var(--neo-text) 10%, transparent);
 }
 
 .pattern-title-wrap {
@@ -752,7 +732,7 @@ export default defineComponent({
   display: flex;
   min-width: 0;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 0.35rem;
   overflow-x: auto;
   padding-inline: 0.1rem;
@@ -773,7 +753,7 @@ export default defineComponent({
   background: var(--neo-card-bg);
   padding: 0.3rem 0.55rem;
   color: var(--neo-text);
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 700;
   line-height: 1;
 }
@@ -807,9 +787,9 @@ export default defineComponent({
   flex: 0 0 auto;
   align-self: center;
   gap: 0.5rem;
-  color: color-mix(in srgb, var(--neo-text) 55%, transparent);
+  color: color-mix(in srgb, var(--neo-text) 60%, transparent);
   font-family: monospace;
-  font-size: 0.58rem;
+  font-size: 0.68rem;
   font-weight: 900;
   white-space: nowrap;
 }
@@ -887,14 +867,9 @@ export default defineComponent({
     height: 1.6rem;
   }
 
-  .topbar-button {
-    width: 2rem;
-    height: 2rem;
-  }
-
   .score-card {
     padding-inline: 0.45rem;
-    font-size: 0.6rem;
+    font-size: 0.7rem;
   }
 
   .score-list {
@@ -902,11 +877,47 @@ export default defineComponent({
   }
 
   .score-name {
-    max-width: 4.5rem;
+    max-width: 5.5rem;
   }
 
   .score-meta {
-    font-size: 0.52rem;
+    font-size: 0.68rem;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .pattern-hunt-page {
+    padding-top: max(0.35rem, var(--safe-area-top));
+    padding-bottom: max(0.35rem, var(--safe-area-bottom));
+  }
+
+  .pattern-header {
+    max-width: 100%;
+  }
+
+  .pattern-topbar {
+    min-height: 2.2rem;
+    margin-bottom: 0.25rem;
+  }
+
+  .scoreboard {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 0.15rem;
+  }
+
+  .pattern-main {
+    max-width: 100%;
+    flex-direction: row;
+    gap: 0.75rem;
+    padding-block: 0.25rem;
+  }
+
+  .card-stage > .pattern-card,
+  .card-stage > .empty-card {
+    width: min(calc(100cqh - 2.5rem), calc(100cqw - 0.75rem), 22rem);
+    height: min(calc(100cqh - 2.5rem), calc(100cqw - 0.75rem), 22rem);
   }
 }
 </style>

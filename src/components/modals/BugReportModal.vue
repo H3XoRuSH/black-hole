@@ -17,7 +17,7 @@
         <select
           v-model="category"
           :disabled="loading"
-          class="w-full text-sm py-2 px-3 neo-input rounded-none cursor-pointer"
+          class="w-full text-base sm:text-sm py-2 px-3 neo-input rounded-none cursor-pointer"
         >
           <option value="Gameplay Bug">Gameplay Bug</option>
           <option value="UI/Visual Issue">UI/Visual Issue</option>
@@ -35,7 +35,7 @@
           placeholder="e.g. Turn freezes on connection drop"
           maxlength="100"
           required
-          class="w-full text-sm py-2.5 px-4 neo-input rounded-none placeholder:text-neo-text/40"
+          class="w-full text-base sm:text-sm py-2.5 px-4 neo-input rounded-none placeholder:text-neo-text/40"
         />
       </div>
 
@@ -48,7 +48,7 @@
           rows="4"
           maxlength="1000"
           required
-          class="w-full text-sm py-2.5 px-4 neo-input rounded-none placeholder:text-neo-text/40 resize-none"
+          class="w-full text-base sm:text-sm py-2.5 px-4 neo-input rounded-none placeholder:text-neo-text/40 resize-none"
         ></textarea>
       </div>
 

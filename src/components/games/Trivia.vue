@@ -10,19 +10,21 @@
           <span v-if="isSolo" class="ml-2 text-violet-400 font-semibold">(Solo Mode)</span>
         </template>
       </div>
-      <div class="flex items-center space-x-1">
+      <div class="flex items-center gap-2">
         <button
           @click="openHowToPlay"
-          class="text-gray-400 dark:text-gray-500 hover:text-blue-500 dark:hover:text-blue-400 hover:bg-blue-50/50 dark:hover:bg-blue-900/30 p-1.5 rounded-lg flex items-center justify-center cursor-pointer active:scale-95 flex-shrink-0 border border-transparent hover:border-blue-200/50 dark:hover:border-blue-700/50 transition-all duration-200"
+          class="text-gray-400 dark:text-gray-500 hover:text-blue-500 dark:hover:text-blue-400 hover:bg-blue-50/50 dark:hover:bg-blue-900/30 p-2 sm:p-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 rounded-lg flex items-center justify-center cursor-pointer active:scale-95 flex-shrink-0 border border-transparent hover:border-blue-200/50 dark:hover:border-blue-700/50 transition-all duration-200 touch-manipulation"
           title="How to Play"
+          aria-label="How to Play"
         >
           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </button>
         <router-link to="/menu"
-          class="text-gray-400 hover:text-red-500 hover:bg-red-50 transition-all p-1.5 rounded-lg cursor-pointer active:scale-95 flex-shrink-0"
+          class="text-gray-400 hover:text-red-500 hover:bg-red-50 transition-all p-2 sm:p-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 flex items-center justify-center rounded-lg cursor-pointer active:scale-95 flex-shrink-0 touch-manipulation"
           title="Leave Game"
+          aria-label="Leave Game"
         >
           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -32,23 +34,23 @@
     </div>
 
     <!-- Scoreboard -->
-    <div class="w-full max-w-lg flex flex-wrap items-center justify-center gap-2 mb-3 flex-shrink-0">
+    <div class="w-full max-w-lg flex flex-nowrap sm:flex-wrap items-center justify-start sm:justify-center gap-1.5 sm:gap-2 mb-2 sm:mb-3 flex-shrink-0 overflow-x-auto pb-1 sm:pb-0">
       <div
         v-for="p in players"
         :key="p.player"
-        class="flex items-center space-x-1.5 px-3 py-1.5 rounded-none text-xs transition-all duration-300 border-2 border-black"
+        class="flex items-center space-x-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-none text-xs transition-all duration-300 border-2 border-black shrink-0"
         :class="getScoreCardClass(p.player)"
       >
-        <span class="w-2.5 h-2.5 rounded-full border border-black" :class="getDotClass(p.player)"></span>
-        <span>{{ p.name || playerLabel(p.player) }}</span>
-        <span class="font-mono ml-1">{{ gameState.scores?.[p.player] || 0 }}</span>
+        <span class="w-2.5 h-2.5 rounded-full border border-black shrink-0" :class="getDotClass(p.player)"></span>
+        <span class="max-w-[6.5rem] truncate">{{ p.name || playerLabel(p.player) }}</span>
+        <span class="font-mono ml-1 shrink-0">{{ gameState.scores?.[p.player] || 0 }}</span>
       </div>
     </div>
 
     <!-- Main Content -->
-    <div class="flex-grow flex flex-col items-center justify-center w-full max-w-lg overflow-y-auto py-2">
+    <div class="flex-grow min-h-0 flex flex-col items-center justify-start w-full max-w-lg overflow-y-auto py-2 pb-16 sm:pb-4 pb-safe">
       <!-- Game Over Summary Card -->
-      <div v-if="gameOver" class="w-full bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow p-6 text-center space-y-6 flex flex-col items-center justify-center rounded-none my-4 animate-slide-up">
+      <div v-if="gameOver" class="w-full bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm sm:neo-shadow p-5 sm:p-6 text-center space-y-6 flex flex-col items-center justify-center rounded-none my-auto animate-slide-up">
         <!-- Animated Trophy Icon -->
         <div class="w-20 h-20 bg-neo-secondary border-4 border-black text-black flex items-center justify-center rounded-none">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-10 w-10 text-black">
@@ -69,12 +71,12 @@
             class="flex items-center justify-between px-4 py-3 rounded-none border-2 border-black font-bold uppercase tracking-wide transition-all duration-100"
             :class="idx === 0 ? 'bg-neo-secondary text-black neo-shadow-sm' : 'bg-white dark:bg-neo-card-bg text-neo-text opacity-85'"
           >
-            <div class="flex items-center space-x-2.5">
-              <span class="font-mono text-sm font-black w-4 text-neo-text/50">#{{ idx + 1 }}</span>
-              <span class="w-2.5 h-2.5 rounded-full border border-black" :class="getDotClass(p.player)"></span>
-              <span class="font-bold text-sm text-neo-text">{{ p.name || playerLabel(p.player) }}</span>
+            <div class="flex items-center space-x-2.5 min-w-0 flex-1">
+              <span class="font-mono text-sm font-black w-4 text-neo-text/50 shrink-0">#{{ idx + 1 }}</span>
+              <span class="w-2.5 h-2.5 rounded-full border border-black shrink-0" :class="getDotClass(p.player)"></span>
+              <span class="font-bold text-sm text-neo-text truncate">{{ p.name || playerLabel(p.player) }}</span>
             </div>
-            <span class="font-mono font-black text-sm text-neo-text">{{ gameState.scores?.[p.player] || 0 }} pts</span>
+            <span class="font-mono font-black text-sm text-neo-text shrink-0 whitespace-nowrap">{{ gameState.scores?.[p.player] || 0 }} pts</span>
           </div>
         </div>
 
@@ -87,20 +89,20 @@
       </div>
 
       <!-- Loading State -->
-      <div v-else-if="!currentQuestion" class="flex flex-col items-center space-y-3 text-gray-400">
+      <div v-else-if="!currentQuestion" class="flex flex-col items-center space-y-3 text-gray-400 my-auto">
         <div class="w-8 h-8 border-4 border-violet-500 border-t-transparent rounded-full animate-spin"></div>
         <span class="text-sm animate-pulse">Loading questions...</span>
       </div>
 
       <!-- Question Card -->
-      <div v-else class="w-full bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow p-4 sm:p-6 rounded-none">
+      <div v-else class="w-full bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm sm:neo-shadow p-4 sm:p-6 rounded-none my-auto">
         <!-- Category & Difficulty -->
-        <div class="flex items-center justify-between mb-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <span class="text-[10px] font-black uppercase tracking-wider text-neo-text bg-neo-muted/30 border-2 border-black px-2.5 py-1 rounded-none">
             {{ currentQuestion.category }}
           </span>
           <span
-            class="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 border-2 border-black rounded-none"
+            class="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 border-2 border-black rounded-none shrink-0"
             :class="difficultyClass"
           >
             {{ currentQuestion.difficulty }}
@@ -116,15 +118,15 @@
         <div v-if="phase === 'question-intro' || phase === 'revealing' || phase === 'solved'"
           class="mb-4 text-center"
         >
-          <div class="inline-flex flex-wrap items-center justify-center gap-y-1">
+          <div class="inline-flex flex-wrap items-center justify-center gap-y-1 max-w-full">
             <template v-for="(group, gIdx) in wordGroups" :key="gIdx">
-              <span v-if="group.length === 1 && group[0] === ' '" class="inline-block w-4" />
-              <span v-else class="whitespace-nowrap">
+              <span v-if="group.length === 1 && group[0] === ' '" class="inline-block w-3 sm:w-4" />
+              <span v-else :class="group.length > 14 ? 'break-all' : 'whitespace-nowrap'">
                 <span
                   v-for="(ch, idx) in group"
                   :key="idx"
-                  class="font-mono text-lg sm:text-xl font-black tracking-widest"
-                  :class="displayCharClass(ch, idx)"
+                  class="font-mono font-black"
+                  :class="[displayCharClass(ch, idx), group.length > 12 ? 'text-sm sm:text-lg tracking-wider' : 'text-base sm:text-xl tracking-widest']"
                 >{{ ch }}</span>
               </span>
             </template>
@@ -137,42 +139,45 @@
           <div v-if="phase === 'question-intro'" class="text-center text-xs text-neo-accent font-black animate-pulse uppercase">
             Letters Revealing Soon...
           </div>
-          <div v-if="phase === 'revealing'" class="flex items-center justify-between text-xs text-neo-text/50 font-bold uppercase">
+          <div v-if="phase === 'revealing'" class="flex items-center justify-between text-xs text-neo-text/60 font-bold uppercase">
             <span>Revealed: {{ gameState.revealIndex }}/{{ gameState.totalLetters }}</span>
           </div>
-          <div class="flex items-center space-x-2">
+          <form @submit.prevent="submitAnswer" class="flex items-center gap-2">
             <input
               v-model="userAnswer"
               type="text"
               placeholder="Type your answer..."
-              class="flex-grow px-4 py-2.5 text-sm placeholder:text-neo-text/50 neo-input"
-              style="scroll-margin-top: 40vh"
-              @keyup.enter="submitAnswer"
+              enterkeyhint="send"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+              class="flex-grow min-w-0 w-full px-3.5 sm:px-4 py-2.5 text-base sm:text-sm placeholder:text-neo-text/50 neo-input"
               :disabled="gameState.solvedBy !== null"
               ref="answerInput"
             />
             <button
-              @click="submitAnswer"
+              type="submit"
               :disabled="gameState.solvedBy !== null || !userAnswer.trim()"
-              class="bg-neo-accent text-white font-black px-5 py-2.5 rounded-none transition-all duration-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0 cursor-pointer neo-btn uppercase tracking-wider text-sm flex items-center justify-center border-2 border-black"
+              class="bg-neo-accent text-white font-black px-3.5 sm:px-5 py-2.5 min-h-11 shrink-0 rounded-none transition-all duration-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0 cursor-pointer neo-btn uppercase tracking-wider text-sm flex items-center justify-center border-2 border-black touch-manipulation"
             >
               Submit
             </button>
-          </div>
-          <div v-if="gameState.solvedBy !== null && gameState.solvedBy !== player" class="text-center text-sm text-gray-400 font-medium">
-            <span class="text-emerald-400 font-bold">{{ solverName }}</span> got it first!
+          </form>
+          <div v-if="gameState.solvedBy !== null && gameState.solvedBy !== player" class="text-center text-sm text-neo-text/70 font-medium">
+            <span class="text-emerald-600 dark:text-emerald-400 font-bold">{{ solverName }}</span> got it first!
           </div>
         </div>
 
         <template v-if="phase === 'solved'">
           <div class="py-4 text-center">
-            <div v-if="gameState.solvedBy === player" class="text-emerald-400 font-bold text-base">
+            <div v-if="gameState.solvedBy === player" class="text-emerald-600 dark:text-emerald-400 font-bold text-base">
               Correct! +1 point
             </div>
-            <div v-else-if="gameState.solvedBy !== null" class="text-amber-400 font-bold text-base">
+            <div v-else-if="gameState.solvedBy !== null" class="text-amber-600 dark:text-amber-400 font-bold text-base">
               {{ solverName }} answered correctly!
             </div>
-            <div v-else class="text-gray-400 font-semibold text-base">
+            <div v-else class="text-neo-text/70 font-semibold text-base">
               No one got it — the answer is above
             </div>
           </div>
@@ -241,9 +246,12 @@ export default defineComponent({
 
     watch(() => gameState.value.phase, (newPhase) => {
       if (newPhase === 'question-intro' || newPhase === 'revealing') {
-        nextTick(() => {
-          answerInput.value?.focus();
-        });
+        const isCoarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+        if (!isCoarsePointer) {
+          nextTick(() => {
+            answerInput.value?.focus();
+          });
+        }
       }
       if (newPhase === 'question-intro') {
         userAnswer.value = '';

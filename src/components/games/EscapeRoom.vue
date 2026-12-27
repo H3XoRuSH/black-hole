@@ -11,19 +11,21 @@
           Hints: {{ gameState.hintsUsed }}
         </span>
       </div>
-      <div class="flex items-center space-x-1">
+      <div class="flex items-center gap-2">
         <button
           @click="openHowToPlay"
-          class="text-gray-400 hover:text-blue-500 hover:bg-blue-50/50 p-1.5 rounded-lg flex items-center justify-center cursor-pointer active:scale-95 border border-transparent hover:border-blue-200/50 transition-all"
+          class="text-gray-400 hover:text-blue-500 hover:bg-blue-50/50 p-2 sm:p-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 rounded-lg flex items-center justify-center cursor-pointer active:scale-95 border border-transparent hover:border-blue-200/50 transition-all touch-manipulation"
           title="How to Play"
+          aria-label="How to Play"
         >
           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </button>
         <router-link to="/menu"
-          class="text-gray-400 hover:text-red-500 hover:bg-red-50 transition-all p-1.5 rounded-lg cursor-pointer active:scale-95"
+          class="text-gray-400 hover:text-red-500 hover:bg-red-50 transition-all p-2 sm:p-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 flex items-center justify-center rounded-lg cursor-pointer active:scale-95 touch-manipulation"
           title="Leave Game"
+          aria-label="Leave Game"
         >
           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -32,7 +34,7 @@
       </div>
     </div>
 
-    <div class="flex-grow flex flex-col items-center justify-start w-full overflow-y-auto py-1 custom-scroll">
+    <div class="flex-grow min-h-0 flex flex-col items-center justify-start w-full overflow-y-auto py-1 pb-24 pb-safe custom-scroll">
       <div v-if="!escaped" class="w-full max-w-xl space-y-3">
         <div
           v-if="showIntro"
@@ -54,13 +56,13 @@
         </div>
 
         <div v-if="!showIntro" class="space-y-3" :class="{ 'opacity-65 pointer-events-none transition-opacity duration-200': navigating }">
-          <div class="flex items-center space-x-1.5 flex-wrap">
+          <div class="flex items-center gap-1.5 flex-wrap">
             <button
               v-for="(loc, idx) in gameState.locations"
               :key="loc.id"
               v-show="isLocationAccessible(idx)"
               @click="selectLocation(loc.id)"
-              class="px-3 py-1.5 rounded-none text-xs font-black uppercase tracking-wider transition-colors cursor-pointer border-2 border-black"
+              class="px-3 py-2 sm:py-1.5 min-h-10 sm:min-h-0 rounded-none text-xs font-black uppercase tracking-wider transition-colors cursor-pointer border-2 border-black touch-manipulation"
               :class="selectedLocationId === loc.id
                 ? 'bg-neo-secondary text-black'
                 : 'bg-white dark:bg-neo-card-bg text-neo-text hover:bg-neo-secondary/30'"
@@ -69,10 +71,10 @@
             </button>
           </div>
 
-          <div v-if="currentLocation" class="flex items-center space-x-1 text-xs text-slate-500 flex-wrap">
+          <div v-if="currentLocation" class="flex items-center gap-x-1 gap-y-1 text-xs text-slate-500 flex-wrap">
             <button
               @click="navigateBreadcrumb(null)"
-              class="hover:text-amber-400 transition-colors cursor-pointer"
+              class="hover:text-amber-400 transition-colors cursor-pointer py-1.5 px-1.5 -ml-1.5 touch-manipulation"
             >
               {{ currentLocation.name }}
             </button>
@@ -80,7 +82,7 @@
               <span class="text-slate-700">→</span>
               <button
                 @click="navigateBreadcrumb(nodeId)"
-                class="hover:text-amber-400 transition-colors cursor-pointer"
+                class="hover:text-amber-400 transition-colors cursor-pointer py-1.5 px-1.5 touch-manipulation"
                 :class="{ 'text-amber-400 font-semibold': idx === currentPath.length - 1 }"
               >
                 {{ getNodeLabel(nodeId) }}
@@ -104,16 +106,16 @@
 
           <div
             v-if="currentNode"
-            class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow p-4 sm:p-6 rounded-none"
+            class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow p-3 sm:p-6 rounded-none"
           >
-            <h3 class="text-sm font-black text-neo-text/70 uppercase tracking-widest mb-3 flex items-center justify-between">
-              <span>
+            <h3 class="text-sm font-black text-neo-text/70 uppercase tracking-widest mb-3 flex items-center justify-between gap-2">
+              <span class="min-w-0 truncate">
                 {{ currentNode.label }}
                 <span v-if="currentNode.isMeta" class="ml-1 text-neo-accent">&#9733;</span>
               </span>
               <button
                 @click="goBack"
-                class="text-xs text-neo-text hover:text-neo-accent transition-colors cursor-pointer px-2 py-1 rounded-none border-2 border-black bg-white dark:bg-neo-card-bg hover:bg-neo-secondary flex items-center space-x-1 font-black uppercase"
+                class="text-xs text-neo-text hover:text-neo-accent transition-colors cursor-pointer px-3 py-2 sm:px-2 sm:py-1 min-h-10 sm:min-h-0 shrink-0 rounded-none border-2 border-black bg-white dark:bg-neo-card-bg hover:bg-neo-secondary flex items-center space-x-1 font-black uppercase touch-manipulation"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -122,15 +124,25 @@
               </button>
             </h3>
 
-            <div class="bg-neo-bg border-2 border-black rounded-none p-3 sm:p-4 mb-4">
+            <div class="bg-neo-bg border-2 border-black rounded-none p-2.5 sm:p-4 mb-4">
               <template v-for="(seg, i) in splitArtSegments(isNodeStillLocked(currentNode) ? (currentNode.lockedNarrative || currentNode.narrative) : currentNode.narrative)" :key="'nar-'+i">
-                <pre v-if="seg.type === 'art'" class="text-sm text-neo-text mb-2 font-mono leading-snug overflow-x-auto">{{ seg.content }}</pre>
+                <div v-if="seg.type === 'art'" class="mb-2">
+                  <p v-if="isWideArt(seg.content)" class="sm:hidden text-[10px] font-black uppercase tracking-wider text-neo-accent mb-1">
+                    ← Scroll diagram horizontally →
+                  </p>
+                  <pre class="text-[11px] sm:text-sm text-neo-text font-mono leading-snug overflow-x-auto pb-1">{{ seg.content }}</pre>
+                </div>
                 <p v-else class="text-sm text-neo-text mb-2 leading-relaxed whitespace-pre-line font-bold">{{ seg.content }}</p>
               </template>
               <template v-if="currentNode.type === 'puzzle'">
                 <div class="border-t-2 border-black my-3"></div>
                 <template v-for="(seg, i) in splitArtSegments(currentNode.question || '')" :key="'q-'+i">
-                  <pre v-if="seg.type === 'art'" class="text-base text-neo-text font-mono leading-snug overflow-x-auto">{{ seg.content }}</pre>
+                  <div v-if="seg.type === 'art'">
+                    <p v-if="isWideArt(seg.content)" class="sm:hidden text-[10px] font-black uppercase tracking-wider text-neo-accent mb-1">
+                      ← Scroll diagram horizontally →
+                    </p>
+                    <pre class="text-xs sm:text-base text-neo-text font-mono leading-snug overflow-x-auto pb-1">{{ seg.content }}</pre>
+                  </div>
                   <p v-else class="text-base text-neo-text font-black whitespace-pre-line leading-relaxed">{{ seg.content }}</p>
                 </template>
               </template>
@@ -139,26 +151,55 @@
             <div v-if="currentNode.locationId !== selectedLocationId" class="flex justify-center mb-3">
               <button
                 @click="selectLocation(currentNode.locationId)"
-                class="bg-neo-accent text-white font-black px-6 py-2.5 rounded-none border-2 border-black shadow-[2px_2px_0px_0px_var(--color-neo-shadow)] hover:shadow-none transition-all duration-100 cursor-pointer active:translate-x-[1px] active:translate-y-[1px] text-sm uppercase tracking-wide"
+                class="bg-neo-accent text-white font-black px-6 py-2.5 min-h-11 rounded-none border-2 border-black shadow-[2px_2px_0px_0px_var(--color-neo-shadow)] hover:shadow-none transition-all duration-100 cursor-pointer active:translate-x-[1px] active:translate-y-[1px] text-sm uppercase tracking-wide touch-manipulation"
               >
                 Go to {{ getLocationName(currentNode.locationId) }}
               </button>
             </div>
 
-            <div v-if="currentNode.sound && !currentNode.solved" class="flex justify-center mb-4">
-              <button
-                @click="playPuzzleSound(currentNode)"
-                :disabled="isSoundPlaying"
-                class="bg-neo-accent text-white font-black px-4 py-2 rounded-none border-2 border-black transition-colors duration-100 cursor-pointer text-sm flex items-center space-x-1.5 uppercase tracking-wide disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <svg v-if="!isSoundPlaying" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M17.95 6.05a8 8 0 010 11.9M6.5 8.8l4.7-3.5a.5.5 0 01.8.4v12.6a.5.5 0 01-.8.4l-4.7-3.5H4a1 1 0 01-1-1v-4a1 1 0 011-1h2.5z" />
-                </svg>
-                <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M17.95 6.05a8 8 0 010 11.9M6.5 8.8l4.7-3.5a.5.5 0 01.8.4v12.6a.5.5 0 01-.8.4l-4.7-3.5H4a1 1 0 01-1-1v-4a1 1 0 011-1h2.5z" />
-                </svg>
-                <span>{{ isSoundPlaying ? 'Playing...' : 'Play Sound' }}</span>
-              </button>
+            <div v-if="currentNode.sound && !currentNode.solved" class="flex flex-col items-center gap-2 mb-4">
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  @click="playPuzzleSound(currentNode)"
+                  :disabled="isSoundPlaying"
+                  class="bg-neo-accent text-white font-black px-4 py-2.5 min-h-11 rounded-none border-2 border-black transition-colors duration-100 cursor-pointer text-sm flex items-center space-x-1.5 uppercase tracking-wide disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation"
+                >
+                  <svg v-if="!isSoundPlaying" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M17.95 6.05a8 8 0 010 11.9M6.5 8.8l4.7-3.5a.5.5 0 01.8.4v12.6a.5.5 0 01-.8.4l-4.7-3.5H4a1 1 0 01-1-1v-4a1 1 0 011-1h2.5z" />
+                  </svg>
+                  <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M17.95 6.05a8 8 0 010 11.9M6.5 8.8l4.7-3.5a.5.5 0 01.8.4v12.6a.5.5 0 01-.8.4l-4.7-3.5H4a1 1 0 01-1-1v-4a1 1 0 011-1h2.5z" />
+                  </svg>
+                  <span>{{ isSoundPlaying ? 'Playing...' : 'Play Sound' }}</span>
+                </button>
+                <button
+                  type="button"
+                  @click="toggleAudioMute"
+                  class="px-3 py-2.5 min-w-11 min-h-11 rounded-none border-2 border-black font-black text-xs uppercase cursor-pointer flex items-center justify-center touch-manipulation"
+                  :class="audioMuted ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300' : 'bg-white dark:bg-neo-card-bg text-neo-text'"
+                  :title="audioMuted ? 'Unmute Sound' : 'Mute Sound'"
+                >
+                  {{ audioMuted ? 'Muted' : 'Audio On' }}
+                </button>
+                <button
+                  type="button"
+                  @click="showSoundVisual = !showSoundVisual"
+                  class="px-3 py-2.5 min-h-11 rounded-none border-2 border-black bg-white dark:bg-neo-card-bg text-neo-text font-black text-xs uppercase cursor-pointer touch-manipulation"
+                >
+                  {{ showSoundVisual ? 'Hide Notes' : 'Visual Notes' }}
+                </button>
+              </div>
+              <div v-if="showSoundVisual && currentNode.sound.notes?.length" class="w-full bg-neo-bg border-2 border-black p-2.5 flex flex-wrap items-center justify-center gap-1.5">
+                <span
+                  v-for="(note, nIdx) in currentNode.sound.notes"
+                  :key="nIdx"
+                  class="px-2 py-0.5 text-xs font-mono font-black border border-black"
+                  :class="note.rest ? 'bg-slate-200 dark:bg-slate-800 text-neo-text/60' : 'bg-neo-secondary text-black'"
+                >
+                  {{ note.rest ? '•' : note.pitch }}
+                </span>
+              </div>
             </div>
 
             <div v-if="revealedHints.length > 0" class="mb-4 space-y-1.5">
@@ -172,22 +213,23 @@
               </div>
             </div>
 
-            <div v-if="currentNode.type === 'puzzle' && !currentNode.solved" class="flex items-center space-x-2 mb-3">
+            <form v-if="currentNode.type === 'puzzle' && !currentNode.solved" @submit.prevent="submitAnswer" class="flex items-center gap-2 mb-3">
               <input
                 v-model="answer"
                 type="text"
                 placeholder="Type your answer..."
-                class="flex-grow px-3 py-2.5 text-base placeholder:text-neo-text/45 neo-input"
-                @keyup.enter="submitAnswer"
+                enterkeyhint="send"
+                autocomplete="off"
+                class="flex-grow min-w-0 px-3 py-2.5 text-base placeholder:text-neo-text/45 neo-input"
               />
               <button
-                @click="submitAnswer"
+                type="submit"
                 :disabled="!answer.trim()"
-                class="bg-neo-accent text-white font-black px-4 py-2.5 rounded-none transition-colors border-2 border-black neo-btn uppercase tracking-wider text-base flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="bg-neo-accent text-white font-black px-4 py-2.5 min-h-11 rounded-none transition-colors border-2 border-black neo-btn uppercase tracking-wider text-base flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation"
               >
                 Submit
               </button>
-            </div>
+            </form>
 
             <div v-if="currentNode.type === 'puzzle' && currentNode.solved" class="flex items-center space-x-2 mb-3 text-xs text-emerald-600 dark:text-emerald-400">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -214,11 +256,11 @@
               </button>
             </div>
 
-            <div v-if="currentNode.type === 'puzzle' && !currentNode.solved" class="flex justify-between items-center">
+            <div v-if="currentNode.type === 'puzzle' && !currentNode.solved" class="flex justify-between items-center gap-2">
               <button
                 @click="requestHint(currentNode.id)"
                 :disabled="currentNodeHintsRemaining <= 0"
-                class="text-sm text-neo-accent hover:text-neo-accent/80 disabled:text-neo-text/30 disabled:cursor-not-allowed transition-colors flex items-center space-x-1 font-black uppercase tracking-wide"
+                class="text-sm text-neo-accent hover:text-neo-accent/80 disabled:text-neo-text/30 disabled:cursor-not-allowed transition-colors flex items-center space-x-1 font-black uppercase tracking-wide py-2 px-2 -ml-2 min-h-11 sm:min-h-0 touch-manipulation cursor-pointer"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
@@ -263,14 +305,14 @@
                   <button
                     v-if="child.type === 'item' && child.rewardItem && !hasItem(child.rewardItem) && !isItemDiscovered(child.id)"
                     @click.stop="interactItem(child.id)"
-                    class="text-xs bg-neo-accent text-white font-black px-2.5 py-1 border-2 border-black rounded-none cursor-pointer uppercase tracking-wider"
+                    class="text-xs bg-neo-accent text-white font-black px-3 py-2 sm:py-1 min-h-10 sm:min-h-0 border-2 border-black rounded-none cursor-pointer uppercase tracking-wider touch-manipulation"
                   >
                     Pick Up
                   </button>
                   <button
                     v-if="isNodeStillLocked(child) && hasItem(child.lockedByItem || '')"
                     @click.stop="useItem(child.id)"
-                    class="text-xs bg-emerald-600 text-white font-black px-2.5 py-1 border-2 border-black rounded-none cursor-pointer uppercase tracking-wider"
+                    class="text-xs bg-emerald-600 text-white font-black px-3 py-2 sm:py-1 min-h-10 sm:min-h-0 border-2 border-black rounded-none cursor-pointer uppercase tracking-wider touch-manipulation"
                   >
                     Unlock
                   </button>
@@ -360,8 +402,9 @@
     <button
       v-if="!showIntro && !escaped"
       @click="showMap = true"
-      class="fixed bottom-6 right-6 z-40 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-semibold rounded-full p-4 shadow-2xl flex items-center justify-center hover:scale-105 active:scale-95 transition-all cursor-pointer border border-amber-400/30 group"
+      class="fixed bottom-[max(1.25rem,var(--safe-area-bottom))] right-4 sm:right-6 z-40 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-semibold rounded-full p-4 shadow-2xl flex items-center justify-center hover:scale-105 active:scale-95 transition-all cursor-pointer border border-amber-400/30 group touch-manipulation"
       title="View Area Map & Chat"
+      aria-label="View Area Map and Chat"
     >
       <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 group-hover:rotate-12 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
@@ -374,23 +417,24 @@
     <!-- Map Modal Overlay -->
     <div
       v-if="showMap"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md transition-all duration-300"
+      class="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/80 backdrop-blur-md transition-all duration-300"
       @click.self="showMap = false"
     >
-      <div class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow w-full max-w-2xl flex flex-col overflow-hidden max-h-[90vh] rounded-none">
+      <div class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow w-full max-w-2xl flex flex-col overflow-hidden max-h-[90dvh] rounded-none">
         <!-- Modal Header -->
-        <div class="px-6 py-4 border-b-2 border-black flex items-center justify-between bg-neo-bg text-neo-text">
-          <div class="flex items-center space-x-2">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-neo-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <div class="px-4 sm:px-6 py-3 sm:py-4 border-b-2 border-black flex items-center justify-between gap-2 bg-neo-bg text-neo-text flex-shrink-0">
+          <div class="flex items-center space-x-2 min-w-0 flex-1">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-neo-accent shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
             </svg>
-            <h3 class="text-base font-black text-neo-text uppercase tracking-wider">
+            <h3 class="text-sm sm:text-base font-black text-neo-text uppercase tracking-wider truncate">
               {{ currentLocation?.name }} {{ isMultiplayer ? 'Operations Desk' : 'Area Map' }}
             </h3>
           </div>
           <button
             @click="showMap = false"
-            class="text-neo-text hover:text-neo-accent transition-colors p-1 rounded-none hover:bg-neo-secondary border-2 border-black bg-white dark:bg-neo-card-bg cursor-pointer"
+            class="text-neo-text hover:text-neo-accent transition-colors p-2 sm:p-1 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 flex items-center justify-center shrink-0 rounded-none hover:bg-neo-secondary border-2 border-black bg-white dark:bg-neo-card-bg cursor-pointer touch-manipulation"
+            aria-label="Close"
           >
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -432,9 +476,9 @@
         </div>
 
         <!-- Tabs Body -->
-        <div class="flex-grow flex flex-col overflow-hidden bg-neo-bg text-neo-text">
+        <div class="flex-grow min-h-0 flex flex-col overflow-hidden bg-neo-bg text-neo-text">
           <!-- Tab: Map -->
-          <div v-if="!isMultiplayer || activeTab === 'map'" class="flex-grow p-4 sm:p-6 flex flex-col items-center justify-center min-h-[300px] overflow-y-auto custom-scroll">
+          <div v-if="!isMultiplayer || activeTab === 'map'" class="flex-grow min-h-0 p-3 sm:p-6 flex flex-col items-center justify-start sm:justify-center overflow-y-auto custom-scroll">
             <div class="w-full max-w-2xl flex flex-col space-y-3">
               <div class="w-full aspect-[3/2] bg-white dark:bg-neo-card-bg border-4 border-black relative overflow-hidden p-2 rounded-none">
                 <!-- SVG Tree Map -->
@@ -463,10 +507,26 @@
                     v-for="node in mapNodes"
                     :key="node.id"
                     class="cursor-pointer group"
-                    @click="jumpToNode(node.id)"
+                    @click="onMapNodeClick(node)"
                     @mouseenter="hoveredNode = node"
                     @mouseleave="hoveredNode = null"
                   >
+                    <!-- Expanded invisible touch hit target -->
+                    <circle
+                      :cx="node.x"
+                      :cy="node.y"
+                      r="34"
+                      fill="transparent"
+                    />
+                    <!-- Selected ring outline -->
+                    <circle
+                      v-if="selectedMapNode?.id === node.id"
+                      :cx="node.x"
+                      :cy="node.y"
+                      r="28"
+                      fill="none"
+                      class="stroke-neo-accent stroke-[3px]"
+                    />
                     <!-- Active pulsing ring outline -->
                     <circle
                       v-if="node.isCurrent"
@@ -546,22 +606,32 @@
                 </svg>
               </div>
 
-              <!-- Hover Info Card -->
-              <div class="bg-white dark:bg-neo-card-bg text-neo-text border-2 border-black shadow-[2px_2px_0px_0px_var(--color-neo-shadow)] px-4 py-2 flex flex-col justify-center h-[104px] lg:h-[90px] w-full flex-shrink-0 rounded-none">
-                <template v-if="hoveredNode">
-                  <div class="flex items-center justify-between">
-                    <span class="text-[10px] uppercase tracking-wider font-black" :class="getNodeTypeColor(hoveredNode)">
-                      {{ hoveredNode.type }}
+              <!-- Preview / Info Card -->
+              <div class="bg-white dark:bg-neo-card-bg text-neo-text border-2 border-black shadow-[2px_2px_0px_0px_var(--color-neo-shadow)] px-3.5 py-2.5 flex flex-col justify-center min-h-[104px] w-full flex-shrink-0 rounded-none">
+                <template v-if="previewedNode">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] uppercase tracking-wider font-black" :class="getNodeTypeColor(previewedNode)">
+                      {{ previewedNode.type }}
                     </span>
                     <span class="text-[10px] text-neo-text/50 font-mono font-bold">
-                      {{ getNodeStatusText(hoveredNode) }}
+                      {{ getNodeStatusText(previewedNode) }}
                     </span>
                   </div>
-                  <h4 class="text-xs font-black text-neo-text mt-0.5 uppercase tracking-wide">
-                    {{ hoveredNode.label }}
-                  </h4>
-                  <p class="text-[11px] text-neo-text/70 mt-0.5 whitespace-pre-line line-clamp-3 font-bold">
-                    {{ hoveredNode.narrative }}
+                  <div class="flex items-center justify-between gap-2 mt-0.5">
+                    <h4 class="text-xs font-black text-neo-text uppercase tracking-wide truncate">
+                      {{ previewedNode.label }}
+                    </h4>
+                    <button
+                      v-if="selectedMapNode && selectedMapNode.id === previewedNode.id && !previewedNode.isCurrent"
+                      type="button"
+                      @click="jumpToNode(previewedNode.id)"
+                      class="px-3 py-1.5 min-h-9 bg-neo-accent text-white text-[11px] font-black uppercase tracking-wider border-2 border-black cursor-pointer shrink-0 touch-manipulation"
+                    >
+                      Go Here
+                    </button>
+                  </div>
+                  <p class="text-[11px] text-neo-text/70 mt-0.5 whitespace-pre-line line-clamp-2 font-bold">
+                    {{ previewedNode.narrative }}
                   </p>
                 </template>
                 <template v-else>
@@ -603,42 +673,43 @@
           </div>
 
           <!-- Tab: Chat (Only shown in multiplayer) -->
-          <div v-if="isMultiplayer && activeTab === 'chat'" class="flex-grow p-4 flex flex-col h-[380px] md:h-[450px] bg-slate-50/50 dark:bg-slate-900/40 overflow-hidden">
-            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center justify-between flex-shrink-0">
+          <div v-if="isMultiplayer && activeTab === 'chat'" class="flex-1 min-h-0 p-3 sm:p-4 flex flex-col bg-slate-50/50 dark:bg-slate-900/40 overflow-hidden">
+            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 flex items-center justify-between flex-shrink-0">
               <span>Team Communications</span>
               <span class="font-mono text-[9px]">{{ chatMessages.length }} messages</span>
             </div>
-            <div ref="chatMessagesRef" class="flex-grow overflow-y-auto p-2.5 space-y-3 rounded-xl bg-white dark:bg-slate-950/30 border border-slate-200 dark:border-slate-850 mb-3 custom-scroll">
+            <div ref="chatMessagesRef" class="flex-grow min-h-0 overflow-y-auto p-2.5 space-y-3 rounded-xl bg-white dark:bg-slate-950/30 border border-slate-200 dark:border-slate-850 mb-3 custom-scroll">
               <div v-if="chatMessages.length === 0" class="flex items-center justify-center h-full text-xs text-slate-600 italic select-none">
                 No messages yet. Coordinate here!
               </div>
               <div v-for="(msg, i) in chatMessages" :key="i" class="flex items-start space-x-2">
                 <span class="w-2 h-2 rounded-full mt-1.5 flex-shrink-0" :class="getChatDotClass(msg.player)"></span>
                 <div class="min-w-0">
-                  <span class="text-xs font-semibold" :class="getChatNameColor(msg.player)">{{ getChatDisplayName(msg) }}</span>
+                  <span class="text-xs font-semibold truncate max-w-[160px] inline-block align-bottom" :class="getChatNameColor(msg.player)">{{ getChatDisplayName(msg) }}</span>
                   <p class="text-xs text-slate-700 dark:text-slate-300 break-words mt-0.5">{{ msg.text }}</p>
                 </div>
               </div>
             </div>
-            <div class="flex items-center space-x-2 flex-shrink-0">
+            <form @submit.prevent="sendChatMessage" class="flex items-center gap-2 flex-shrink-0">
               <input
                 v-model="chatInput"
-                @keyup.enter="sendChatMessage"
                 type="text"
                 placeholder="Type a message to the team..."
                 maxlength="200"
-                class="flex-grow bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-850 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 transition-all"
+                enterkeyhint="send"
+                class="flex-grow min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-base sm:text-xs text-slate-850 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 transition-all"
               />
               <button
-                @click="sendChatMessage"
+                type="submit"
                 :disabled="!chatInput.trim()"
-                class="bg-amber-600 hover:bg-amber-500 disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white rounded-xl p-2 transition-all duration-150 cursor-pointer active:scale-95 disabled:cursor-not-allowed flex-shrink-0"
+                class="bg-amber-600 hover:bg-amber-500 disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white rounded-xl p-2 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 disabled:cursor-not-allowed flex-shrink-0 touch-manipulation"
+                aria-label="Send message"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
                 </svg>
               </button>
-            </div>
+            </form>
           </div>
         </div>
 
@@ -715,6 +786,9 @@ export default defineComponent({
     const showInventory = ref(false);
     const showMap = ref(false);
     const hoveredNode = ref<any>(null);
+    const selectedMapNode = ref<any>(null);
+    const previewedNode = computed(() => hoveredNode.value || selectedMapNode.value);
+    const showSoundVisual = ref(false);
     const selectedLocationId = ref('foyer');
     const prevSolvedCount = ref(0);
     const navigating = ref(false);
@@ -728,7 +802,7 @@ export default defineComponent({
       }, 3000);
     }
 
-    const { playNotes, stopSound, isSoundPlaying } = useAudioTones();
+    const { playNotes, stopSound, isSoundPlaying, muted: audioMuted, toggleMute: toggleAudioMute } = useAudioTones();
 
     const isHowToPlayOpen = ref(false);
     const openHowToPlay = () => {
@@ -738,9 +812,19 @@ export default defineComponent({
       isHowToPlayOpen.value = false;
     };
 
-    function playPuzzleSound(node: EscapeRoomNode) {
+    function isWideArt(content: string): boolean {
+      return content.split('\n').some((line) => line.length > 32);
+    }
+
+    async function playPuzzleSound(node: EscapeRoomNode) {
       if (!node?.sound) return;
-      playNotes(node.sound.notes);
+      const result = await playNotes(node.sound.notes);
+      if (result === 'muted') {
+        showToast('Sound is muted. Tap Audio On or use Visual Notes.', 'info', 3000);
+      } else if (result === 'failed') {
+        showToast('Audio could not start. Check silent mode or use Visual Notes.', 'warning', 3500);
+        showSoundVisual.value = true;
+      }
     }
 
     function splitArtSegments(text: string): { type: 'text' | 'art'; content: string }[] {
@@ -1290,9 +1374,23 @@ export default defineComponent({
       showMap.value = false;
     }
 
+    function onMapNodeClick(node: any) {
+      const isCoarse = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+      if (isCoarse && selectedMapNode.value?.id !== node.id) {
+        selectedMapNode.value = node;
+        return;
+      }
+      if (!isCoarse && selectedMapNode.value?.id !== node.id) {
+        selectedMapNode.value = node;
+      }
+      jumpToNode(node.id);
+    }
+
     watch(showMap, (isOpen) => {
       if (isOpen) {
         activeTab.value = 'map';
+        selectedMapNode.value = null;
+        hoveredNode.value = null;
         unreadChatCount.value = 0;
       }
     });
@@ -1435,6 +1533,10 @@ export default defineComponent({
       isItemDiscovered,
       isMetaNode,
       isSoundPlaying,
+      audioMuted,
+      toggleAudioMute,
+      showSoundVisual,
+      isWideArt,
       playPuzzleSound,
       splitArtSegments,
       solvedCount,
@@ -1444,6 +1546,9 @@ export default defineComponent({
       playerVisitedLocs,
       showMap,
       hoveredNode,
+      selectedMapNode,
+      previewedNode,
+      onMapNodeClick,
       mapNodes,
       mapLinks,
       getNodeBorderClass,

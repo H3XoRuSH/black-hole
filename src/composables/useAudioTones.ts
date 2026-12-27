@@ -50,9 +50,14 @@ function getPolySynth(): Tone.PolySynth | null {
 export function useAudioTones() {
   const isSoundPlaying = ref(false);
 
-  async function ensureAudioStarted() {
-    if (typeof window !== 'undefined' && Tone.getContext().state !== 'running') {
-      await Tone.start();
+  async function ensureAudioStarted(): Promise<boolean> {
+    try {
+      if (typeof window !== 'undefined' && Tone.getContext().state !== 'running') {
+        await Tone.start();
+      }
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -61,16 +66,26 @@ export function useAudioTones() {
       clearTimeout(currentTimeout);
       currentTimeout = null;
     }
+    if (synth) {
+      try {
+        synth.dispose();
+      } catch {
+        // ignore dispose errors
+      }
+      synth = null;
+    }
     isSoundPlaying.value = false;
   }
 
-  async function playNotes(notes: SoundNote[]) {
-    if (muted.value || !notes || notes.length === 0) return;
-    await ensureAudioStarted();
+  async function playNotes(notes: SoundNote[]): Promise<'played' | 'muted' | 'failed'> {
+    if (muted.value) return 'muted';
+    if (!notes || notes.length === 0) return 'failed';
+    const started = await ensureAudioStarted();
+    if (!started) return 'failed';
     stopSound();
 
     const s = getSynth();
-    if (!s) return;
+    if (!s) return 'failed';
 
     isSoundPlaying.value = true;
     let timeOffset = 0;
@@ -92,6 +107,7 @@ export function useAudioTones() {
       isSoundPlaying.value = false;
       currentTimeout = null;
     }, totalMs);
+    return 'played';
   }
 
   async function playClick() {

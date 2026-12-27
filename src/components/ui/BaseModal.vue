@@ -25,7 +25,7 @@
           <div
             v-if="isOpen"
             ref="contentRef"
-            :class="['w-full p-4 sm:p-6 flex flex-col relative max-h-[85vh] overflow-hidden', contentClass, maxWidthClass]"
+            :class="['w-full p-4 sm:p-6 flex flex-col relative max-h-[85dvh] overflow-hidden', contentClass, maxWidthClass]"
             :role="role"
             :aria-modal="role === 'dialog' ? 'true' : undefined"
             :aria-label="role === 'dialog' && title ? title : undefined"
@@ -33,7 +33,7 @@
             <button
               v-if="showCloseButton"
               @click="close"
-              class="absolute top-4 right-4 p-1.5 rounded-none transition-colors cursor-pointer text-neo-text/75 hover:text-neo-text hover:bg-neo-muted/20 neo-border-2"
+              class="absolute top-3 right-3 sm:top-4 sm:right-4 p-2 sm:p-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 flex items-center justify-center rounded-none transition-colors cursor-pointer text-neo-text/75 hover:text-neo-text hover:bg-neo-muted/20 neo-border-2 touch-manipulation"
               aria-label="Close"
             >
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">

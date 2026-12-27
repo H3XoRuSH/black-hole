@@ -8,12 +8,16 @@
     aria-hidden="true"
   >
     <img
+      v-if="!hasError"
       :src="currentSrc"
       :alt="image.label"
       class="pattern-symbol-img"
-      loading="lazy"
+      loading="eager"
+      decoding="async"
+      draggable="false"
       @error="handleError"
     />
+    <span v-else class="pattern-symbol-fallback">{{ image.label }}</span>
   </span>
 </template>
 
@@ -39,6 +43,7 @@ export default defineComponent({
   },
   setup(props) {
     const errorCount = ref(0);
+    const hasError = ref(false);
 
     const filename = computed(() => {
       const shape = props.image.shape || props.image.id || 'image-1';
@@ -50,24 +55,16 @@ export default defineComponent({
       const name = filename.value;
       const num = name.replace(/^image-/, '');
 
-      // Try extensions: .png -> .webp -> .svg -> .jpg -> fallback to 1.png/webp
+      // Assets in public/images/spot-it/ are .webp first, with minimal fallback
       switch (errorCount.value) {
         case 0:
-          return `/images/spot-it/${name}.png`;
-        case 1:
           return `/images/spot-it/${name}.webp`;
-        case 2:
-          return `/images/spot-it/${name}.svg`;
-        case 3:
-          return `/images/spot-it/${name}.jpg`;
-        case 4:
-          return `/images/spot-it/${num}.png`;
-        case 5:
+        case 1:
           return `/images/spot-it/${num}.webp`;
-        case 6:
-          return `/images/spot-it/${num}.svg`;
-        default:
+        case 2:
           return `/images/spot-it/${name}.png`;
+        default:
+          return `/images/spot-it/${name}.webp`;
       }
     });
 
@@ -75,17 +72,21 @@ export default defineComponent({
       () => props.image.id,
       () => {
         errorCount.value = 0;
+        hasError.value = false;
       },
     );
 
     function handleError() {
-      if (errorCount.value < 7) {
+      if (errorCount.value < 2) {
         errorCount.value++;
+      } else {
+        hasError.value = true;
       }
     }
 
     return {
       currentSrc,
+      hasError,
       handleError,
     };
   },
@@ -112,6 +113,24 @@ export default defineComponent({
   object-fit: contain;
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.25));
   user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
   pointer-events: none;
+}
+
+.pattern-symbol-fallback {
+  font-size: 0.65rem;
+  font-weight: 900;
+  text-align: center;
+  line-height: 1.1;
+  color: var(--neo-text);
+  user-select: none;
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .pattern-symbol-img {
+    filter: none;
+  }
 }
 </style>

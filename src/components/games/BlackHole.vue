@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="isValidGame"
-    class="flex-grow flex flex-col items-center justify-between h-full p-2 sm:p-3 select-none"
+    class="flex-grow flex flex-col items-center justify-start sm:justify-between min-h-full p-2 sm:p-3 pb-16 sm:pb-4 pb-safe select-none"
   >
     <GameHeader
       title="Black Hole"
@@ -16,13 +16,24 @@
       :room-key="roomKey"
     />
 
+    <!-- Persistent Next Tile Indicator (visible on touch without hover) -->
+    <div v-if="!gameOver" class="mb-1.5 flex items-center justify-center gap-2 text-xs font-black uppercase tracking-wider">
+      <span class="px-2.5 py-1 bg-white dark:bg-neo-card-bg neo-border-2 text-neo-text flex items-center gap-1.5">
+        <span class="text-neo-text/60">Next Tile:</span>
+        <span
+          class="inline-flex items-center justify-center w-5 h-5 rounded-full text-white text-[11px] font-black border border-black"
+          :class="gameState.currentPlayer === 1 ? 'bg-blue-500' : 'bg-rose-500'"
+        >{{ nextTurnNumber }}</span>
+      </span>
+    </div>
+
     <!-- Content Area -->
     <div
-      class="flex-grow flex flex-col items-center justify-center overflow-auto py-1 sm:py-2 w-full"
+      class="flex-grow flex flex-col items-center justify-start sm:justify-center p-3 w-full"
     >
       <!-- Cosmic Board Card -->
       <div
-        class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow p-2 sm:p-3 transition-all duration-100 flex flex-col items-center rounded-none"
+        class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm sm:neo-shadow p-2.5 sm:p-3 transition-all duration-100 flex flex-col items-center rounded-none my-auto"
         :class="boardTurnClass"
       >
         <!-- Triangular Grid -->
@@ -32,11 +43,13 @@
           class="flex justify-center mb-1 sm:mb-1.5"
           :class="{ 'mb-0': row === 6 }"
         >
-          <div
+          <button
             v-for="col in row"
             :key="`${row}-${col}`"
-            class="w-8 h-8 xs:w-9 xs:h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 lg:w-12 lg:h-12 xl:w-13 xl:h-13 rounded-full flex items-center justify-center font-black text-xs sm:text-sm md:text-base cursor-pointer mx-1 sm:mx-1.5 relative group"
+            type="button"
+            class="w-[clamp(2.55rem,11.6vw,3.1rem)] h-[clamp(2.55rem,11.6vw,3.1rem)] rounded-full flex items-center justify-center font-black text-sm sm:text-base cursor-pointer mx-0.5 sm:mx-1.5 relative group touch-manipulation active:scale-95 transition-transform"
             :class="[getCircleStyle(row, col), lastMoveClass(row, col), { 'animate-token-place': getCircleData(row, col) && gameState.lastMove?.row === row && gameState.lastMove?.col === col }]"
+            :aria-label="`Row ${row} Column ${col}`"
             @click="clickCircle(row, col)"
           >
             <!-- Slow spinning Vortex for Black Hole -->
@@ -51,9 +64,9 @@
             <span v-else>{{ getCircleText(row, col) }}</span>
 
             <!-- Hover Turn Preview -->
-            <div
+            <span
               v-if="showHoverPreview(row, col)"
-              class="absolute inset-0 rounded-full border-2 border-dashed flex items-center justify-center opacity-0 group-hover:opacity-60 pointer-events-none"
+              class="absolute inset-0 rounded-full border-2 border-dashed flex items-center justify-center opacity-0 [@media(hover:hover)]:group-hover:opacity-60 pointer-events-none"
               :class="
                 player === 1
                   ? 'border-blue-500 text-blue-500'
@@ -61,8 +74,8 @@
               "
             >
               {{ nextTurnNumber }}
-            </div>
-        </div>
+            </span>
+          </button>
       </div>
     </div>
   </div>
@@ -70,24 +83,24 @@
   <!-- Scores & Actions -->
   <div
         v-if="gameOver"
-        class="flex flex-col items-center mt-2.5 sm:mt-3.5 transition-all duration-300 animate-slide-up"
+        class="flex flex-col items-center w-full max-w-sm mt-2.5 sm:mt-3.5 transition-all duration-300 animate-slide-up"
       >
         <div
-          class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm px-4 py-1.5 mb-2.5 text-center rounded-none flex items-center justify-center gap-x-6 text-xs sm:text-sm font-black uppercase"
+          class="w-full bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm px-3 sm:px-4 py-1.5 mb-2.5 text-center rounded-none flex flex-wrap items-center justify-center gap-y-1 gap-x-4 text-xs sm:text-sm font-black uppercase"
         >
-          <div class="flex items-center space-x-1.5">
-            <span class="text-neo-accent">{{ p1Name }}:</span>
-            <span class="font-mono">{{ gameState.scores?.player1 || 0 }}</span>
+          <div class="flex items-center space-x-1.5 min-w-0 max-w-[46%]">
+            <span class="text-neo-accent truncate">{{ p1Name }}:</span>
+            <span class="font-mono shrink-0">{{ gameState.scores?.player1 || 0 }}</span>
           </div>
-          <div class="flex items-center space-x-1.5">
-            <span class="text-neo-secondary">{{ p2Name }}:</span>
-            <span class="font-mono">{{ gameState.scores?.player2 || 0 }}</span>
+          <div class="flex items-center space-x-1.5 min-w-0 max-w-[46%]">
+            <span class="text-neo-secondary truncate">{{ p2Name }}:</span>
+            <span class="font-mono shrink-0">{{ gameState.scores?.player2 || 0 }}</span>
           </div>
         </div>
         <button
           @click="newGame"
           :disabled="ready"
-          class="bg-neo-accent text-white font-black py-2.5 px-6 rounded-none transition-all duration-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0 cursor-pointer neo-btn uppercase tracking-wider"
+          class="bg-neo-accent text-white font-black py-2.5 px-6 min-h-11 rounded-none transition-all duration-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0 cursor-pointer neo-btn uppercase tracking-wider touch-manipulation"
         >
           <span v-if="ready" class="flex items-center gap-1.5 justify-center">Waiting for opponent<WaitingIndicator /></span>
           <span v-else>Play Again</span>
@@ -295,7 +308,7 @@ export default defineComponent({
           : 'bg-rose-500 dark:bg-rose-600 neo-border-2 text-white';
       }
 
-      return 'bg-white dark:bg-neo-card-bg neo-border-2 text-neo-text/40 hover:border-neo-accent hover:bg-neo-secondary/20';
+      return 'bg-white dark:bg-neo-card-bg neo-border-2 text-neo-text/40 [@media(hover:hover)]:hover:border-neo-accent [@media(hover:hover)]:hover:bg-neo-secondary/20';
     },
     getCircleText(row: number, col: number) {
       const data = this.getCircleData(row, col);

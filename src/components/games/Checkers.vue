@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="isValidGame"
-    class="flex-grow flex flex-col items-center justify-between h-full p-2 sm:p-3 select-none"
+    class="flex-grow flex flex-col items-center justify-start sm:justify-between min-h-full p-2 sm:p-3 pb-16 sm:pb-4 pb-safe select-none"
   >
     <GameHeader
       title="Checkers"
@@ -15,24 +15,38 @@
       :room-key="roomKey"
     />
 
+    <div
+      v-if="isMyTurn() && mustCaptureActive"
+      class="mb-1.5 px-3 py-1 bg-amber-400 text-black border-2 border-black text-xs font-black uppercase tracking-wider"
+    >
+      Capture required! Select a highlighted piece
+    </div>
+
     <div class="flex-grow flex items-center justify-center py-1 sm:py-1.5 w-full">
       <div
-        class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow p-1 sm:p-2 rounded-none w-full max-w-[260px] xs:max-w-[320px] sm:max-w-[380px] md:max-w-[420px]"
+        class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm sm:neo-shadow p-1 sm:p-2 rounded-none w-full max-w-[min(calc(100vw-1rem),calc(100dvh-235px),420px)]"
       >
         <div class="grid grid-cols-8 gap-0 aspect-square">
-          <div
+          <button
             v-for="(_, idx) in 64"
             :key="idx"
-            class="aspect-square flex items-center justify-center relative"
-            :class="getSquareClass(idx)"
+            type="button"
+            class="aspect-square flex items-center justify-center relative p-0 border-0 touch-manipulation"
+            :class="[getSquareClass(idx), isInteractiveSquare(idx) ? 'cursor-pointer' : 'cursor-default']"
+            :aria-label="`Square row ${rowCol(idx).r + 1} column ${rowCol(idx).c + 1}`"
             @click="handleClick(idx)"
           >
             <div
               v-if="getPiece(idx)"
-              class="w-[80%] h-[80%] rounded-full flex items-center justify-center transition-all duration-150 relative"
-              :class="[getPieceClass(idx), { 'animate-piece-slide': gameState.lastMoveTo === `${actualRowCol(idx).r},${actualRowCol(idx).c}` }]"
+              class="w-[82%] h-[82%] rounded-full flex items-center justify-center transition-all duration-150 relative"
+              :class="[
+                getPieceClass(idx),
+                isMandatoryCapturePiece(idx) ? 'ring-3 ring-amber-400 animate-pulse' : '',
+                isInteractiveSquare(idx) ? 'active:scale-95' : '',
+                { 'animate-piece-slide': gameState.lastMoveTo === `${actualRowCol(idx).r},${actualRowCol(idx).c}` }
+              ]"
             >
-              <span v-if="isKingPiece(idx)" class="text-[10px] sm:text-xs font-black leading-none select-none">
+              <span v-if="isKingPiece(idx)" class="text-xs sm:text-sm font-black leading-none select-none">
                 &#9818;
               </span>
             </div>
@@ -42,17 +56,16 @@
             >
               <div class="w-4 h-4 rounded-full bg-emerald-400 dark:bg-emerald-500 border-2 border-neo-border animate-pulse"></div>
             </div>
-          </div>
+          </button>
         </div>
       </div>
     </div>
 
-    <div class="w-full max-w-lg flex flex-col items-center justify-center py-1 sm:py-1.5 animate-slide-up">
+    <div v-if="gameOver" class="w-full max-w-lg flex flex-col items-center justify-center py-2 animate-slide-up">
       <button
-        v-if="gameOver"
         @click="newGame"
         :disabled="ready"
-        class="bg-neo-accent text-white font-black py-2.5 px-6 rounded-none transition-all duration-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0 cursor-pointer neo-btn uppercase tracking-wider"
+        class="bg-neo-accent text-white font-black py-2.5 px-6 min-h-11 rounded-none transition-all duration-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0 cursor-pointer neo-btn uppercase tracking-wider touch-manipulation"
       >
         <span v-if="ready" class="flex items-center gap-1.5 justify-center">Waiting for opponent<WaitingIndicator /></span>
         <span v-else>Play Again</span>
@@ -128,6 +141,10 @@ export default defineComponent({
     },
     gameOver() {
       return !!this.gameState.winner;
+    },
+    mustCaptureActive(): boolean {
+      if (this.gameOver || !this.gameState.board) return false;
+      return !!this.gameState.mustCapturePos || this.hasAnyCapture(this.player);
     },
   },
   methods: {
@@ -246,15 +263,34 @@ export default defineComponent({
       const v = this.getPiece(idx);
       if (v === 1) return 'bg-blue-500 dark:bg-blue-600 neo-border-2 text-white';
       if (v === 2) return 'bg-rose-500 dark:bg-rose-600 neo-border-2 text-white';
-      if (v === 3) return 'bg-blue-500 dark:bg-blue-600 border-4 border-yellow-400 dark:border-yellow-300 text-yellow-400 dark:text-yellow-300 font-black shadow-[2px_2px_0px_0px_#000000]';
-      if (v === 4) return 'bg-rose-500 dark:bg-rose-600 border-4 border-yellow-400 dark:border-yellow-300 text-yellow-400 dark:text-yellow-300 font-black shadow-[2px_2px_0px_0px_#000000]';
+      if (v === 3) return 'bg-blue-500 dark:bg-blue-600 border-[3px] sm:border-4 border-yellow-400 dark:border-yellow-300 text-yellow-400 dark:text-yellow-300 font-black shadow-[2px_2px_0px_0px_#000000]';
+      if (v === 4) return 'bg-rose-500 dark:bg-rose-600 border-[3px] sm:border-4 border-yellow-400 dark:border-yellow-300 text-yellow-400 dark:text-yellow-300 font-black shadow-[2px_2px_0px_0px_#000000]';
       return '';
     },
     isMyTurn() {
       return !this.gameOver && this.player === this.gameState.currentPlayer && this.gameState.players.length === 2;
     },
+    isMandatoryCapturePiece(idx: number): boolean {
+      if (!this.isMyTurn() || !this.mustCaptureActive) return false;
+      const { r, c } = this.actualRowCol(idx);
+      const v = this.gameState.board[r][c];
+      if (!v || (v !== this.player && v !== this.player + 2)) return false;
+      if (this.gameState.mustCapturePos) {
+        const [mustR, mustC] = this.gameState.mustCapturePos.split(',').map(Number);
+        return r === mustR && c === mustC;
+      }
+      return this.getCapturesForPiece(r, c).length > 0;
+    },
+    isInteractiveSquare(idx: number): boolean {
+      if (!this.isMyTurn()) return false;
+      if (this.isValidTarget(idx)) return true;
+      const { r, c } = this.actualRowCol(idx);
+      const v = this.gameState.board[r][c];
+      if (!v || (v !== this.player && v !== this.player + 2)) return false;
+      return this.getValidTargets(r, c).length > 0;
+    },
     isValidTarget(idx: number) {
-      if (!this.selectedIdx) return false;
+      if (this.selectedIdx === null) return false;
       const { r, c } = this.actualRowCol(idx);
       const { r: sr, c: sc } = this.actualRowCol(this.selectedIdx);
       const targets = this.getValidTargets(sr, sc);

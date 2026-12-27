@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="isValidGame"
-    class="flex-grow flex flex-col items-center justify-between h-full p-2 sm:p-4 select-none"
+    class="flex-grow flex flex-col items-center justify-start sm:justify-between min-h-full p-2 sm:p-4 pb-16 sm:pb-4 pb-safe select-none"
   >
     <!-- Game Header -->
     <GameHeader
@@ -17,20 +17,22 @@
     />
 
     <!-- Score Info -->
-    <div class="flex items-center justify-center gap-x-6 px-4 py-2 bg-white dark:bg-neo-card-bg text-neo-text neo-border-2 rounded-none mb-2.5 text-xs sm:text-sm font-black uppercase tracking-wide">
-      <div class="flex items-center space-x-1.5">
+    <div class="w-full max-w-md flex items-center justify-between gap-x-3 px-3 sm:px-4 py-2 bg-white dark:bg-neo-card-bg text-neo-text neo-border-2 rounded-none mb-2 text-xs sm:text-sm font-black uppercase tracking-wide">
+      <div class="flex items-center space-x-1.5 min-w-0 flex-1">
         <div class="w-3 h-3 rounded-none bg-blue-500 border border-black shrink-0"></div>
-        <span>{{ p1Name }}: {{ gameState.scores.player1 }}</span>
+        <span class="truncate">{{ p1Name }}</span>
+        <span class="shrink-0 font-mono">: {{ gameState.scores.player1 }}</span>
       </div>
-      <div class="flex items-center space-x-1.5">
+      <div class="flex items-center justify-end space-x-1.5 min-w-0 flex-1">
         <div class="w-3 h-3 rounded-none bg-rose-500 border border-black shrink-0"></div>
-        <span>{{ p2Name }}: {{ gameState.scores.player2 }}</span>
+        <span class="truncate">{{ p2Name }}</span>
+        <span class="shrink-0 font-mono">: {{ gameState.scores.player2 }}</span>
       </div>
     </div>
     <!-- Dots & Boxes Board Container -->
     <div class="flex-grow flex items-center justify-center py-2 w-full">
       <div
-        class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow p-4 sm:p-6 rounded-none w-full max-w-[240px] xs:max-w-[300px] sm:max-w-[360px] md:max-w-[380px] aspect-square relative"
+        class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm sm:neo-shadow p-4 sm:p-6 rounded-none w-full max-w-[min(calc(100vw-1.5rem),calc(100dvh-270px),380px)] aspect-square relative"
       >
         <!-- Board Layout Area -->
         <div class="relative w-full h-full">
@@ -62,50 +64,56 @@
           </div>
 
           <!-- Render Horizontal Lines -->
-          <div
+          <button
             v-for="line in horizontalLines"
             :key="`line-${line.key}`"
             :id="`line-${line.key}`"
-            class="absolute group flex items-center justify-center"
+            type="button"
+            class="absolute group flex items-center justify-center bg-transparent border-0 p-0 touch-manipulation"
             :class="{ 'cursor-pointer': isMyTurn() && !gameState.lines[line.key] }"
+            :disabled="!isMyTurn() || !!gameState.lines[line.key]"
+            :aria-label="`Horizontal line row ${line.r + 1} column ${line.c + 1}`"
             :style="{
               top: `${line.r * 25}%`,
-              left: `${line.c * 25}%`,
-              width: '25%',
-              height: '12px',
+              left: `calc(${line.c * 25}% + 10px)`,
+              width: 'calc(25% - 20px)',
+              height: '34px',
               transform: 'translateY(-50%)',
               zIndex: 10,
             }"
             @click="makeMove(line.key)"
           >
-            <div
-              class="w-[calc(100%-8px)] h-1 rounded-none transition-all duration-200"
+            <span
+              class="w-full h-1.5 rounded-none transition-all duration-150 block"
               :class="getLineClass(line.key, 'h')"
-            ></div>
-          </div>
+            ></span>
+          </button>
 
           <!-- Render Vertical Lines -->
-          <div
+          <button
             v-for="line in verticalLines"
             :key="`line-${line.key}`"
             :id="`line-${line.key}`"
-            class="absolute group flex items-center justify-center"
+            type="button"
+            class="absolute group flex items-center justify-center bg-transparent border-0 p-0 touch-manipulation"
             :class="{ 'cursor-pointer': isMyTurn() && !gameState.lines[line.key] }"
+            :disabled="!isMyTurn() || !!gameState.lines[line.key]"
+            :aria-label="`Vertical line row ${line.r + 1} column ${line.c + 1}`"
             :style="{
-              top: `${line.r * 25}%`,
+              top: `calc(${line.r * 25}% + 10px)`,
               left: `${line.c * 25}%`,
-              width: '12px',
-              height: '25%',
+              width: '34px',
+              height: 'calc(25% - 20px)',
               transform: 'translateX(-50%)',
               zIndex: 10,
             }"
             @click="makeMove(line.key)"
           >
-            <div
-              class="w-1 h-[calc(100%-8px)] rounded-none transition-all duration-200"
+            <span
+              class="w-1.5 h-full rounded-none transition-all duration-150 block"
               :class="getLineClass(line.key, 'v')"
-            ></div>
-          </div>
+            ></span>
+          </button>
 
           <!-- Render Dots -->
           <div
@@ -125,13 +133,12 @@
     </div>
 
     <!-- Footer Controls -->
-    <div class="w-full max-w-lg flex flex-col items-center justify-center py-4 animate-slide-up">
+    <div v-if="gameOver" class="w-full max-w-lg flex flex-col items-center justify-center py-3 animate-slide-up">
       <button
-        v-if="gameOver"
         @click="newGame"
         :disabled="ready"
         id="play-again-btn"
-        class="bg-neo-accent text-white font-black py-2.5 px-6 rounded-none transition-all duration-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0 cursor-pointer neo-btn uppercase tracking-wider"
+        class="bg-neo-accent text-white font-black py-2.5 px-6 min-h-11 rounded-none transition-all duration-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0 cursor-pointer neo-btn uppercase tracking-wider touch-manipulation"
       >
         <span v-if="ready" class="flex items-center gap-1.5 justify-center">Waiting for opponent<WaitingIndicator /></span>
         <span v-else>Play Again</span>
@@ -306,12 +313,12 @@ export default defineComponent({
       if (this.isMyTurn()) {
         const hoverColorClass
           = this.player === 1
-            ? 'bg-blue-500/10 group-hover:bg-blue-500'
-            : 'bg-rose-500/10 group-hover:bg-rose-500';
+            ? 'bg-blue-500/25 dark:bg-blue-400/25 [@media(hover:hover)]:group-hover:bg-blue-500 group-active:bg-blue-500'
+            : 'bg-rose-500/25 dark:bg-rose-400/25 [@media(hover:hover)]:group-hover:bg-rose-500 group-active:bg-rose-500';
         const scalingClass
           = direction === 'h'
-            ? 'group-hover:scale-y-125'
-            : 'group-hover:scale-x-125';
+            ? '[@media(hover:hover)]:group-hover:scale-y-125 group-active:scale-y-125'
+            : '[@media(hover:hover)]:group-hover:scale-x-125 group-active:scale-x-125';
         return `${hoverColorClass} ${scalingClass}`;
       }
 

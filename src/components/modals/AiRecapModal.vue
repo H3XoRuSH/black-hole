@@ -33,7 +33,7 @@
 
     <div
       v-else
-      class="flex flex-col flex-grow overflow-hidden"
+      class="flex flex-col flex-grow"
     >
       <div v-html="formattedRecap" class="text-sm"></div>
 
@@ -70,14 +70,14 @@
             @input="$emit('update:question', ($event.target as HTMLInputElement).value)"
             type="text"
             placeholder="Ask a follow-up question about this match..."
-            class="flex-grow neo-input rounded-none px-3 py-2 text-xs placeholder:text-neo-text/30 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
+            class="flex-grow min-w-0 neo-input rounded-none px-3 py-2 text-base sm:text-xs placeholder:text-neo-text/30 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
             @keyup.enter="$emit('send-question')"
             :disabled="askLoading"
           />
           <button
             @click="$emit('send-question')"
             :disabled="askLoading || !question.trim()"
-            class="bg-indigo-600 hover:bg-indigo-500 disabled:bg-gray-300 dark:disabled:bg-slate-700 disabled:text-gray-500 dark:disabled:text-slate-500 text-white rounded-none px-3 py-2 text-xs transition-all duration-150 cursor-pointer active:scale-95 flex-shrink-0"
+            class="bg-indigo-600 hover:bg-indigo-500 disabled:bg-gray-300 dark:disabled:bg-slate-700 disabled:text-gray-500 dark:disabled:text-slate-500 text-white rounded-none px-3 py-2 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 flex items-center justify-center text-xs transition-all duration-150 cursor-pointer active:scale-95 flex-shrink-0 touch-manipulation"
           >
             <svg v-if="askLoading" class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
