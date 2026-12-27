@@ -35,13 +35,13 @@
     </div>
 
     <!-- Main Content -->
-    <div class="flex-grow min-h-0 flex flex-col items-center justify-start w-full max-w-lg overflow-y-auto py-2 pb-12 pb-safe">
+    <div class="flex-grow min-h-0 flex flex-col items-center justify-start w-full overflow-y-auto overflow-x-hidden px-2 py-2 pb-12 pb-safe">
       <div v-if="!gameState.currentWord" class="flex flex-col items-center space-y-3 text-gray-400 my-auto">
         <div class="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
         <span class="text-sm animate-pulse">Generating word pairs...</span>
       </div>
 
-      <div v-else class="w-full my-auto">
+      <div v-else class="w-full max-w-lg my-auto">
         <!-- First Word -->
         <div class="w-full bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm sm:neo-shadow p-3 sm:p-6 mb-2.5 sm:mb-4 rounded-none">
           <p class="text-[10px] sm:text-xs text-neo-text/60 font-black uppercase tracking-wider text-center mb-1 sm:mb-2">Phrase</p>
