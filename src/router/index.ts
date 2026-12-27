@@ -13,6 +13,7 @@ const Trivia = () => import('../components/games/Trivia.vue');
 const InfiniteWordChain = () => import('../components/games/InfiniteWordChain.vue');
 const Pictionary = () => import('../components/games/Pictionary.vue');
 const EscapeRoom = () => import('../components/games/EscapeRoom.vue');
+const EscapeRoomCatalog = () => import('../components/games/EscapeRoomCatalog.vue');
 const SnakesLadders = () => import('../components/games/SnakesLadders.vue');
 const Jigsaw = () => import('../components/games/Jigsaw.vue');
 const SpotIt = () => import('../components/games/SpotIt.vue');
@@ -157,18 +158,25 @@ const routes: Array<RouteRecordRaw> = [
     meta: { title: 'Battleship - Gab\'s Arcade' },
   },
   {
-    path: '/escape-room/lobby',
-    name: 'EscapeRoomLobby',
-    component: Lobby,
-    props: { gameId: 'escape-room', gameName: 'Escape Room' },
-    meta: { title: 'Escape Room - Gab\'s Arcade' },
+    path: '/escape-room',
+    name: 'EscapeRoomCatalog',
+    component: EscapeRoomCatalog,
+    meta: { title: 'Escape Rooms - Gab\'s Arcade' },
   },
   {
-    path: '/escape-room/game/:roomKey',
-    name: 'EscapeRoomGame',
+    path: '/escape-room/play/:roomId',
+    name: 'EscapeRoomPlay',
     component: EscapeRoom,
     props: true,
     meta: { title: 'Escape Room - Gab\'s Arcade' },
+  },
+  {
+    path: '/escape-room/lobby',
+    redirect: '/escape-room',
+  },
+  {
+    path: '/escape-room/game/:roomKey',
+    redirect: '/escape-room',
   },
   {
     path: '/snakes-ladders/lobby',

@@ -23,7 +23,7 @@
         <span class="flex items-center justify-center gap-1.5">Hosting<WaitingIndicator /></span>
       </template>
       <template v-else>
-        Host
+        {{ isDirectPlay ? 'Play' : 'Host' }}
       </template>
     </button>
   </div>
@@ -52,7 +52,7 @@
         <span class="flex items-center justify-center gap-1.5">Hosting<WaitingIndicator /></span>
       </template>
       <template v-else>
-        Host
+        {{ isDirectPlay ? 'Play' : 'Host' }}
       </template>
     </button>
   </div>
@@ -81,7 +81,7 @@
         <span class="flex items-center justify-center gap-1.5">Hosting<WaitingIndicator /></span>
       </template>
       <template v-else>
-        Host Game
+        {{ isDirectPlay ? 'Play Solo' : 'Host Game' }}
       </template>
     </button>
   </div>
@@ -113,6 +113,9 @@ export default defineComponent({
   },
   emits: ['select-game'],
   computed: {
+    isDirectPlay(): boolean {
+      return this.game.id === 'escape-room';
+    },
     isHosting(): boolean {
       return this.getHostingGameId() === this.game.id;
     },

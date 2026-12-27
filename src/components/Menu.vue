@@ -440,6 +440,10 @@ export default defineComponent({
       this.socket.emit('validate-room', { roomKey: this.roomCode });
     },
     handleSelectGame(gameId: string) {
+      if (gameId === 'escape-room') {
+        this.$router.push('/escape-room');
+        return;
+      }
       if (this.socket && !this.hostingGameId) {
         this.hostingGameId = gameId;
         this.socket.emit('create-room', { gameId });

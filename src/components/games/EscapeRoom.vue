@@ -1,20 +1,54 @@
 <template>
-  <div v-if="isValidGame"
+  <div v-if="isLoading" class="h-full flex flex-col items-center justify-center p-6">
+    <p class="text-sm font-mono font-bold uppercase tracking-widest text-neo-text/70 animate-pulse">
+      Loading escape room...
+    </p>
+  </div>
+  <div v-else-if="loadError" class="h-full flex flex-col items-center justify-center p-6 space-y-4 text-center">
+    <p class="text-base font-black uppercase text-neo-text">{{ loadError }}</p>
+    <router-link
+      to="/escape-room"
+      class="px-5 py-2.5 bg-neo-accent text-white font-black uppercase tracking-wider text-xs neo-btn rounded-none"
+    >
+      Back to Escape Rooms
+    </router-link>
+  </div>
+  <div v-else-if="isValidGame"
     class="flex-grow flex flex-col items-center h-full p-2 sm:p-4 md:p-6 select-none overflow-hidden"
   >
-    <div class="w-full max-w-xl flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2 flex-shrink-0">
-      <div class="flex items-center space-x-2">
-        <span class="text-sm text-amber-400/80 font-mono tracking-wider">
+    <div class="w-full flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2 flex-shrink-0" :class="isSceneMode ? 'max-w-3xl' : 'max-w-xl'">
+      <div class="flex items-center gap-2 sm:gap-3">
+        <router-link
+          to="/escape-room"
+          class="px-2.5 py-1.5 min-h-9 bg-white dark:bg-neo-card-bg text-neo-text border-2 border-black text-xs font-black uppercase tracking-wider flex items-center gap-1 hover:bg-neo-secondary hover:text-black transition-colors touch-manipulation"
+          title="Back to Escape Rooms"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+          <span>Rooms</span>
+        </router-link>
+        <span class="text-sm text-amber-500 dark:text-amber-400 font-mono font-bold tracking-wider">
           {{ solvedCount }}/{{ totalPuzzles }} solved
         </span>
-        <span class="text-sm text-slate-600 font-mono">
+        <span class="text-xs sm:text-sm text-neo-text/60 font-mono">
           Hints: {{ gameState.hintsUsed }}
         </span>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5">
+        <button
+          v-if="!showIntro && !escaped"
+          type="button"
+          @click="handleRestartClick"
+          class="px-2.5 py-1.5 min-h-9 border-2 border-black text-xs font-black uppercase tracking-wider transition-colors cursor-pointer touch-manipulation"
+          :class="confirmingRestart ? 'bg-rose-600 text-white' : 'bg-white dark:bg-neo-card-bg text-neo-text hover:bg-rose-100 dark:hover:bg-rose-950'"
+          :title="confirmingRestart ? 'Click again to restart room from scratch' : 'Restart Room'"
+        >
+          {{ confirmingRestart ? 'Reset?' : 'Restart' }}
+        </button>
         <button
           @click="openHowToPlay"
-          class="text-gray-400 hover:text-blue-500 hover:bg-blue-50/50 p-2 sm:p-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 rounded-lg flex items-center justify-center cursor-pointer active:scale-95 border border-transparent hover:border-blue-200/50 transition-all touch-manipulation"
+          class="text-neo-text/70 hover:text-neo-accent p-2 sm:p-1.5 min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 rounded-none flex items-center justify-center cursor-pointer active:scale-95 transition-all touch-manipulation"
           title="How to Play"
           aria-label="How to Play"
         >
@@ -22,36 +56,42 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </button>
-        <router-link to="/menu"
-          class="text-gray-400 hover:text-red-500 hover:bg-red-50 transition-all p-2 sm:p-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 flex items-center justify-center rounded-lg cursor-pointer active:scale-95 touch-manipulation"
-          title="Leave Game"
-          aria-label="Leave Game"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-          </svg>
-        </router-link>
       </div>
     </div>
 
     <div class="flex-grow min-h-0 flex flex-col items-center justify-start w-full overflow-y-auto py-1 pb-24 pb-safe custom-scroll">
-      <div v-if="!escaped" class="w-full max-w-xl space-y-3">
+      <div v-if="!escaped" class="w-full space-y-3" :class="isSceneMode ? 'max-w-3xl' : 'max-w-xl'">
         <div
           v-if="showIntro"
-          class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow p-4 sm:p-6 rounded-none"
+          class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow rounded-none overflow-hidden"
         >
-          <h2 class="text-lg font-black uppercase text-neo-accent mb-2">{{ gameState.roomName || 'Escape Room' }}</h2>
-          <p class="text-sm text-neo-text/70 mb-4 leading-relaxed font-bold">{{ gameState.roomDescription }}</p>
-          <div class="bg-neo-bg border-2 border-black rounded-none p-4 max-h-[40vh] sm:max-h-[50vh] overflow-y-auto custom-scroll">
-            <p class="text-base text-neo-text whitespace-pre-line leading-relaxed font-bold">{{ gameState.roomIntro }}</p>
+          <div v-if="introBannerUrl" class="relative w-full aspect-[16/9] max-h-56 overflow-hidden border-b-2 border-black bg-stone-950">
+            <img
+              :src="introBannerUrl"
+              :alt="gameState.roomName || 'Escape Room'"
+              class="w-full h-full object-cover"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
+            <div class="absolute bottom-3 left-4 right-4">
+              <h2 class="text-xl sm:text-2xl font-black uppercase text-amber-300 tracking-wide drop-shadow">
+                {{ gameState.roomName || 'Escape Room' }}
+              </h2>
+            </div>
           </div>
-          <div class="flex justify-center mt-4">
-            <button
-              @click="beginGame"
-              class="bg-neo-accent text-white font-black px-6 py-2.5 rounded-none transition-colors border-2 border-black neo-btn uppercase tracking-wider text-base"
-            >
-              Begin
-            </button>
+          <div class="p-4 sm:p-6">
+            <h2 v-if="!introBannerUrl" class="text-lg font-black uppercase text-neo-accent mb-2">{{ gameState.roomName || 'Escape Room' }}</h2>
+            <p class="text-sm text-neo-text/70 mb-4 leading-relaxed font-bold">{{ gameState.roomDescription }}</p>
+            <div class="bg-neo-bg border-2 border-black rounded-none p-4 max-h-[38vh] sm:max-h-[45vh] overflow-y-auto custom-scroll">
+              <p class="text-sm sm:text-base text-neo-text whitespace-pre-line leading-relaxed font-bold">{{ gameState.roomIntro }}</p>
+            </div>
+            <div class="flex justify-center mt-4">
+              <button
+                @click="beginGame"
+                class="bg-neo-accent text-white font-black px-8 py-2.5 rounded-none transition-colors border-2 border-black neo-btn uppercase tracking-wider text-base cursor-pointer"
+              >
+                Enter Room
+              </button>
+            </div>
           </div>
         </div>
 
@@ -71,209 +111,346 @@
             </button>
           </div>
 
-          <div v-if="currentLocation" class="flex items-center gap-x-1 gap-y-1 text-xs text-slate-500 flex-wrap">
-            <button
-              @click="navigateBreadcrumb(null)"
-              class="hover:text-amber-400 transition-colors cursor-pointer py-1.5 px-1.5 -ml-1.5 touch-manipulation"
-            >
-              {{ currentLocation.name }}
-            </button>
-            <template v-for="(nodeId, idx) in currentPath" :key="nodeId">
-              <span class="text-slate-700">→</span>
+          <!-- RUSTY LAKE POINT-AND-CLICK SCENE MODE -->
+          <SceneStage
+            v-if="isSceneMode && currentLocation"
+            :location="currentLocation"
+            :locations="gameState.locations"
+            :accessible-location-ids="playerVisitedLocs"
+            :nodes="gameState.nodes"
+            :unlocked-nodes="playerUnlockedNodes"
+            :discovered-items="gameState.discoveredItems || []"
+            :inventory="teamInventory"
+            :equipped-item="equippedItem"
+            :get-item-label="getItemLabel"
+            @inspect-node="inspectSceneNode"
+            @use-item-on-node="useEquippedItemOnNode"
+            @select-location="selectLocation"
+            @equip-item="equippedItem = $event"
+          />
+
+          <!-- LEGACY TEXT BREADCRUMB & LOCATION CARD (non-scene rooms only) -->
+          <template v-if="!isSceneMode">
+            <div v-if="currentLocation" class="flex items-center gap-x-1 gap-y-1 text-xs text-slate-500 flex-wrap">
               <button
-                @click="navigateBreadcrumb(nodeId)"
-                class="hover:text-amber-400 transition-colors cursor-pointer py-1.5 px-1.5 touch-manipulation"
-                :class="{ 'text-amber-400 font-semibold': idx === currentPath.length - 1 }"
+                @click="navigateBreadcrumb(null)"
+                class="hover:text-amber-400 transition-colors cursor-pointer py-1.5 px-1.5 -ml-1.5 touch-manipulation"
               >
-                {{ getNodeLabel(nodeId) }}
+                {{ currentLocation.name }}
               </button>
-            </template>
-          </div>
-
-          <div
-            v-if="currentPath.length === 0 && currentLocation"
-            class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow px-4 py-3 rounded-none"
-          >
-            <div class="flex items-center space-x-2 mb-1">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-neo-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-              <span class="text-base font-black text-neo-accent uppercase tracking-wider">{{ currentLocation.name }}</span>
+              <template v-for="(nodeId, idx) in currentPath" :key="nodeId">
+                <span class="text-slate-700">→</span>
+                <button
+                  @click="navigateBreadcrumb(nodeId)"
+                  class="hover:text-amber-400 transition-colors cursor-pointer py-1.5 px-1.5 touch-manipulation"
+                  :class="{ 'text-amber-400 font-semibold': idx === currentPath.length - 1 }"
+                >
+                  {{ getNodeLabel(nodeId) }}
+                </button>
+              </template>
             </div>
-            <p class="text-sm text-neo-text/70 font-bold whitespace-pre-line">{{ currentLocation.description }}</p>
-          </div>
 
+            <div
+              v-if="currentPath.length === 0 && currentLocation"
+              class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow px-4 py-3 rounded-none"
+            >
+              <div class="flex items-center space-x-2 mb-1">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-neo-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span class="text-base font-black text-neo-accent uppercase tracking-wider">{{ currentLocation.name }}</span>
+              </div>
+              <p class="text-sm text-neo-text/70 font-bold whitespace-pre-line">{{ currentLocation.description }}</p>
+            </div>
+          </template>
+
+          <!-- NODE INSPECTION VIEW: modal overlay in Scene Mode, inline card in Legacy Mode -->
           <div
             v-if="currentNode"
-            class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow p-3 sm:p-6 rounded-none"
+            :class="isSceneMode
+              ? 'fixed inset-0 z-40 flex items-center justify-center p-2.5 sm:p-4 bg-black/75 backdrop-blur-xs'
+              : ''"
+            @click.self="isSceneMode ? closeInspection() : undefined"
           >
-            <h3 class="text-sm font-black text-neo-text/70 uppercase tracking-widest mb-3 flex items-center justify-between gap-2">
-              <span class="min-w-0 truncate">
-                {{ currentNode.label }}
-                <span v-if="currentNode.isMeta" class="ml-1 text-neo-accent">&#9733;</span>
-              </span>
-              <button
-                @click="goBack"
-                class="text-xs text-neo-text hover:text-neo-accent transition-colors cursor-pointer px-3 py-2 sm:px-2 sm:py-1 min-h-10 sm:min-h-0 shrink-0 rounded-none border-2 border-black bg-white dark:bg-neo-card-bg hover:bg-neo-secondary flex items-center space-x-1 font-black uppercase touch-manipulation"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-                <span>Back</span>
-              </button>
-            </h3>
-
-            <div class="bg-neo-bg border-2 border-black rounded-none p-2.5 sm:p-4 mb-4">
-              <template v-for="(seg, i) in splitArtSegments(isNodeStillLocked(currentNode) ? (currentNode.lockedNarrative || currentNode.narrative) : currentNode.narrative)" :key="'nar-'+i">
-                <div v-if="seg.type === 'art'" class="mb-2">
-                  <p v-if="isWideArt(seg.content)" class="sm:hidden text-[10px] font-black uppercase tracking-wider text-neo-accent mb-1">
-                    ← Scroll diagram horizontally →
-                  </p>
-                  <pre class="text-[11px] sm:text-sm text-neo-text font-mono leading-snug overflow-x-auto pb-1">{{ seg.content }}</pre>
-                </div>
-                <p v-else class="text-sm text-neo-text mb-2 leading-relaxed whitespace-pre-line font-bold">{{ seg.content }}</p>
-              </template>
-              <template v-if="currentNode.type === 'puzzle'">
-                <div class="border-t-2 border-black my-3"></div>
-                <template v-for="(seg, i) in splitArtSegments(currentNode.question || '')" :key="'q-'+i">
-                  <div v-if="seg.type === 'art'">
-                    <p v-if="isWideArt(seg.content)" class="sm:hidden text-[10px] font-black uppercase tracking-wider text-neo-accent mb-1">
-                      ← Scroll diagram horizontally →
-                    </p>
-                    <pre class="text-xs sm:text-base text-neo-text font-mono leading-snug overflow-x-auto pb-1">{{ seg.content }}</pre>
-                  </div>
-                  <p v-else class="text-base text-neo-text font-black whitespace-pre-line leading-relaxed">{{ seg.content }}</p>
+            <div
+              class="w-full bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow rounded-none"
+              :class="isSceneMode ? 'max-w-lg max-h-[88vh] overflow-y-auto custom-scroll p-4 sm:p-5 space-y-3' : 'p-3 sm:p-6'"
+            >
+              <!-- Breadcrumb inside scene close-up modal -->
+              <div v-if="isSceneMode && currentPath.length > 1" class="flex items-center gap-1 text-[11px] font-mono text-neo-text/60 flex-wrap -mb-1">
+                <button
+                  type="button"
+                  @click="closeInspection"
+                  class="hover:text-neo-accent cursor-pointer"
+                >
+                  {{ currentLocation?.name }}
+                </button>
+                <template v-for="(nodeId, idx) in currentPath" :key="nodeId">
+                  <span>/</span>
+                  <button
+                    type="button"
+                    @click="navigateBreadcrumb(nodeId)"
+                    class="hover:text-neo-accent cursor-pointer"
+                    :class="{ 'text-neo-accent font-bold': idx === currentPath.length - 1 }"
+                  >
+                    {{ getNodeLabel(nodeId) }}
+                  </button>
                 </template>
-              </template>
-            </div>
+              </div>
 
-            <div v-if="currentNode.locationId !== selectedLocationId" class="flex justify-center mb-3">
-              <button
-                @click="selectLocation(currentNode.locationId)"
-                class="bg-neo-accent text-white font-black px-6 py-2.5 min-h-11 rounded-none border-2 border-black shadow-[2px_2px_0px_0px_var(--color-neo-shadow)] hover:shadow-none transition-all duration-100 cursor-pointer active:translate-x-[1px] active:translate-y-[1px] text-sm uppercase tracking-wide touch-manipulation"
-              >
-                Go to {{ getLocationName(currentNode.locationId) }}
-              </button>
-            </div>
+              <h3 class="text-sm font-black text-neo-text/70 uppercase tracking-widest mb-3 flex items-center justify-between gap-2">
+                <span class="min-w-0 truncate">
+                  {{ currentNode.label }}
+                  <span v-if="currentNode.isMeta" class="ml-1 text-neo-accent">&#9733;</span>
+                </span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button
+                    @click="goBack"
+                    class="text-xs text-neo-text hover:text-neo-accent transition-colors cursor-pointer px-3 py-2 sm:px-2 sm:py-1 min-h-10 sm:min-h-0 shrink-0 rounded-none border-2 border-black bg-white dark:bg-neo-card-bg hover:bg-neo-secondary flex items-center space-x-1 font-black uppercase touch-manipulation"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                    </svg>
+                    <span>{{ isSceneMode && currentPath.length <= 1 ? 'Room' : 'Back' }}</span>
+                  </button>
+                  <button
+                    v-if="isSceneMode && currentPath.length > 1"
+                    type="button"
+                    @click="closeInspection"
+                    class="text-xs text-neo-text hover:text-rose-500 cursor-pointer px-2 py-2 sm:py-1 min-h-10 sm:min-h-0 rounded-none border-2 border-black bg-white dark:bg-neo-card-bg font-black uppercase touch-manipulation"
+                    aria-label="Return to room"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </h3>
 
-            <div v-if="currentNode.sound && !currentNode.solved" class="flex flex-col items-center gap-2 mb-4">
-              <div class="flex flex-wrap items-center justify-center gap-2">
+              <!-- Narrative / Styled Prop Artifact -->
+              <div class="mb-4 space-y-3">
+                <PropClueCard
+                  v-if="currentNode.propStyle && !isNodeStillLocked(currentNode)"
+                  :prop-style="currentNode.propStyle"
+                  :text="displayNarrative(currentNode)"
+                />
+                <div v-else class="bg-neo-bg border-2 border-black rounded-none p-2.5 sm:p-4">
+                  <template v-for="(seg, i) in splitArtSegments(displayNarrative(currentNode))" :key="'nar-'+i">
+                    <div v-if="seg.type === 'art'" class="mb-2">
+                      <p v-if="isWideArt(seg.content)" class="sm:hidden text-[10px] font-black uppercase tracking-wider text-neo-accent mb-1">
+                        ← Scroll diagram horizontally →
+                      </p>
+                      <pre class="text-[11px] sm:text-sm text-neo-text font-mono leading-snug overflow-x-auto pb-1">{{ seg.content }}</pre>
+                    </div>
+                    <p v-else class="text-sm text-neo-text mb-2 last:mb-0 leading-relaxed whitespace-pre-line font-bold">{{ seg.content }}</p>
+                  </template>
+                  <template v-if="currentNode.type === 'puzzle' && !currentNode.widget">
+                    <div class="border-t-2 border-black my-3"></div>
+                    <template v-for="(seg, i) in splitArtSegments(currentNode.question || '')" :key="'q-'+i">
+                      <div v-if="seg.type === 'art'">
+                        <p v-if="isWideArt(seg.content)" class="sm:hidden text-[10px] font-black uppercase tracking-wider text-neo-accent mb-1">
+                          ← Scroll diagram horizontally →
+                        </p>
+                        <pre class="text-xs sm:text-base text-neo-text font-mono leading-snug overflow-x-auto pb-1">{{ seg.content }}</pre>
+                      </div>
+                      <p v-else class="text-base text-neo-text font-black whitespace-pre-line leading-relaxed">{{ seg.content }}</p>
+                    </template>
+                  </template>
+                </div>
+              </div>
+
+              <div v-if="currentNode.locationId !== selectedLocationId" class="flex justify-center mb-3">
                 <button
-                  type="button"
-                  @click="playPuzzleSound(currentNode)"
-                  :disabled="isSoundPlaying"
-                  class="bg-neo-accent text-white font-black px-4 py-2.5 min-h-11 rounded-none border-2 border-black transition-colors duration-100 cursor-pointer text-sm flex items-center space-x-1.5 uppercase tracking-wide disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation"
+                  @click="selectLocation(currentNode.locationId)"
+                  class="bg-neo-accent text-white font-black px-6 py-2.5 min-h-11 rounded-none border-2 border-black shadow-[2px_2px_0px_0px_var(--color-neo-shadow)] hover:shadow-none transition-all duration-100 cursor-pointer active:translate-x-[1px] active:translate-y-[1px] text-sm uppercase tracking-wide touch-manipulation"
                 >
-                  <svg v-if="!isSoundPlaying" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M17.95 6.05a8 8 0 010 11.9M6.5 8.8l4.7-3.5a.5.5 0 01.8.4v12.6a.5.5 0 01-.8.4l-4.7-3.5H4a1 1 0 01-1-1v-4a1 1 0 011-1h2.5z" />
-                  </svg>
-                  <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M17.95 6.05a8 8 0 010 11.9M6.5 8.8l4.7-3.5a.5.5 0 01.8.4v12.6a.5.5 0 01-.8.4l-4.7-3.5H4a1 1 0 01-1-1v-4a1 1 0 011-1h2.5z" />
-                  </svg>
-                  <span>{{ isSoundPlaying ? 'Playing...' : 'Play Sound' }}</span>
-                </button>
-                <button
-                  type="button"
-                  @click="toggleAudioMute"
-                  class="px-3 py-2.5 min-w-11 min-h-11 rounded-none border-2 border-black font-black text-xs uppercase cursor-pointer flex items-center justify-center touch-manipulation"
-                  :class="audioMuted ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300' : 'bg-white dark:bg-neo-card-bg text-neo-text'"
-                  :title="audioMuted ? 'Unmute Sound' : 'Mute Sound'"
-                >
-                  {{ audioMuted ? 'Muted' : 'Audio On' }}
-                </button>
-                <button
-                  type="button"
-                  @click="showSoundVisual = !showSoundVisual"
-                  class="px-3 py-2.5 min-h-11 rounded-none border-2 border-black bg-white dark:bg-neo-card-bg text-neo-text font-black text-xs uppercase cursor-pointer touch-manipulation"
-                >
-                  {{ showSoundVisual ? 'Hide Notes' : 'Visual Notes' }}
+                  Go to {{ getLocationName(currentNode.locationId) }} →
                 </button>
               </div>
-              <div v-if="showSoundVisual && currentNode.sound.notes?.length" class="w-full bg-neo-bg border-2 border-black p-2.5 flex flex-wrap items-center justify-center gap-1.5">
-                <span
-                  v-for="(note, nIdx) in currentNode.sound.notes"
-                  :key="nIdx"
-                  class="px-2 py-0.5 text-xs font-mono font-black border border-black"
-                  :class="note.rest ? 'bg-slate-200 dark:bg-slate-800 text-neo-text/60' : 'bg-neo-secondary text-black'"
+
+              <div v-if="currentNode.sound && !currentNode.solved" class="flex flex-col items-center gap-2 mb-4">
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    @click="playPuzzleSound(currentNode)"
+                    :disabled="isSoundPlaying"
+                    class="bg-neo-accent text-white font-black px-4 py-2.5 min-h-11 rounded-none border-2 border-black transition-colors duration-100 cursor-pointer text-sm flex items-center space-x-1.5 uppercase tracking-wide disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation"
+                  >
+                    <svg v-if="!isSoundPlaying" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M17.95 6.05a8 8 0 010 11.9M6.5 8.8l4.7-3.5a.5.5 0 01.8.4v12.6a.5.5 0 01-.8.4l-4.7-3.5H4a1 1 0 01-1-1v-4a1 1 0 011-1h2.5z" />
+                    </svg>
+                    <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M17.95 6.05a8 8 0 010 11.9M6.5 8.8l4.7-3.5a.5.5 0 01.8.4v12.6a.5.5 0 01-.8.4l-4.7-3.5H4a1 1 0 01-1-1v-4a1 1 0 011-1h2.5z" />
+                    </svg>
+                    <span>{{ isSoundPlaying ? 'Playing...' : 'Play Sound' }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    @click="toggleAudioMute"
+                    class="px-3 py-2.5 min-w-11 min-h-11 rounded-none border-2 border-black font-black text-xs uppercase cursor-pointer flex items-center justify-center touch-manipulation"
+                    :class="audioMuted ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300' : 'bg-white dark:bg-neo-card-bg text-neo-text'"
+                    :title="audioMuted ? 'Unmute Sound' : 'Mute Sound'"
+                  >
+                    {{ audioMuted ? 'Muted' : 'Audio On' }}
+                  </button>
+                  <button
+                    type="button"
+                    @click="showSoundVisual = !showSoundVisual"
+                    class="px-3 py-2.5 min-h-11 rounded-none border-2 border-black bg-white dark:bg-neo-card-bg text-neo-text font-black text-xs uppercase cursor-pointer touch-manipulation"
+                  >
+                    {{ showSoundVisual ? 'Hide Notes' : 'Visual Notes' }}
+                  </button>
+                </div>
+                <div v-if="showSoundVisual && currentNode.sound.notes?.length" class="w-full bg-neo-bg border-2 border-black p-2.5 flex flex-wrap items-center justify-center gap-1.5">
+                  <span
+                    v-for="(note, nIdx) in currentNode.sound.notes"
+                    :key="nIdx"
+                    class="px-2 py-0.5 text-xs font-mono font-black border border-black"
+                    :class="note.rest ? 'bg-slate-200 dark:bg-slate-800 text-neo-text/60' : 'bg-neo-secondary text-black'"
+                  >
+                    {{ note.rest ? '•' : note.pitch }}
+                  </span>
+                </div>
+              </div>
+
+              <div v-if="revealedHints.length > 0" class="mb-4 space-y-1.5">
+                <div
+                  v-for="(hint, idx) in revealedHints"
+                  :key="idx"
+                  class="bg-white dark:bg-neo-card-bg border-2 border-black text-neo-text px-3 py-2 flex items-start space-x-2 rounded-none"
                 >
-                  {{ note.rest ? '•' : note.pitch }}
+                  <span class="text-neo-accent font-black text-sm flex-shrink-0 mt-px">Hint {{ idx + 1 }}:</span>
+                  <span class="text-sm font-bold leading-relaxed">{{ hint }}</span>
+                </div>
+              </div>
+
+              <!-- Tactile Puzzle Widgets OR Fallback Text Input -->
+              <div v-if="currentNode.type === 'puzzle' && !currentNode.solved" class="mb-3">
+                <KeypadWidget
+                  v-if="currentNode.widget?.type === 'keypad'"
+                  :key="currentNode.id"
+                  :config="currentNode.widget"
+                  :disabled="navigating"
+                  :wrong-attempts="attemptsForNode(currentNode.id)"
+                  @submit="submitWidgetAnswer"
+                />
+                <DialLockWidget
+                  v-else-if="currentNode.widget?.type === 'dial'"
+                  :key="currentNode.id"
+                  :config="currentNode.widget"
+                  :disabled="navigating"
+                  :wrong-attempts="attemptsForNode(currentNode.id)"
+                  @submit="submitWidgetAnswer"
+                />
+                <form v-else @submit.prevent="submitAnswer" class="flex items-center gap-2">
+                  <input
+                    v-model="answer"
+                    type="text"
+                    placeholder="Type your answer..."
+                    enterkeyhint="send"
+                    autocomplete="off"
+                    class="flex-grow min-w-0 px-3 py-2.5 text-base placeholder:text-neo-text/45 neo-input"
+                  />
+                  <button
+                    type="submit"
+                    :disabled="!answer.trim()"
+                    class="bg-neo-accent text-white font-black px-4 py-2.5 min-h-11 rounded-none transition-colors border-2 border-black neo-btn uppercase tracking-wider text-base flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation"
+                  >
+                    Submit
+                  </button>
+                </form>
+              </div>
+
+              <div v-if="currentNode.type === 'puzzle' && currentNode.solved" class="flex items-center space-x-2 mb-3 text-xs text-emerald-600 dark:text-emerald-400 font-mono font-bold">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>Unlocked: {{ currentNode.answer?.toUpperCase() }}</span>
+              </div>
+
+              <div v-if="currentNode.type === 'item' && currentNode.rewardItem && !hasItem(currentNode.rewardItem) && !isItemDiscovered(currentNode.id)" class="flex justify-center mb-3">
+                <button
+                  @click="interactItem(currentNode.id)"
+                  class="bg-neo-accent text-white font-black px-6 py-2.5 border-2 border-black rounded-none cursor-pointer neo-btn text-sm uppercase tracking-wider"
+                >
+                  Take {{ currentNode.label }}
+                </button>
+              </div>
+
+              <div v-if="isNodeStillLocked(currentNode) && hasItem(currentNode.lockedByItem || '')" class="flex justify-center mb-3">
+                <button
+                  @click="useItem(currentNode.id)"
+                  class="bg-emerald-600 text-white font-black px-6 py-2.5 border-2 border-black rounded-none cursor-pointer neo-btn text-sm uppercase tracking-wider"
+                >
+                  Use {{ getItemLabel(currentNode.lockedByItem || '') }}
+                </button>
+              </div>
+
+              <div v-if="currentNode.type === 'puzzle' && !currentNode.solved" class="flex justify-between items-center gap-2">
+                <button
+                  @click="requestHint(currentNode.id)"
+                  :disabled="currentNodeHintsRemaining <= 0"
+                  class="text-sm text-neo-accent hover:text-neo-accent/80 disabled:text-neo-text/30 disabled:cursor-not-allowed transition-colors flex items-center space-x-1 font-black uppercase tracking-wide py-2 px-2 -ml-2 min-h-11 sm:min-h-0 touch-manipulation cursor-pointer"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                  </svg>
+                  <span>{{ hintButtonText }}</span>
+                </button>
+                <span class="text-sm text-slate-500 dark:text-slate-600 font-mono">
+                  Attempts: {{ attemptsForNode(currentNode.id) }}
                 </span>
               </div>
-            </div>
 
-            <div v-if="revealedHints.length > 0" class="mb-4 space-y-1.5">
-              <div
-                v-for="(hint, idx) in revealedHints"
-                :key="idx"
-                class="bg-white dark:bg-neo-card-bg border-2 border-black text-neo-text px-3 py-2 flex items-start space-x-2 rounded-none"
-              >
-                <span class="text-neo-accent font-black text-sm flex-shrink-0 mt-px">Hint {{ idx + 1 }}:</span>
-                <span class="text-sm font-bold leading-relaxed">{{ hint }}</span>
+              <!-- Sub-objects inside Scene Mode close-up modal -->
+              <div v-if="isSceneMode && visibleChildren.length > 0" class="pt-3 border-t-2 border-black space-y-2">
+                <p class="text-[10px] font-mono font-black uppercase tracking-[0.18em] text-neo-text/55">
+                  Examine Closer
+                </p>
+                <div
+                  v-for="child in visibleChildren"
+                  :key="child.id"
+                  @click="navigateToNode(child.id)"
+                  class="bg-neo-bg text-neo-text border-2 px-3.5 py-2.5 rounded-none shadow-[2px_2px_0px_0px_var(--color-neo-shadow)] cursor-pointer hover:shadow-none hover:translate-x-[2px] hover:translate-y-[2px] transition-all duration-100 flex items-center justify-between gap-2"
+                  :class="child.isMeta ? 'border-neo-accent' : 'border-black'"
+                >
+                  <div class="flex items-center space-x-2 min-w-0">
+                    <span v-if="child.isMeta" class="text-amber-400 text-base flex-shrink-0">&#9733;</span>
+                    <svg v-else-if="child.type === 'locked' && isNodeStillLocked(child)" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-rose-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                    <svg v-else-if="child.type === 'puzzle' && child.solved" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-emerald-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span v-else-if="child.type === 'item' && child.rewardItem && hasItem(child.rewardItem)" class="text-xs text-emerald-500 flex-shrink-0 font-bold">&#10003;</span>
+                    <span v-else-if="child.type === 'item' && isItemDiscovered(child.id)" class="text-xs text-slate-500 flex-shrink-0 italic">Taken</span>
+                    <h4 class="text-sm font-black truncate">{{ child.label }}</h4>
+                  </div>
+                  <div class="flex items-center space-x-2 flex-shrink-0">
+                    <button
+                      v-if="child.type === 'item' && child.rewardItem && !hasItem(child.rewardItem) && !isItemDiscovered(child.id)"
+                      @click.stop="interactItem(child.id)"
+                      class="text-xs bg-neo-accent text-white font-black px-3 py-1.5 border-2 border-black rounded-none cursor-pointer uppercase tracking-wider touch-manipulation"
+                    >
+                      Take
+                    </button>
+                    <button
+                      v-if="isNodeStillLocked(child) && hasItem(child.lockedByItem || '')"
+                      @click.stop="useItem(child.id)"
+                      class="text-xs bg-emerald-600 text-white font-black px-3 py-1.5 border-2 border-black rounded-none cursor-pointer uppercase tracking-wider touch-manipulation"
+                    >
+                      Unlock
+                    </button>
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-neo-text flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                    </svg>
+                  </div>
+                </div>
               </div>
-            </div>
-
-            <form v-if="currentNode.type === 'puzzle' && !currentNode.solved" @submit.prevent="submitAnswer" class="flex items-center gap-2 mb-3">
-              <input
-                v-model="answer"
-                type="text"
-                placeholder="Type your answer..."
-                enterkeyhint="send"
-                autocomplete="off"
-                class="flex-grow min-w-0 px-3 py-2.5 text-base placeholder:text-neo-text/45 neo-input"
-              />
-              <button
-                type="submit"
-                :disabled="!answer.trim()"
-                class="bg-neo-accent text-white font-black px-4 py-2.5 min-h-11 rounded-none transition-colors border-2 border-black neo-btn uppercase tracking-wider text-base flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation"
-              >
-                Submit
-              </button>
-            </form>
-
-            <div v-if="currentNode.type === 'puzzle' && currentNode.solved" class="flex items-center space-x-2 mb-3 text-xs text-emerald-600 dark:text-emerald-400">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span>Answer: {{ currentNode.answer }}</span>
-            </div>
-
-            <div v-if="currentNode.type === 'item' && currentNode.rewardItem && !hasItem(currentNode.rewardItem) && !isItemDiscovered(currentNode.id)" class="flex justify-center mb-3">
-              <button
-                @click="interactItem(currentNode.id)"
-                class="bg-neo-accent text-white font-black px-4 py-2.5 border-2 border-black rounded-none cursor-pointer neo-btn text-sm uppercase tracking-wider"
-              >
-                Pick Up
-              </button>
-            </div>
-
-            <div v-if="isNodeStillLocked(currentNode) && hasItem(currentNode.lockedByItem || '')" class="flex justify-center mb-3">
-              <button
-                @click="useItem(currentNode.id)"
-                class="bg-emerald-600 text-white font-black px-4 py-2.5 border-2 border-black rounded-none cursor-pointer neo-btn text-sm uppercase tracking-wider"
-              >
-                Use {{ getItemLabel(currentNode.lockedByItem || '') }}
-              </button>
-            </div>
-
-            <div v-if="currentNode.type === 'puzzle' && !currentNode.solved" class="flex justify-between items-center gap-2">
-              <button
-                @click="requestHint(currentNode.id)"
-                :disabled="currentNodeHintsRemaining <= 0"
-                class="text-sm text-neo-accent hover:text-neo-accent/80 disabled:text-neo-text/30 disabled:cursor-not-allowed transition-colors flex items-center space-x-1 font-black uppercase tracking-wide py-2 px-2 -ml-2 min-h-11 sm:min-h-0 touch-manipulation cursor-pointer"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                </svg>
-                <span>{{ hintButtonText }}</span>
-              </button>
-              <span class="text-sm text-slate-500 dark:text-slate-600 font-mono">
-                Attempts: {{ attemptsForNode(currentNode.id) }}
-              </span>
             </div>
           </div>
 
-          <div v-if="currentChildren.length > 0" class="space-y-2">
+          <!-- Legacy Children List (non-scene rooms only) -->
+          <div v-if="!isSceneMode && currentChildren.length > 0" class="space-y-2">
             <div
               v-for="child in visibleChildren"
               :key="child.id"
@@ -330,16 +507,17 @@
             </div>
           </div>
 
-          <div v-if="currentChildren.length === 0 && !currentNode" class="text-center text-slate-600 dark:text-slate-500 py-8">
+          <div v-if="!isSceneMode && currentChildren.length === 0 && !currentNode" class="text-center text-slate-600 dark:text-slate-500 py-8">
             <p class="text-sm">Nothing here to explore.</p>
           </div>
 
-          <div v-if="playerInventory.length > 0" class="mt-3">
+          <!-- Legacy Collapsible Inventory (non-scene rooms only; Scene Mode has docked tray) -->
+          <div v-if="!isSceneMode && teamInventory.length > 0" class="mt-3">
             <button
               @click="showInventory = !showInventory"
               class="w-full flex items-center justify-between bg-white dark:bg-neo-card-bg text-neo-text border-2 border-black rounded-none px-4 py-2.5 text-sm font-black uppercase tracking-wider cursor-pointer"
             >
-              <span>Inventory ({{ playerInventory.length }})</span>
+              <span>Inventory ({{ teamInventory.length }})</span>
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 class="h-3.5 w-3.5 transition-transform duration-200 text-neo-text"
@@ -351,7 +529,7 @@
             </button>
             <div v-if="showInventory" class="bg-neo-bg border-2 border-black border-t-0 rounded-none mt-0 divide-y-2 divide-black">
               <div
-                v-for="item in playerInventory"
+                v-for="item in teamInventory"
                 :key="item"
                 class="px-4 py-2 flex items-center space-x-2"
               >
@@ -367,7 +545,7 @@
         <div class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow p-6 sm:p-8 rounded-none text-center animate-pop-in">
           <div class="text-6xl mb-4">&#x1F513;</div>
           <h2 class="text-2xl font-black text-neo-accent mb-2 uppercase tracking-wide">You Escaped!</h2>
-          <p class="text-base text-neo-text/75 font-bold mb-6">The team solved all {{ totalPuzzles }} puzzles and escaped "{{ gameState.roomName }}"!</p>
+          <p class="text-base text-neo-text/75 font-bold mb-6">You solved all {{ totalPuzzles }} puzzles and escaped "{{ gameState.roomName }}"!</p>
 
           <div class="bg-neo-bg border-2 border-black rounded-none p-4 mb-4 text-left space-y-1.5">
             <p class="text-sm text-neo-text/50 font-black uppercase tracking-wider mb-2">Puzzle Summary</p>
@@ -384,16 +562,26 @@
             </p>
           </div>
 
-          <p class="text-sm font-bold text-neo-text/70 mb-4">
+          <p class="text-sm font-bold text-neo-text/70 mb-5">
             Wrong answers: <span class="text-neo-text font-black">{{ gameState.wrongAttempts }}</span> |
             Hints used: <span class="text-neo-text font-black">{{ gameState.hintsUsed }}</span>
           </p>
 
-          <router-link to="/menu"
-            class="inline-block bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold py-2.5 px-8 rounded-xl shadow-md transition-all duration-200 cursor-pointer active:scale-95 text-base"
-          >
-            Back to Menu
-          </router-link>
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <router-link
+              to="/escape-room"
+              class="bg-neo-accent text-white font-black py-2.5 px-6 rounded-none neo-btn uppercase tracking-wider text-sm cursor-pointer"
+            >
+              All Escape Rooms
+            </router-link>
+            <button
+              type="button"
+              @click="handlePlayAgain"
+              class="bg-white dark:bg-neo-card-bg text-neo-text font-black py-2.5 px-6 rounded-none neo-btn uppercase tracking-wider text-sm cursor-pointer"
+            >
+              Play Again
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -402,16 +590,13 @@
     <button
       v-if="!showIntro && !escaped"
       @click="showMap = true"
-      class="fixed bottom-[max(1.25rem,var(--safe-area-bottom))] right-4 sm:right-6 z-40 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-semibold rounded-full p-4 shadow-2xl flex items-center justify-center hover:scale-105 active:scale-95 transition-all cursor-pointer border border-amber-400/30 group touch-manipulation"
-      title="View Area Map & Chat"
-      aria-label="View Area Map and Chat"
+      class="fixed bottom-[max(1.25rem,var(--safe-area-bottom))] right-4 sm:right-6 z-30 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-semibold rounded-full p-4 shadow-2xl flex items-center justify-center hover:scale-105 active:scale-95 transition-all cursor-pointer border border-amber-400/30 group touch-manipulation"
+      title="View Area Map"
+      aria-label="View Area Map"
     >
       <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 group-hover:rotate-12 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
       </svg>
-      <span v-if="isMultiplayer && unreadChatCount > 0" class="absolute -top-1 -right-1 w-5 h-5 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-md animate-bounce">
-        {{ unreadChatCount }}
-      </span>
     </button>
 
     <!-- Map Modal Overlay -->
@@ -428,7 +613,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
             </svg>
             <h3 class="text-sm sm:text-base font-black text-neo-text uppercase tracking-wider truncate">
-              {{ currentLocation?.name }} {{ isMultiplayer ? 'Operations Desk' : 'Area Map' }}
+              {{ currentLocation?.name }} Area Map
             </h3>
           </div>
           <button
@@ -442,43 +627,9 @@
           </button>
         </div>
 
-        <!-- Tabs Header (Only in multiplayer) -->
-        <div v-if="isMultiplayer" class="flex border-b-2 border-black bg-neo-bg px-4 py-2 gap-2 flex-shrink-0">
-          <button
-            @click="activeTab = 'map'"
-            :class="[
-              activeTab === 'map'
-                ? 'bg-neo-secondary text-black'
-                : 'bg-white dark:bg-neo-card-bg text-neo-text hover:bg-neo-secondary/30'
-            ]"
-            class="flex items-center space-x-2 px-4 py-2 border-2 border-black font-black text-xs uppercase tracking-wider transition-all cursor-pointer rounded-none"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-            </svg>
-            <span>Area Map</span>
-          </button>
-          <button
-            @click="activeTab = 'chat'"
-            :class="[
-              activeTab === 'chat'
-                ? 'bg-neo-secondary text-black'
-                : 'bg-white dark:bg-neo-card-bg text-neo-text hover:bg-neo-secondary/30'
-            ]"
-            class="flex items-center space-x-2 px-4 py-2 border-2 border-black font-black text-xs uppercase tracking-wider transition-all cursor-pointer relative rounded-none"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-            </svg>
-            <span>Team Chat</span>
-            <span v-if="unreadChatCount > 0" class="w-2 h-2 bg-rose-500 rounded-full animate-ping absolute top-2 right-2"></span>
-          </button>
-        </div>
-
-        <!-- Tabs Body -->
+        <!-- Map Body -->
         <div class="flex-grow min-h-0 flex flex-col overflow-hidden bg-neo-bg text-neo-text">
-          <!-- Tab: Map -->
-          <div v-if="!isMultiplayer || activeTab === 'map'" class="flex-grow min-h-0 p-3 sm:p-6 flex flex-col items-center justify-start sm:justify-center overflow-y-auto custom-scroll">
+          <div class="flex-grow min-h-0 p-3 sm:p-6 flex flex-col items-center justify-start sm:justify-center overflow-y-auto custom-scroll">
             <div class="w-full max-w-2xl flex flex-col space-y-3">
               <div class="w-full aspect-[3/2] bg-white dark:bg-neo-card-bg border-4 border-black relative overflow-hidden p-2 rounded-none">
                 <!-- SVG Tree Map -->
@@ -671,53 +822,13 @@
               </div>
             </div>
           </div>
-
-          <!-- Tab: Chat (Only shown in multiplayer) -->
-          <div v-if="isMultiplayer && activeTab === 'chat'" class="flex-1 min-h-0 p-3 sm:p-4 flex flex-col bg-slate-50/50 dark:bg-slate-900/40 overflow-hidden">
-            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 flex items-center justify-between flex-shrink-0">
-              <span>Team Communications</span>
-              <span class="font-mono text-[9px]">{{ chatMessages.length }} messages</span>
-            </div>
-            <div ref="chatMessagesRef" class="flex-grow min-h-0 overflow-y-auto p-2.5 space-y-3 rounded-xl bg-white dark:bg-slate-950/30 border border-slate-200 dark:border-slate-850 mb-3 custom-scroll">
-              <div v-if="chatMessages.length === 0" class="flex items-center justify-center h-full text-xs text-slate-600 italic select-none">
-                No messages yet. Coordinate here!
-              </div>
-              <div v-for="(msg, i) in chatMessages" :key="i" class="flex items-start space-x-2">
-                <span class="w-2 h-2 rounded-full mt-1.5 flex-shrink-0" :class="getChatDotClass(msg.player)"></span>
-                <div class="min-w-0">
-                  <span class="text-xs font-semibold truncate max-w-[160px] inline-block align-bottom" :class="getChatNameColor(msg.player)">{{ getChatDisplayName(msg) }}</span>
-                  <p class="text-xs text-slate-700 dark:text-slate-300 break-words mt-0.5">{{ msg.text }}</p>
-                </div>
-              </div>
-            </div>
-            <form @submit.prevent="sendChatMessage" class="flex items-center gap-2 flex-shrink-0">
-              <input
-                v-model="chatInput"
-                type="text"
-                placeholder="Type a message to the team..."
-                maxlength="200"
-                enterkeyhint="send"
-                class="flex-grow min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-base sm:text-xs text-slate-850 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 transition-all"
-              />
-              <button
-                type="submit"
-                :disabled="!chatInput.trim()"
-                class="bg-amber-600 hover:bg-amber-500 disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white rounded-xl p-2 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 disabled:cursor-not-allowed flex-shrink-0 touch-manipulation"
-                aria-label="Send message"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                </svg>
-              </button>
-            </form>
-          </div>
         </div>
 
         <!-- Modal Footer -->
-        <div class="px-6 py-3 border-t border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-slate-950/40 flex justify-end">
+        <div class="px-6 py-3 border-t-2 border-black bg-neo-bg flex justify-end">
           <button
             @click="showMap = false"
-            class="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold px-4 py-2 rounded-xl transition-all cursor-pointer text-sm"
+            class="bg-white dark:bg-neo-card-bg text-neo-text font-black uppercase tracking-wider px-4 py-2 neo-btn rounded-none cursor-pointer text-xs"
           >
             Close
           </button>
@@ -725,8 +836,14 @@
       </div>
     </div>
   </div>
-  <div v-else class="h-full flex flex-col items-center justify-center p-6">
-    <p class="text-lg text-gray-500 font-medium">Invalid game state. Redirecting to lobby...</p>
+  <div v-else class="h-full flex flex-col items-center justify-center p-6 space-y-3">
+    <p class="text-base text-neo-text/70 font-bold">No escape room loaded.</p>
+    <router-link
+      to="/escape-room"
+      class="px-5 py-2.5 bg-neo-accent text-white font-black uppercase tracking-wider text-xs neo-btn rounded-none"
+    >
+      Back to Escape Rooms
+    </router-link>
   </div>
 
   <HowToPlayModal
@@ -737,47 +854,31 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, PropType, ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
-import { Socket } from 'socket.io-client';
-import { useGame } from '../../composables/useGame.js';
+import { defineComponent, ref, computed, watch, onUnmounted } from 'vue';
+import { useRoute } from 'vue-router';
+import { useSoloEscapeRoom, SOLO_PLAYER_ID } from '../../composables/useSoloEscapeRoom.js';
 import { useToast } from '../../composables/useToast.js';
 import { useConfetti } from '../../composables/useConfetti.js';
-import type { EscapeRoomGameState as GameState, EscapeRoomNode, EscapeRoomLocation } from '../../types/shared.js';
+import type { EscapeRoomNode, EscapeRoomLocation } from '../../types/shared.js';
 import { useAudioTones } from '../../composables/useAudioTones.js';
+import { getRoomImage } from '../../utils/escapeRoomImages.js';
 import HowToPlayModal from '../modals/HowToPlayModal.vue';
+import SceneStage from './escape-room/SceneStage.vue';
+import KeypadWidget from './escape-room/KeypadWidget.vue';
+import DialLockWidget from './escape-room/DialLockWidget.vue';
+import PropClueCard from './escape-room/PropClueCard.vue';
 
 export default defineComponent({
   name: 'EscapeRoom',
-  components: { HowToPlayModal },
-  emits: ['update-connection-status', 'update-player', 'update-room-key'],
+  inheritAttrs: false,
+  components: { HowToPlayModal, SceneStage, KeypadWidget, DialLockWidget, PropClueCard },
   props: {
-    socket: { type: Object as PropType<Socket>, required: true },
-    player: { type: Number, required: true },
-    roomKey: { type: String, required: true },
-    initialGameState: { type: Object as PropType<GameState>, required: true },
-    connectionStatus: String,
+    roomId: { type: String, default: '' },
   },
   setup(props) {
-    const gameState = ref<GameState>(
-      props.initialGameState || {
-        phase: 'playing',
-        selectedRoomId: null,
-        nodes: [],
-        locations: [],
-        players: [],
-        winner: '',
-        totalMoves: 0,
-        hintsUsed: 0,
-        playerNodePaths: {},
-        playerInventories: {},
-        unlockedNodes: [],
-        visitedLocations: [],
-        discoveredItems: [],
-        attemptsPerNode: {},
-        solvedNodes: [],
-        lastAction: null,
-      }
-    );
+    const route = useRoute();
+    const solo = useSoloEscapeRoom();
+    const { gameState, selectedLocationId, isLoading, loadError } = solo;
 
     const answer = ref('');
     const { showToast } = useToast();
@@ -789,20 +890,29 @@ export default defineComponent({
     const selectedMapNode = ref<any>(null);
     const previewedNode = computed(() => hoveredNode.value || selectedMapNode.value);
     const showSoundVisual = ref(false);
-    const selectedLocationId = ref('foyer');
-    const prevSolvedCount = ref(0);
+    const equippedItem = ref<string | null>(null);
     const navigating = ref(false);
-    let navigateTimeout: ReturnType<typeof setTimeout> | null = null;
+    const confirmingRestart = ref(false);
+    let restartConfirmTimer: ReturnType<typeof setTimeout> | null = null;
 
-    function startNavigating() {
-      navigating.value = true;
-      if (navigateTimeout) clearTimeout(navigateTimeout);
-      navigateTimeout = setTimeout(() => {
-        navigating.value = false;
-      }, 3000);
-    }
+    const { playNotes, playSuccess, stopSound, isSoundPlaying, muted: audioMuted, toggleMute: toggleAudioMute } = useAudioTones();
 
-    const { playNotes, stopSound, isSoundPlaying, muted: audioMuted, toggleMute: toggleAudioMute } = useAudioTones();
+    const activeRoomId = computed(() => props.roomId || String(route.params.roomId || ''));
+
+    watch(
+      activeRoomId,
+      async (id) => {
+        if (!id) return;
+        stopSound();
+        answer.value = '';
+        equippedItem.value = null;
+        showInventory.value = false;
+        showMap.value = false;
+        confirmingRestart.value = false;
+        await solo.loadRoom(id);
+      },
+      { immediate: true }
+    );
 
     const isHowToPlayOpen = ref(false);
     const openHowToPlay = () => {
@@ -887,9 +997,9 @@ export default defineComponent({
       return segments;
     }
 
-    const playerId = computed(() => (props.socket as any)?.id || '');
-    const currentPath = computed(() => gameState.value.playerNodePaths?.[playerId.value] || []);
-    const playerInventory = computed(() => gameState.value.playerInventories?.[playerId.value] || []);
+    const currentPath = computed(() => gameState.value.playerNodePaths?.[SOLO_PLAYER_ID] || []);
+    const playerInventory = computed(() => gameState.value.playerInventories?.[SOLO_PLAYER_ID] || []);
+    const teamInventory = computed(() => playerInventory.value);
     const playerUnlockedNodes = computed(() => gameState.value.unlockedNodes || []);
 
     function findNode(nodeId: string): EscapeRoomNode | undefined {
@@ -897,7 +1007,7 @@ export default defineComponent({
     }
 
     function hasItem(itemId: string): boolean {
-      return playerInventory.value.includes(itemId);
+      return teamInventory.value.includes(itemId);
     }
 
     function isNodeStillLocked(node: EscapeRoomNode): boolean {
@@ -932,6 +1042,60 @@ export default defineComponent({
     const currentLocation = computed(() => {
       return gameState.value.locations?.find((l: EscapeRoomLocation) => l.id === selectedLocationId.value) || null;
     });
+
+    const isSceneMode = computed(() => {
+      const loc = currentLocation.value;
+      return !!(loc?.sceneImage && loc?.hotspots && loc.hotspots.length > 0);
+    });
+
+    const introBannerUrl = computed(() =>
+      gameState.value.selectedRoomId ? getRoomImage(gameState.value.selectedRoomId) : undefined
+    );
+
+    function displayNarrative(node: EscapeRoomNode): string {
+      if (isNodeStillLocked(node)) {
+        return node.lockedNarrative || node.narrative;
+      }
+      if (isSceneMode.value && node.shortNarrative) {
+        return node.shortNarrative;
+      }
+      return node.narrative;
+    }
+
+    function closeInspection() {
+      navigateBreadcrumb(null);
+    }
+
+    function inspectSceneNode(nodeId: string) {
+      if (currentPath.value.length === 0) {
+        navigateToNode(nodeId);
+      } else {
+        jumpToNode(nodeId);
+      }
+    }
+
+    function useEquippedItemOnNode(nodeId: string) {
+      const res = solo.useItem(nodeId);
+      if (!res.ok) {
+        if (res.message) showToast(res.message, 'error');
+        return;
+      }
+      equippedItem.value = null;
+      playSuccess();
+      solo.jumpToNode(nodeId);
+    }
+
+    function submitWidgetAnswer(val: string) {
+      const node = currentNode.value;
+      if (!node || !val.trim() || node.type !== 'puzzle' || node.solved) return;
+      const res = solo.submitAnswer(node.id, val.trim());
+      if (res.solved) {
+        stopSound();
+        playSuccess();
+      } else if (res.message) {
+        showToast(res.message, 'error');
+      }
+    }
 
     const currentNode = computed(() => {
       const path = currentPath.value;
@@ -1012,36 +1176,18 @@ export default defineComponent({
     }
 
     function selectLocation(locId: string) {
-      if (navigating.value) return;
-      selectedLocationId.value = locId;
-      if (props.socket) {
-        startNavigating();
-        props.socket.emit('make-move', {
-          roomKey: props.roomKey,
-          action: 'navigate-node',
-          nodeId: null,
-        });
-      }
+      const res = solo.selectLocation(locId);
+      if (!res.ok && res.message) showToast(res.message, 'error');
     }
 
     function navigateToNode(nodeId: string) {
-      if (!props.socket || navigating.value) return;
-      startNavigating();
-      props.socket.emit('make-move', {
-        roomKey: props.roomKey,
-        action: 'navigate-node',
-        nodeId,
-      });
+      const res = solo.navigateToNode(nodeId);
+      if (!res.ok && res.message) showToast(res.message, 'error');
     }
 
     function navigateBreadcrumb(nodeId: string | null) {
-      if (!props.socket || navigating.value) return;
-      startNavigating();
-      props.socket.emit('make-move', {
-        roomKey: props.roomKey,
-        action: 'navigate-breadcrumb',
-        nodeId,
-      });
+      const res = solo.navigateBreadcrumb(nodeId);
+      if (!res.ok && res.message) showToast(res.message, 'error');
     }
 
     function goBack() {
@@ -1055,98 +1201,73 @@ export default defineComponent({
 
     function submitAnswer() {
       const node = currentNode.value;
-      if (!props.socket || !node || !answer.value.trim() || node.type !== 'puzzle' || node.solved || navigating.value) return;
-      startNavigating();
-      props.socket.emit('make-move', {
-        roomKey: props.roomKey,
-        action: 'submit-answer',
-        nodeId: node.id,
-        answer: answer.value.trim(),
-      });
+      if (!node || !answer.value.trim() || node.type !== 'puzzle' || node.solved) return;
+      const res = solo.submitAnswer(node.id, answer.value.trim());
       answer.value = '';
+      if (res.solved) {
+        stopSound();
+        playSuccess();
+      } else if (res.message) {
+        showToast(res.message, 'error');
+      }
     }
 
     function requestHint(nodeId: string) {
-      if (!props.socket || navigating.value) return;
-      startNavigating();
-      props.socket.emit('make-move', {
-        roomKey: props.roomKey,
-        action: 'request-hint',
-        nodeId,
-      });
+      const res = solo.requestHint(nodeId);
+      if (!res.ok && res.message) showToast(res.message, 'error');
     }
 
     function interactItem(nodeId: string) {
-      if (!props.socket || navigating.value) return;
-      startNavigating();
-      props.socket.emit('make-move', {
-        roomKey: props.roomKey,
-        action: 'interact-item',
-        nodeId,
-      });
+      const res = solo.interactItem(nodeId);
+      if (res.ok) {
+        playSuccess();
+      } else if (res.message) {
+        showToast(res.message, 'error');
+      }
     }
 
     function useItem(nodeId: string) {
-      if (!props.socket || navigating.value) return;
-      startNavigating();
-      props.socket.emit('make-move', {
-        roomKey: props.roomKey,
-        action: 'use-item',
-        nodeId,
-      });
+      const res = solo.useItem(nodeId);
+      if (res.ok) {
+        equippedItem.value = null;
+        playSuccess();
+      } else if (res.message) {
+        showToast(res.message, 'error');
+      }
     }
 
     function beginGame() {
-      if (!props.socket || gameState.value.introAcknowledged || navigating.value) return;
-      startNavigating();
-      props.socket.emit('make-move', {
-        roomKey: props.roomKey,
-        action: 'begin-game',
-      });
+      if (gameState.value.introAcknowledged) return;
+      solo.beginGame();
+    }
+
+    function handleRestartClick() {
+      if (!confirmingRestart.value) {
+        confirmingRestart.value = true;
+        if (restartConfirmTimer) clearTimeout(restartConfirmTimer);
+        restartConfirmTimer = setTimeout(() => {
+          confirmingRestart.value = false;
+        }, 3000);
+        return;
+      }
+      confirmingRestart.value = false;
+      if (restartConfirmTimer) clearTimeout(restartConfirmTimer);
+      stopSound();
+      equippedItem.value = null;
+      answer.value = '';
+      solo.restartRoom();
+      showToast('Room restarted.', 'info', 2000);
+    }
+
+    function handlePlayAgain() {
+      stopSound();
+      equippedItem.value = null;
+      answer.value = '';
+      solo.restartRoom();
     }
 
     function attemptsForNode(nodeId: string): number {
       return gameState.value.attemptsPerNode?.[nodeId] || 0;
-    }
-
-    const activeTab = ref<'map' | 'chat'>('map');
-    const unreadChatCount = ref(0);
-    const chatMessages = ref<any[]>([]);
-    const chatInput = ref('');
-    const chatMessagesRef = ref<HTMLElement | null>(null);
-
-    const PLAYER_COLORS = ['bg-indigo-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500', 'bg-cyan-500', 'bg-violet-500', 'bg-pink-500', 'bg-blue-500'];
-    const PLAYER_TEXT_COLORS = ['text-indigo-400', 'text-emerald-400', 'text-amber-400', 'text-rose-400', 'text-cyan-400', 'text-violet-400', 'text-pink-400', 'text-blue-400'];
-
-    const isMultiplayer = computed(() => {
-      const humanPlayers = gameState.value.players?.filter((p: any) => !p.isAI) || [];
-      return humanPlayers.length >= 2;
-    });
-
-    function scrollChatToBottom() {
-      nextTick(() => {
-        if (chatMessagesRef.value) {
-          chatMessagesRef.value.scrollTop = chatMessagesRef.value.scrollHeight;
-        }
-      });
-    }
-
-    function sendChatMessage() {
-      const text = chatInput.value.trim();
-      if (!text || !props.socket || !props.roomKey) return;
-      props.socket.emit('send-chat', { roomKey: props.roomKey, text });
-      chatInput.value = '';
-    }
-
-    function getChatDotClass(playerNum: number): string {
-      return PLAYER_COLORS[(playerNum - 1) % PLAYER_COLORS.length];
-    }
-    function getChatNameColor(playerNum: number): string {
-      return PLAYER_TEXT_COLORS[(playerNum - 1) % PLAYER_TEXT_COLORS.length];
-    }
-    function getChatDisplayName(msg: any): string {
-      const p = gameState.value.players?.find((pl: any) => pl.player === msg.player);
-      return p?.name || msg.playerName || `Player ${msg.player}`;
     }
 
     const mapNodes = computed(() => {
@@ -1334,43 +1455,16 @@ export default defineComponent({
     }
 
     function jumpToNode(nodeId: string) {
-      if (!props.socket || navigating.value) return;
       if (nodeId === '__root__') {
-        startNavigating();
-        props.socket.emit('make-move', {
-          roomKey: props.roomKey,
-          action: 'navigate-breadcrumb',
-          nodeId: null,
-        });
+        solo.navigateBreadcrumb(null);
         showMap.value = false;
         return;
       }
-      const targetNode = findNode(nodeId);
-      if (!targetNode) return;
-      const path: string[] = [];
-      let current: EscapeRoomNode | undefined = targetNode;
-      while (current) {
-        path.unshift(current.id);
-        current = current.parentId ? findNode(current.parentId) : undefined;
+      const res = solo.jumpToNode(nodeId);
+      if (!res.ok) {
+        if (res.message) showToast(res.message, 'error');
+        return;
       }
-      for (let i = 0; i < path.length - 1; i++) {
-        const ancestor = findNode(path[i]);
-        if (!ancestor) return;
-        if (ancestor.type === 'puzzle' && !ancestor.solved) {
-          showToast('Path is blocked by an unsolved puzzle.', 'error');
-          return;
-        }
-        if (ancestor.type === 'locked' && isNodeStillLocked(ancestor)) {
-          showToast('Path is blocked by a lock.', 'error');
-          return;
-        }
-      }
-      startNavigating();
-      props.socket.emit('make-move', {
-        roomKey: props.roomKey,
-        action: 'jump-to-node',
-        nodeId,
-      });
       showMap.value = false;
     }
 
@@ -1388,103 +1482,14 @@ export default defineComponent({
 
     watch(showMap, (isOpen) => {
       if (isOpen) {
-        activeTab.value = 'map';
         selectedMapNode.value = null;
         hoveredNode.value = null;
-        unreadChatCount.value = 0;
       }
-    });
-
-    watch(activeTab, (newTab) => {
-      if (newTab === 'chat') {
-        unreadChatCount.value = 0;
-        scrollChatToBottom();
-      }
-    });
-
-    const onChatMessage = (msg: any) => {
-      chatMessages.value = [...chatMessages.value, msg];
-      if (isMultiplayer.value) {
-        if (!showMap.value || activeTab.value === 'map') {
-          unreadChatCount.value++;
-        }
-      }
-      scrollChatToBottom();
-    };
-
-    const onWaitingForPlayer = (data: any) => {
-      chatMessages.value = data.chatMessages || [];
-      scrollChatToBottom();
-    };
-
-    const onReconnectSuccess = (data: any) => {
-      chatMessages.value = data.chatMessages || [];
-      scrollChatToBottom();
-    };
-
-    const onChatHistory = (history: any[]) => {
-      chatMessages.value = history;
-      scrollChatToBottom();
-    };
-
-    watch(() => props.socket, (newSocket, oldSocket) => {
-      if (oldSocket) {
-        oldSocket.off('chat-message', onChatMessage);
-        oldSocket.off('waiting-for-player', onWaitingForPlayer);
-        oldSocket.off('reconnect-success', onReconnectSuccess);
-        oldSocket.off('chat-history', onChatHistory);
-      }
-      if (newSocket) {
-        newSocket.on('chat-message', onChatMessage);
-        newSocket.on('waiting-for-player', onWaitingForPlayer);
-        newSocket.on('reconnect-success', onReconnectSuccess);
-        newSocket.on('chat-history', onChatHistory);
-        newSocket.emit('get-chat', { roomKey: props.roomKey });
-      }
-    }, { immediate: true });
-
-    onMounted(() => {
-      // no init needed
     });
 
     onUnmounted(() => {
       stopSound();
-      if (props.socket) {
-        props.socket.off('chat-message', onChatMessage);
-        props.socket.off('waiting-for-player', onWaitingForPlayer);
-        props.socket.off('reconnect-success', onReconnectSuccess);
-        props.socket.off('chat-history', onChatHistory);
-      }
-    });
-
-    const game = useGame({
-      socket: props.socket as any,
-      player: props.player,
-      roomKey: props.roomKey,
-      gameState,
-      gameOver: () => gameState.value?.phase === 'escaped',
-      lobbyRoute: '/escape-room/lobby',
-      onGameState: (newState: any) => {
-        navigating.value = false;
-        gameState.value = newState;
-        if (newState.totalMoves === 0 && !newState.nodes?.length) {
-          stopSound();
-          answer.value = '';
-          showInventory.value = false;
-          prevSolvedCount.value = 0;
-        }
-        if (newState.locations?.length > 0) {
-          const locExists = newState.locations.some((l: any) => l.id === selectedLocationId.value);
-          if (!locExists) {
-            selectedLocationId.value = newState.locations[0].id;
-          }
-        }
-        const newSolved = newState.solvedNodes?.length || 0;
-        if (newSolved > prevSolvedCount.value) {
-          stopSound();
-        }
-        prevSolvedCount.value = newSolved;
-      },
+      if (restartConfirmTimer) clearTimeout(restartConfirmTimer);
     });
 
     watch(
@@ -1497,7 +1502,11 @@ export default defineComponent({
     );
 
     return {
-      ...game,
+      isLoading,
+      loadError,
+      confirmingRestart,
+      handleRestartClick,
+      handlePlayAgain,
       confetti,
       navigating,
       gameState,
@@ -1514,7 +1523,17 @@ export default defineComponent({
       currentChildren,
       visibleChildren,
       currentLocation,
+      isSceneMode,
+      introBannerUrl,
+      displayNarrative,
+      closeInspection,
+      inspectSceneNode,
+      useEquippedItemOnNode,
+      submitWidgetAnswer,
+      equippedItem,
+      teamInventory,
       playerInventory,
+      playerUnlockedNodes,
       navigateToNode,
       navigateBreadcrumb,
       goBack,
@@ -1555,21 +1574,11 @@ export default defineComponent({
       getNodeTypeColor,
       getNodeStatusText,
       jumpToNode,
-      activeTab,
-      isMultiplayer,
-      unreadChatCount,
-      chatMessages,
-      chatInput,
-      chatMessagesRef,
-      sendChatMessage,
-      getChatDotClass,
-      getChatNameColor,
-      getChatDisplayName,
     };
   },
   computed: {
     isValidGame(): boolean {
-      return !!(this.roomKey && this.player && this.gameState.players && this.gameState.players.length >= 1);
+      return !!(this.gameState.selectedRoomId && this.gameState.locations.length > 0);
     },
     escaped(): boolean {
       return this.gameState.phase === 'escaped';

@@ -233,6 +233,15 @@ describe('makeMove - items', () => {
     expect(state.playerInventories.p1).not.toContain('rusty-key');
   });
 
+  it('allows a teammate to unlock a locked node using a shared team item', () => {
+    const state = stateWithPlayers({ playerInventories: { p1: ['rusty-key'], p2: [] } });
+    const room = createRoom('escape-room', state);
+    const socket = createSocketMock('p2');
+    expect(makeMove(room, socket, { action: 'use-item', nodeId: 'locked-1' })).toBe(true);
+    expect(state.unlockedNodes).toContain('locked-1');
+    expect(state.playerInventories.p1).not.toContain('rusty-key');
+  });
+
   it('rejects unlocking without the required item', () => {
     const state = stateWithPlayers();
     const room = createRoom('escape-room', state);

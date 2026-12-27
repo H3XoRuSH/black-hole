@@ -5,7 +5,7 @@ const data: EscapeRoomData = {
   name: 'The Blackwood Masquerade',
   description: 'A locked-room murder mystery inside the gothic manor of the late Lord Blackwood. Cross-reference evidence across the estate to uncover the mastermind.',
   difficulty: 'extreme',
-  intro: 'The grandfather clock in the foyer chimes thirteen times... then stops.\n\nLord Blackwood lies dead in his leather study chair, his eyes wide with terror and the faint, bitter scent of almonds hanging in the cold air. Poison.\n\nSuddenly, a heavy iron seal slides over the entrance. The estate\'s automated security grid has locked down the manor, trapping you inside with a killer\'s trail.\n\nTwo passages lie before you: the heavy oak door leading to the damp, misty Glass Conservatory, and a hidden servant\'s hatch descending into the shadows of the Wine Cellar.\n\nThe truth is scattered across these halls—but someone has gone to great lengths to falsify the clues and lead you astray. You must cross-reference the evidence, decipher the ancient codes, and backtrack through the manor to reveal the mastermind... before the poison claims its next victim.',
+  intro: 'The grandfather clock in the foyer chimes thirteen times... then stops.\n\nLord Blackwood lies dead in his leather study chair, his eyes wide with terror and the faint, bitter scent of almonds hanging in the cold air. Poison.\n\nSuddenly, a heavy iron seal slides over the entrance. Lord Blackwood\'s clockwork house-lock has sealed the manor, trapping you inside with a killer\'s trail.\n\nTwo passages lie before you: the heavy oak door leading to the damp, misty Glass Conservatory, and a hidden servant\'s hatch descending into the shadows of the Wine Cellar.\n\nThe truth is scattered across these halls—but someone has gone to great lengths to falsify the clues and lead you astray. You must cross-reference the evidence, decipher the ancient codes, and backtrack through the manor to reveal the mastermind... before the poison claims its next victim.',
   locations: [
     {
       id: 'study',
@@ -20,7 +20,7 @@ const data: EscapeRoomData = {
     {
       id: 'wine-cellar',
       name: 'The Wine Cellar & Vault',
-      description: 'A cold, subterranean vault stacked with iron wine racks and heavy aging barrels. Locked cabinets and a high-security steel door shield the mastermind\'s final records.'
+      description: 'A cold, subterranean vault stacked with iron wine racks and heavy aging barrels. Locked cabinets and a riveted iron vault door shield the mastermind\'s final records.'
     }
   ],
   nodes: [
@@ -83,7 +83,7 @@ const data: EscapeRoomData = {
       parentId: 'study-diary',
       type: 'item',
       label: 'Iron Poker',
-      narrative: 'You reach into the secret brick compartment behind the grate — the grid\'s latch releases — and pull out a heavy iron poker.',
+      narrative: 'You reach into the secret brick compartment behind the grate — a hidden spring-latch releases — and pull out a heavy iron poker.',
       rewardItem: 'study-poker',
       children: []
     },
@@ -95,7 +95,7 @@ const data: EscapeRoomData = {
       label: 'Grandfather Clock',
       lockedByItem: 'study-poker',
       lockedNarrative: 'The grandfather clock\'s wooden casing is jammed shut, possibly containing something inside. The seam is narrow — you need a heavy metal tool to pry it open.',
-      narrative: 'Using the iron poker, you leverage the clock\'s door open. The internal brass pendulum is missing, but the clock face is visible and covered in scratches. A faint hum emanates from within — the security grid\'s override phrase is engraved somewhere on the dial.',
+      narrative: 'Using the iron poker, you leverage the clock\'s door open. The internal brass pendulum is missing, but the clock face is visible and covered in scratches. Beneath the dial, an engraved brass catch awaits the override word.',
       children: ['study-clock-puzzle']
     },
     {
@@ -225,7 +225,7 @@ const data: EscapeRoomData = {
       parentId: 'study-safe-puzzle',
       type: 'dialogue',
       label: 'Flora Journal',
-      narrative: 'The security grid\'s hidden compartment inside the safe clicks open. Inside is a brass garden trowel and a notebook labeled "Flora Journal". The journal reads:\n\n"Each plant appears exactly once in every row and column of Blackwood\'s 4x4 display grid. Rose anchors the top-left corner. I know the rest of the pattern holds — fill the gaps."',
+      narrative: 'A false panel inside the safe clicks open. Inside is a brass garden trowel and a notebook labeled "Flora Journal". The journal reads:\n\n"Each plant appears exactly once in every row and column of Blackwood\'s 4x4 display grid. Rose anchors the top-left corner. I know the rest of the pattern holds — fill the gaps."',
       children: ['study-trowel-node']
     },
     {
@@ -244,13 +244,13 @@ const data: EscapeRoomData = {
       parentId: null,
       type: 'puzzle',
       label: 'Will and Testament',
-      narrative: 'A parchment document sits on the desk. A padlock secures the document — the mechanism is double-layered, as though Blackwood trusted no single safeguard. The name alone may not be enough.',
-      question: 'The document reads:\n\n"To my dearest relative, I leave my entire estate. I have written their name in the mirror script of our family:\n\nS Z I E V B\n\nMay they govern my legacy well."',
-      answer: 'yevrah',
+      narrative: 'A parchment document sits on the desk. A brass letter padlock secures the document — its clasp is engraved with a hand mirror, as though Blackwood guarded the heir\'s name twice over.',
+      question: 'The document reads:\n\n"To my dearest relative, I leave my entire estate. I have written their name in the mirror script of our family:\n\nB V E I Z S\n\nMay they govern my legacy well."',
+      answer: 'harvey',
       hints: [
         'The family mirror script pairs letters from opposite ends of the alphabet — the scratched hatch slab in the cellar explains the code.',
-        'Apply the Atbash cipher to S Z I E V B: S=H, Z=A, I=R, E=V, V=E, B=Y. This spells harvey — but the lock won\'t accept it. There is a correction note hidden somewhere in the Wine Cellar.',
-        'The Wine Cellar ledger note reveals Blackwood wrote the heir\'s name entirely backwards out of paranoia. Reverse harvey to get yevrah.'
+        'Apply the Atbash cipher to B V E I Z S: B=Y, V=E, E=V, I=R, Z=A, S=H. That spells "yevrah" — check the Wine Cellar ledger note if it looks backwards.',
+        'Blackwood wrote the heir\'s name backwards before enciphering it. Read "yevrah" in reverse to get harvey.'
       ],
       children: ['study-will-cabinet']
     },
@@ -327,7 +327,7 @@ const data: EscapeRoomData = {
       parentId: 'cons-scytale',
       type: 'item',
       label: 'Locker Key',
-      narrative: 'A compartment under the cylinder clicks open — the security grid\'s machinery acknowledges the phrase. Inside is a key labeled "Locker Key".',
+      narrative: 'A compartment under the cylinder clicks open as the brass gears align. Inside is a key labeled "Locker Key".',
       rewardItem: 'cellar-locker-key',
       children: []
     },
@@ -449,7 +449,7 @@ const data: EscapeRoomData = {
       parentId: 'cons-soilbox',
       type: 'item',
       label: 'Brass Tap',
-      narrative: 'The brass box swings open under the grid\'s watchful mechanism, containing a heavy brass barrel tap.',
+      narrative: 'The brass box swings open as its concealed spring releases, containing a heavy brass barrel tap.',
       rewardItem: 'cellar-tap',
       children: []
     },
@@ -495,7 +495,7 @@ const data: EscapeRoomData = {
       parentId: 'cellar-ledger',
       type: 'dialogue',
       label: 'Ledger Note',
-      narrative: 'A private letter from Lord Blackwood is slipped inside the ledger: "The Atbash key to my will is correct, but my paranoia forced me to write the heir\'s name entirely backwards to baffle intruders."',
+      narrative: 'A private letter from Lord Blackwood is slipped inside the ledger: "Our family\'s Atbash mirror script is too easily guessed. On my will, I wrote the heir\'s name backwards before enciphering it — reverse what the cipher reveals."',
       children: []
     },
     {
@@ -568,7 +568,7 @@ const data: EscapeRoomData = {
       parentId: 'cellar-barrel-puzzle',
       type: 'item',
       label: 'Vault Key',
-      narrative: 'The security grid detects the neutralized solution — a hidden valve in the barrel releases a small waterproof container. Inside is a heavy iron vault key.',
+      narrative: 'As the neutralized wine balances the hidden counterweight inside, a brass valve in the barrel releases a small waterproof container. Inside is a heavy iron vault key.',
       rewardItem: 'cellar-vault-key',
       children: []
     },
@@ -599,15 +599,15 @@ const data: EscapeRoomData = {
       locationId: 'wine-cellar',
       parentId: 'cellar-inner-sanctum',
       type: 'puzzle',
-      label: 'Terminal Console',
+      label: 'Master Lockbox',
       isMeta: true,
-      narrative: 'The estate\'s security grid lockdown terminal displays a glowing green prompt.',
-      question: 'The prompt reads:\n\nCONFIRM DOSSIER DETAILS:\n1. SUSPECT ROLE (Ledger)\n2. WEAPON/METHOD (Will)\n3. CRIME LOCATION (Diary)\n4. DOSSIER KEY (the sum of the Safe, Fountain, and Barrel codes)\n\nEnter the full sequence concatenated (lowercase, no spaces).',
-      answer: 'butlerpoisoncellar1835',
+      narrative: 'A heavy brass lockbox bolted to the sanctum wall guards the house-lock\'s release lever and Lord Blackwood\'s final dossier. The culprit (the Butler), the weapon (Poison), and the crime scene (the Cellar) are sealed inside — only the four-digit dossier sum remains.',
+      question: 'An engraved brass plate reads:\n\nFINAL SEAL — SUM OF THREE CHAMBERS:\n1. Study Safe Ledger code\n2. Conservatory Dripping Basin count\n3. Wine Cellar Poison Dilution percentage\n\nEnter the 4-digit sum to release the manor lock:',
+      answer: '1835',
       hints: [
-        'The dossier wants answers you already hold: who the ledger accuses, how the will says Blackwood was killed, and where the diary points.',
-        'The dossier key is Safe Code (1451) + Fountain Code (324) + Barrel Code (60) = 1835.',
-        'Concatenate the answers: butler + poison + cellar + 1835. Enter butlerpoisoncellar1835.'
+        'Add the three numeric codes you solved across the three wings of the manor: the Study safe, the Conservatory fountain, and the Wine Cellar barrel.',
+        'Safe Ledger (1451) + Dripping Basin (324) + Poison Dilution (60).',
+        '1451 + 324 + 60 = 1835. Enter 1835.'
       ],
       children: ['cellar-victory']
     },
@@ -617,7 +617,7 @@ const data: EscapeRoomData = {
       parentId: 'cellar-console',
       type: 'dialogue',
       label: 'The Seal Lifts',
-      narrative: 'The terminal screen flares white.\n\nDOSSIER VERIFIED. EVIDENCE TRANSMITTED.\n\nA deep mechanical groan echoes through the manor as the iron seal slides back from the entrance. The grandfather clock in the foyer stirs — its missing pendulum ticks once, twice — and then it strikes the hour: one clear chime, now that the thirteenth has been answered.\n\nThe security grid releases its lockdown. Lord Blackwood\'s ledger, his will, and the winery records have been dispatched to Scotland Yard.\n\nThe Butler\'s masquerade is over.',
+      narrative: 'The fourth brass tumbler clicks home and the heavy release lever drops.\n\nA deep mechanical groan echoes through the manor as the iron seal slides back from the entrance. Upstairs, the grandfather clock in the foyer stirs — its clockwork ticks once, twice — and strikes the hour with one clear chime, now that the thirteenth has been answered.\n\nWith Lord Blackwood\'s ledger, his will, and the winery records in hand, you step out into the night air to summon Scotland Yard.\n\nThe Butler\'s masquerade is over.',
       children: []
     }
   ]

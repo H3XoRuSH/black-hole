@@ -92,7 +92,7 @@ export default defineComponent({
 
     const showInitialLoader = computed(() => {
       const path = router.currentRoute.value.path;
-      return socketState.isInitialLoading.value && path !== '/menu' && path !== '/';
+      return socketState.isInitialLoading.value && path !== '/menu' && path !== '/' && !path.startsWith('/escape-room');
     });
 
     watch(showInitialLoader, (loading) => {

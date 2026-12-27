@@ -30,8 +30,9 @@ let currentTimeout: ReturnType<typeof setTimeout> | null = null;
 function getSynth(): Tone.Synth | null {
   if (!synth && typeof window !== 'undefined') {
     synth = new Tone.Synth({
+      volume: -8,
       oscillator: { type: 'sine' },
-      envelope: { attack: 0.015, decay: 0.1, sustain: 0.8, release: 0.02 },
+      envelope: { attack: 0.015, decay: 0.1, sustain: 0.7, release: 0.08 },
     }).toDestination();
   }
   return synth;
@@ -40,8 +41,9 @@ function getSynth(): Tone.Synth | null {
 function getPolySynth(): Tone.PolySynth | null {
   if (!polySynth && typeof window !== 'undefined') {
     polySynth = new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: 'triangle' },
-      envelope: { attack: 0.01, decay: 0.1, sustain: 0.6, release: 0.1 },
+      volume: -14,
+      oscillator: { type: 'sine' },
+      envelope: { attack: 0.008, decay: 0.09, sustain: 0.15, release: 0.14 },
     }).toDestination();
   }
   return polySynth;
@@ -114,7 +116,7 @@ export function useAudioTones() {
     if (muted.value) return;
     await ensureAudioStarted();
     const ps = getPolySynth();
-    ps?.triggerAttackRelease('C6', '32n');
+    ps?.triggerAttackRelease('D4', '64n', undefined, 0.55);
   }
 
   async function playSuccess() {
@@ -122,10 +124,9 @@ export function useAudioTones() {
     await ensureAudioStarted();
     const ps = getPolySynth();
     const now = Tone.now();
-    ps?.triggerAttackRelease('C5', '16n', now);
-    ps?.triggerAttackRelease('E5', '16n', now + 0.08);
-    ps?.triggerAttackRelease('G5', '16n', now + 0.16);
-    ps?.triggerAttackRelease('C6', '8n', now + 0.24);
+    ps?.triggerAttackRelease('E4', '8n', now, 0.65);
+    ps?.triggerAttackRelease('G4', '8n', now + 0.1, 0.65);
+    ps?.triggerAttackRelease('B4', '4n', now + 0.2, 0.7);
   }
 
   async function playError() {
@@ -133,7 +134,7 @@ export function useAudioTones() {
     await ensureAudioStarted();
     const ps = getPolySynth();
     const now = Tone.now();
-    ps?.triggerAttackRelease(['G2', 'C#3'], '8n', now);
+    ps?.triggerAttackRelease(['D3', 'Eb3'], '16n', now, 0.55);
   }
 
   function toggleMute() {

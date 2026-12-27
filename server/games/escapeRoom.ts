@@ -293,16 +293,29 @@ export const makeMove = (
       return false;
     }
 
-    if (!inventory.includes(node.lockedByItem)) {
+    let holderId: string | null = null;
+    if (inventory.includes(node.lockedByItem)) {
+      holderId = playerId;
+    } else {
+      for (const [pid, inv] of Object.entries(gameState.playerInventories)) {
+        if (inv.includes(node.lockedByItem)) {
+          holderId = pid;
+          break;
+        }
+      }
+    }
+
+    if (!holderId) {
       socket.emit('invalid-move', { message: `You need ${node.lockedByItem} to unlock this.` });
       return false;
     }
 
-    const idx = inventory.indexOf(node.lockedByItem);
+    const holderInventory = gameState.playerInventories[holderId] || [];
+    const idx = holderInventory.indexOf(node.lockedByItem);
     if (idx !== -1) {
-      inventory.splice(idx, 1);
+      holderInventory.splice(idx, 1);
     }
-    gameState.playerInventories[playerId] = inventory;
+    gameState.playerInventories[holderId] = holderInventory;
 
     gameState.unlockedNodes.push(nodeId);
     gameState.totalMoves++;

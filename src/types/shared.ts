@@ -249,6 +249,32 @@ interface SoundPuzzle {
   notes: SoundNote[];
 }
 
+export interface EscapeRoomHotspot {
+  nodeId: string;
+  label?: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  leadsToLocationId?: string;
+  leadsToLabel?: string;
+}
+
+export type EscapeRoomWidgetConfig
+  = | {
+    type: 'keypad';
+    maxLength?: number;
+    wornKeys?: string[];
+    style?: 'industrial' | 'terminal' | 'tablet' | 'steel';
+    displayLabel?: string;
+  }
+  | {
+    type: 'dial';
+    mode: 'digits' | 'letters';
+    length: number;
+    style?: 'brass' | 'steel';
+  };
+
 type EscapeRoomNodeType = 'dialogue' | 'puzzle' | 'item' | 'locked';
 
 export interface EscapeRoomNode {
@@ -258,12 +284,15 @@ export interface EscapeRoomNode {
   type: EscapeRoomNodeType;
   label: string;
   narrative: string;
+  shortNarrative?: string;
   question?: string;
   answer?: string;
   hints?: string[];
   hintsRevealed?: number;
   solved?: boolean;
   sound?: SoundPuzzle;
+  widget?: EscapeRoomWidgetConfig;
+  propStyle?: 'notebook' | 'paper' | 'chart' | 'microscope' | 'journal' | 'calendar' | 'terminal';
   key?: string;
   isMeta?: boolean;
   rewardItem?: string;
@@ -276,6 +305,8 @@ export interface EscapeRoomLocation {
   id: string;
   name: string;
   description: string;
+  sceneImage?: string;
+  hotspots?: EscapeRoomHotspot[];
 }
 
 export interface EscapeRoomData {
