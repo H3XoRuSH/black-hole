@@ -288,6 +288,15 @@ describe('makeMove - puzzles', () => {
     expect(state.attemptsPerNode['puzzle-1']).toBe(1);
   });
 
+  it('ignores internal whitespace and casing when matching concatenated answers', () => {
+    const state = stateWithPlayers();
+    state.nodes.find((n) => n.id === 'puzzle-1')!.answer = 'bellkeylamp';
+    const room = createRoom('escape-room', state);
+    const socket = createSocketMock('p1');
+    expect(makeMove(room, socket, { action: 'submit-answer', nodeId: 'puzzle-1', answer: 'Bell Key Lamp' })).toBe(true);
+    expect(state.solvedNodes).toContain('puzzle-1');
+  });
+
   it('counts a wrong attempt', () => {
     const state = stateWithPlayers();
     const room = createRoom('escape-room', state);

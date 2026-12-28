@@ -257,10 +257,10 @@ export function useSoloEscapeRoom() {
       const ancestor = findNode(path[i]);
       if (!ancestor) return { ok: false };
       if (ancestor.type === 'puzzle' && !ancestor.solved) {
-        return { ok: false, message: 'Path is blocked by an unsolved puzzle.' };
+        return { ok: false, message: `Solve ${ancestor.label} first.` };
       }
       if (ancestor.type === 'locked' && !state.unlockedNodes.includes(ancestor.id)) {
-        return { ok: false, message: 'Path is blocked by a lock.' };
+        return { ok: false, message: `Unlock ${ancestor.label} first.` };
       }
     }
 
@@ -319,6 +319,8 @@ export function useSoloEscapeRoom() {
     }
     const trimmed = rawAnswer.trim().toLowerCase();
     if (!trimmed) return { ok: false, message: 'Please enter an answer.' };
+    const normalized = trimmed.replace(/\s+/g, '');
+    const expected = (node.answer || '').trim().toLowerCase().replace(/\s+/g, '');
 
     state.totalMoves++;
     state.attemptsPerNode = {
@@ -326,7 +328,7 @@ export function useSoloEscapeRoom() {
       [nodeId]: (state.attemptsPerNode[nodeId] || 0) + 1,
     };
 
-    if (trimmed === (node.answer || '').toLowerCase()) {
+    if (normalized === expected) {
       node.solved = true;
       state.solvedNodes = [...state.solvedNodes, nodeId];
       const allSolved = state.nodes

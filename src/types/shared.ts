@@ -292,7 +292,7 @@ export interface EscapeRoomNode {
   solved?: boolean;
   sound?: SoundPuzzle;
   widget?: EscapeRoomWidgetConfig;
-  propStyle?: 'notebook' | 'paper' | 'chart' | 'microscope' | 'journal' | 'calendar' | 'terminal' | 'plaque' | 'scroll' | 'tome';
+  propStyle?: 'notebook' | 'paper' | 'chart' | 'microscope' | 'journal' | 'calendar' | 'terminal' | 'plaque' | 'scroll' | 'tome' | 'blueprint' | 'chalk';
   key?: string;
   isMeta?: boolean;
   rewardItem?: string;

@@ -144,6 +144,47 @@
     </div>
   </div>
 
+  <!-- Architectural Blueprint / Drafting Chart prop -->
+  <div
+    v-else-if="propStyle === 'blueprint'"
+    class="bg-[#10253a] text-[#e6f1ff] border-2 border-black p-4 shadow-[3px_3px_0_#000] relative"
+    style="background-image: linear-gradient(rgba(147,197,253,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(147,197,253,0.08) 1px, transparent 1px); background-size: 16px 16px;"
+  >
+    <div class="border border-sky-300/40 p-3 bg-[#0d1f31]/65">
+      <div class="flex items-center justify-between border-b border-sky-300/35 pb-1.5 mb-2.5">
+        <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-sky-300 font-bold">
+          {{ title || 'Architectural Plan' }}
+        </span>
+        <span class="text-[10px] font-mono text-sky-300/60">SCALE 1:1</span>
+      </div>
+      <template v-for="(block, idx) in diagramBlocks" :key="idx">
+        <pre
+          v-if="block.isGrid"
+          class="text-xs sm:text-sm font-mono font-bold text-sky-100 bg-[#081523]/90 border border-sky-300/35 p-2.5 my-2 overflow-x-auto leading-snug"
+        >{{ block.content }}</pre>
+        <p
+          v-else
+          class="text-sm font-mono leading-relaxed whitespace-pre-line text-sky-50/95 mb-2 last:mb-0"
+        >{{ block.content }}</p>
+      </template>
+    </div>
+  </div>
+
+  <!-- Chalk-Dusted Slate / Brick Mark prop -->
+  <div
+    v-else-if="propStyle === 'chalk'"
+    class="bg-[#211e1d] text-[#f3eee4] border-2 border-black p-4 shadow-[3px_3px_0_#000] relative"
+  >
+    <div class="border border-dashed border-stone-500/70 p-3">
+      <p class="text-[10px] font-mono uppercase tracking-[0.2em] text-stone-300/80 border-b border-stone-600/60 pb-1.5 mb-2.5">
+        {{ title || 'Chalk Mark' }}
+      </p>
+      <p class="text-sm sm:text-base font-serif italic leading-relaxed whitespace-pre-line text-[#f6f1e7]">
+        {{ text }}
+      </p>
+    </div>
+  </div>
+
   <!-- Default atmospheric card -->
   <div v-else class="bg-neo-bg border-2 border-black p-3 sm:p-4">
     <p class="text-sm text-neo-text leading-relaxed whitespace-pre-line font-bold">{{ text }}</p>
@@ -196,7 +237,25 @@ export default defineComponent({
         .filter((b) => b.content.length > 0);
     });
 
-    return { highlightedElements, plaqueBlocks };
+    const diagramBlocks = computed(() => {
+      const lines = props.text.split('\n');
+      const blocks: { isGrid: boolean; content: string }[] = [];
+      for (const line of lines) {
+        const trimmed = line.trim();
+        const isGrid = line.includes('|') || line.includes('+--') || /^\s*v\s*$/.test(line) || (trimmed.startsWith('+') && trimmed.includes('HOUSE'));
+        const last = blocks[blocks.length - 1];
+        if (last && last.isGrid === isGrid) {
+          last.content += '\n' + line;
+        } else {
+          blocks.push({ isGrid, content: line });
+        }
+      }
+      return blocks
+        .map((b) => ({ isGrid: b.isGrid, content: b.isGrid ? b.content : b.content.trim() }))
+        .filter((b) => b.content.length > 0);
+    });
+
+    return { highlightedElements, plaqueBlocks, diagramBlocks };
   },
 });
 </script>

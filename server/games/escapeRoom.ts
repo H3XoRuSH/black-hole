@@ -346,11 +346,13 @@ export const makeMove = (
       socket.emit('invalid-move', { message: 'Please enter an answer.' });
       return false;
     }
+    const normalizedAnswer = answer.replace(/\s+/g, '');
+    const expectedAnswer = (node.answer || '').trim().toLowerCase().replace(/\s+/g, '');
 
     gameState.totalMoves++;
     gameState.attemptsPerNode[nodeId] = (gameState.attemptsPerNode[nodeId] || 0) + 1;
 
-    if (answer === (node.answer || '').toLowerCase()) {
+    if (normalizedAnswer === expectedAnswer) {
       node.solved = true;
       gameState.solvedNodes.push(nodeId);
       gameState.lastAction = { playerNumber, action: 'submit-answer' };

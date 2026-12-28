@@ -13,7 +13,7 @@
     </div>
 
     <!-- Rotating Tumbler Wheels -->
-    <div class="flex items-center justify-center gap-2 sm:gap-3 mb-4">
+    <div class="flex items-center justify-center mb-4" :class="indices.length >= 6 ? 'gap-1 sm:gap-2' : 'gap-2 sm:gap-3'">
       <div
         v-for="(idx, pos) in indices"
         :key="pos"
@@ -24,8 +24,8 @@
           type="button"
           :disabled="disabled"
           @click="step(pos, -1)"
-          class="w-12 sm:w-14 h-9 border-2 border-black flex items-center justify-center cursor-pointer active:translate-y-[1px] touch-manipulation transition-colors disabled:opacity-40"
-          :class="arrowClass"
+          class="h-9 border-2 border-black flex items-center justify-center cursor-pointer active:translate-y-[1px] touch-manipulation transition-colors disabled:opacity-40"
+          :class="[arrowClass, wheelWidthClass]"
           :aria-label="`Dial ${pos + 1} previous`"
         >
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
@@ -35,13 +35,16 @@
 
         <!-- Cylindrical Drum Window -->
         <div
-          class="w-12 sm:w-14 border-x-2 border-black flex flex-col items-center justify-center py-1 relative overflow-hidden"
-          :class="drumClass"
+          class="border-x-2 border-black flex flex-col items-center justify-center py-1 relative overflow-hidden"
+          :class="[drumClass, wheelWidthClass]"
         >
           <span class="text-[11px] font-mono opacity-30 leading-none select-none">
             {{ glyphAt(idx - 1) }}
           </span>
-          <span class="text-2xl sm:text-3xl font-mono font-black leading-tight py-0.5 tracking-wider">
+          <span
+            class="font-mono font-black leading-tight py-0.5 tracking-wider"
+            :class="indices.length >= 6 ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl'"
+          >
             {{ glyphAt(idx) }}
           </span>
           <span class="text-[11px] font-mono opacity-30 leading-none select-none">
@@ -56,8 +59,8 @@
           type="button"
           :disabled="disabled"
           @click="step(pos, 1)"
-          class="w-12 sm:w-14 h-9 border-2 border-black flex items-center justify-center cursor-pointer active:translate-y-[1px] touch-manipulation transition-colors disabled:opacity-40"
-          :class="arrowClass"
+          class="h-9 border-2 border-black flex items-center justify-center cursor-pointer active:translate-y-[1px] touch-manipulation transition-colors disabled:opacity-40"
+          :class="[arrowClass, wheelWidthClass]"
           :aria-label="`Dial ${pos + 1} next`"
         >
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
@@ -182,6 +185,9 @@ export default defineComponent({
         ? 'bg-amber-500 hover:bg-amber-400 text-black shadow-[0_3px_0_#000]'
         : 'bg-slate-200 hover:bg-white text-black shadow-[0_3px_0_#000]'
     );
+    const wheelWidthClass = computed(() =>
+      indices.value.length >= 6 ? 'w-10 sm:w-12' : 'w-12 sm:w-14'
+    );
 
     return {
       indices,
@@ -196,6 +202,7 @@ export default defineComponent({
       arrowClass,
       drumClass,
       submitClass,
+      wheelWidthClass,
     };
   },
 });

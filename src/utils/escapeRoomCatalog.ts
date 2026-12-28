@@ -84,6 +84,7 @@ export const ESCAPE_ROOM_CATALOG: EscapeRoomCatalogEntry[] = [
     description: 'An impossible blueprint house whose corridors shift around spatial riddles and acoustic locks.',
     difficulty: 'hard',
     puzzleCount: 12,
+    hasScenes: true,
   },
   {
     id: 'magician-alibi',

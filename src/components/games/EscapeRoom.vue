@@ -274,6 +274,16 @@
                   :key="currentNode.id"
                   :notes="currentNode.sound.notes"
                 />
+                <PitchSequenceVisualizer
+                  v-else-if="currentNode.sound.type === 'pitch-sequence'"
+                  :key="currentNode.id"
+                  :notes="currentNode.sound.notes"
+                />
+                <RhythmKnockVisualizer
+                  v-else-if="currentNode.sound.type === 'rhythm'"
+                  :key="currentNode.id"
+                  :notes="currentNode.sound.notes"
+                />
                 <template v-else>
                   <div class="flex flex-wrap items-center justify-center gap-2">
                     <button
@@ -876,11 +886,22 @@ import KeypadWidget from './escape-room/KeypadWidget.vue';
 import DialLockWidget from './escape-room/DialLockWidget.vue';
 import PropClueCard from './escape-room/PropClueCard.vue';
 import MusicBoxVisualizer from './escape-room/MusicBoxVisualizer.vue';
+import PitchSequenceVisualizer from './escape-room/PitchSequenceVisualizer.vue';
+import RhythmKnockVisualizer from './escape-room/RhythmKnockVisualizer.vue';
 
 export default defineComponent({
   name: 'EscapeRoom',
   inheritAttrs: false,
-  components: { HowToPlayModal, SceneStage, KeypadWidget, DialLockWidget, PropClueCard, MusicBoxVisualizer },
+  components: {
+    HowToPlayModal,
+    SceneStage,
+    KeypadWidget,
+    DialLockWidget,
+    PropClueCard,
+    MusicBoxVisualizer,
+    PitchSequenceVisualizer,
+    RhythmKnockVisualizer,
+  },
   props: {
     roomId: { type: String, default: '' },
   },
@@ -1076,7 +1097,8 @@ export default defineComponent({
     }
 
     function inspectSceneNode(nodeId: string) {
-      if (currentPath.value.length === 0) {
+      const target = findNode(nodeId);
+      if (currentPath.value.length === 0 && target?.parentId === null) {
         navigateToNode(nodeId);
       } else {
         jumpToNode(nodeId);

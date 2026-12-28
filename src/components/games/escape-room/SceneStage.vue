@@ -299,6 +299,22 @@ export default defineComponent({
       return props.nodes.find((n) => n.id === id);
     }
 
+    const hotspotNodeIds = computed(() =>
+      new Set((props.location.hotspots || []).map((h) => h.nodeId))
+    );
+
+    function isBlockedByAncestor(node: EscapeRoomNode | undefined): boolean {
+      let cur = node?.parentId ? findNode(node.parentId) : undefined;
+      const visited = new Set<string>();
+      while (cur && !visited.has(cur.id)) {
+        visited.add(cur.id);
+        if (cur.type === 'puzzle' && !cur.solved) return true;
+        if (cur.type === 'locked' && cur.lockedByItem && !props.unlockedNodes.includes(cur.id)) return true;
+        cur = cur.parentId ? findNode(cur.parentId) : undefined;
+      }
+      return false;
+    }
+
     function isSubtreeComplete(node: EscapeRoomNode | undefined): boolean {
       if (!node) return false;
       if (node.type === 'locked' && node.lockedByItem && !props.unlockedNodes.includes(node.id)) {
@@ -306,7 +322,9 @@ export default defineComponent({
       }
       if (node.type === 'puzzle' && !node.solved) return false;
       if (node.type === 'item' && !props.discoveredItems.includes(node.id)) return false;
-      const children = (node.children || []).map((cid) => findNode(cid)).filter(Boolean) as EscapeRoomNode[];
+      const children = (node.children || [])
+        .map((cid) => findNode(cid))
+        .filter((c): c is EscapeRoomNode => !!c && !hotspotNodeIds.value.has(c.id));
       if (children.length === 0) {
         return node.type === 'puzzle' ? !!node.solved : node.type === 'item' ? props.discoveredItems.includes(node.id) : false;
       }
@@ -330,6 +348,7 @@ export default defineComponent({
           result.push(cur);
         }
         for (const cid of cur.children || []) {
+          if (hotspotNodeIds.value.has(cid)) continue;
           const child = findNode(cid);
           if (child) stack.push(child);
         }
@@ -350,6 +369,7 @@ export default defineComponent({
           if (!parent || parent.type !== 'puzzle' || parent.solved) return true;
         }
         for (const cid of cur.children || []) {
+          if (hotspotNodeIds.value.has(cid)) continue;
           const child = findNode(cid);
           if (child) stack.push(child);
         }
@@ -379,11 +399,11 @@ export default defineComponent({
       return spots.map((spot) => {
         const node = findNode(spot.nodeId);
         const activeLock = findActiveLock(node);
-        const isLocked = !!activeLock;
-        const isComplete = isSubtreeComplete(node);
+        const isLocked = !!activeLock || isBlockedByAncestor(node);
+        const isComplete = !isLocked && isSubtreeComplete(node);
         const isDoorOpen = !!(spot.leadsToLocationId && node && isComplete);
         const canQuickUnlock = !!(activeLock && props.equippedItem && activeLock.lockedByItem === props.equippedItem);
-        const hasMetaReady = hasMetaUnresolved(node);
+        const hasMetaReady = !isLocked && hasMetaUnresolved(node);
         return {
           ...spot,
           node,
