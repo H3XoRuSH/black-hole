@@ -108,9 +108,18 @@ export const ESCAPE_ROOM_CATALOG: EscapeRoomCatalogEntry[] = [
     difficulty: 'extreme',
     puzzleCount: 12,
   },
+  {
+    id: 'the-midnight-express',
+    name: 'The Midnight Express',
+    description: 'You wake on an empty night train with a ticket dated tomorrow. Reconstruct four passengers’ last movements before the train reaches a station that doesn’t exist.',
+    difficulty: 'medium',
+    puzzleCount: 9,
+    hasScenes: true,
+  },
 ];
 
 const ROOM_LOADERS: Record<string, () => Promise<{ default: EscapeRoomData }>> = {
+  'the-midnight-express': () => import('../../server/data/escape-rooms/the-midnight-express.js'),
   'abandoned-lab': () => import('../../server/data/escape-rooms/abandoned-lab.js'),
   'cinnabar-lab': () => import('../../server/data/escape-rooms/cinnabar-lab.js'),
   'cockroach-nest': () => import('../../server/data/escape-rooms/cockroach-nest.js'),

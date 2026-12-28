@@ -13,17 +13,24 @@
     </div>
   </div>
 
-  <!-- Torn Paper prop -->
+  <!-- Torn Paper / Printed Slip prop -->
   <div
     v-else-if="propStyle === 'paper'"
     class="bg-[#eee7d3] text-stone-900 border-2 border-dashed border-stone-700 p-4 shadow-[3px_3px_0_#000] -rotate-[0.6deg]"
   >
-    <p class="text-[10px] font-mono uppercase tracking-widest text-stone-500 mb-2">
-      Torn Scrap of Paper
+    <p class="text-[10px] font-mono uppercase tracking-widest text-stone-600 font-bold border-b border-stone-500/30 pb-1.5 mb-2.5">
+      {{ title || 'Torn Scrap of Paper' }}
     </p>
-    <p class="text-sm font-mono font-bold leading-relaxed whitespace-pre-line">
-      {{ text }}
-    </p>
+    <template v-for="(block, idx) in paperBlocks" :key="idx">
+      <pre
+        v-if="block.isTable"
+        class="text-xs sm:text-sm font-mono font-bold bg-stone-900/[0.06] border border-stone-600/35 px-3 py-2 my-2 overflow-x-auto leading-relaxed"
+      >{{ block.content }}</pre>
+      <p
+        v-else
+        class="text-sm font-mono font-bold leading-relaxed whitespace-pre-line mb-2 last:mb-0"
+      >{{ block.content }}</p>
+    </template>
   </div>
 
   <!-- Periodic Reference Chart prop -->
@@ -255,7 +262,24 @@ export default defineComponent({
         .filter((b) => b.content.length > 0);
     });
 
-    return { highlightedElements, plaqueBlocks, diagramBlocks };
+    const paperBlocks = computed(() => {
+      const lines = props.text.split('\n');
+      const blocks: { isTable: boolean; content: string }[] = [];
+      for (const line of lines) {
+        const isTable = line.includes('|') || /\s{2,}/.test(line);
+        const last = blocks[blocks.length - 1];
+        if (last && last.isTable === isTable) {
+          last.content += '\n' + line;
+        } else {
+          blocks.push({ isTable, content: line });
+        }
+      }
+      return blocks
+        .map((b) => ({ isTable: b.isTable, content: b.isTable ? b.content : b.content.trim() }))
+        .filter((b) => b.content.trim().length > 0);
+    });
+
+    return { highlightedElements, paperBlocks, plaqueBlocks, diagramBlocks };
   },
 });
 </script>

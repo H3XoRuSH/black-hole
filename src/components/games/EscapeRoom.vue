@@ -259,6 +259,49 @@
                 </div>
               </div>
 
+              <div v-if="currentNode.punchCard" class="mb-4 grid gap-2 font-mono text-stone-900">
+                <template v-if="currentNode.punchCard.rows?.length">
+                  <div class="flex items-center justify-around px-1 text-[10px] uppercase tracking-widest text-stone-500 dark:text-stone-400 font-bold">
+                    <span class="w-16 text-left">Stub</span>
+                    <span v-for="(_, col) in currentNode.punchCard.bed" :key="'hdr-'+col" class="w-8 text-center">Col {{ col + 1 }}</span>
+                  </div>
+                  <div
+                    v-for="[seat, hole] in currentNode.punchCard.rows"
+                    :key="seat"
+                    class="flex items-center justify-around bg-[#efdcad] border-y-2 border-dashed border-stone-600 py-2 px-1 font-bold"
+                    style="clip-path: polygon(14px 0,100% 0,100% 100%,0 100%,0 14px)"
+                  >
+                    <span class="w-16 text-left pl-2">Seat {{ seat }}</span>
+                    <span class="sr-only">Punched hole in column {{ hole }} of {{ currentNode.punchCard.bed.length }}</span>
+                    <span
+                      v-for="(_, col) in currentNode.punchCard.bed"
+                      :key="col"
+                      aria-hidden="true"
+                      class="size-8 grid place-items-center rounded-full border-2"
+                      :class="col + 1 === hole ? 'bg-stone-900 border-stone-900 shadow-inner' : 'border-dashed border-stone-500/70'"
+                    ></span>
+                  </div>
+                </template>
+                <div
+                  v-else
+                  class="flex items-center justify-around bg-[#231d16] text-amber-200 border-2 border-amber-600/60 py-2.5 px-1 font-bold shadow-inner"
+                  style="clip-path: polygon(14px 0,100% 0,100% 100%,0 100%,0 14px)"
+                >
+                  <span class="w-16 text-left pl-2 text-xs uppercase tracking-wider text-amber-400">Bed</span>
+                  <span class="sr-only">Press bed columns 1 to {{ currentNode.punchCard.bed.length }}: {{ currentNode.punchCard.bed.split('').join(', ') }}</span>
+                  <span
+                    v-for="(digit, col) in currentNode.punchCard.bed"
+                    :key="col"
+                    aria-hidden="true"
+                    class="size-8 grid place-items-center rounded-full bg-stone-950 border border-amber-400/70 text-amber-200 text-base font-black"
+                  >{{ digit }}</span>
+                </div>
+              </div>
+              <AnnouncementPlayer
+                v-if="currentNode.announcement"
+                :key="currentNode.id"
+                :calls="currentNode.announcement"
+              />
               <div v-if="currentNode.locationId !== selectedLocationId" class="flex justify-center mb-3">
                 <button
                   @click="selectLocation(currentNode.locationId)"
@@ -563,7 +606,8 @@
         <div class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow p-6 sm:p-8 rounded-none text-center animate-pop-in">
           <div class="text-6xl mb-4">&#x1F513;</div>
           <h2 class="text-2xl font-black text-neo-accent mb-2 uppercase tracking-wide">You Escaped!</h2>
-          <p class="text-base text-neo-text/75 font-bold mb-6">You solved all {{ totalPuzzles }} puzzles and escaped "{{ gameState.roomName }}"!</p>
+          <p v-if="epilogue" class="text-base text-neo-text font-serif mb-6 whitespace-pre-line">{{ epilogue }}</p>
+          <p v-else class="text-base text-neo-text/75 font-bold mb-6">You solved all {{ totalPuzzles }} puzzles and escaped "{{ gameState.roomName }}"!</p>
 
           <div class="bg-neo-bg border-2 border-black rounded-none p-4 mb-4 text-left space-y-1.5">
             <p class="text-sm text-neo-text/50 font-black uppercase tracking-wider mb-2">Puzzle Summary</p>
@@ -885,6 +929,7 @@ import SceneStage from './escape-room/SceneStage.vue';
 import KeypadWidget from './escape-room/KeypadWidget.vue';
 import DialLockWidget from './escape-room/DialLockWidget.vue';
 import PropClueCard from './escape-room/PropClueCard.vue';
+import AnnouncementPlayer from './escape-room/AnnouncementPlayer.vue';
 import MusicBoxVisualizer from './escape-room/MusicBoxVisualizer.vue';
 import PitchSequenceVisualizer from './escape-room/PitchSequenceVisualizer.vue';
 import RhythmKnockVisualizer from './escape-room/RhythmKnockVisualizer.vue';
@@ -898,6 +943,7 @@ export default defineComponent({
     KeypadWidget,
     DialLockWidget,
     PropClueCard,
+    AnnouncementPlayer,
     MusicBoxVisualizer,
     PitchSequenceVisualizer,
     RhythmKnockVisualizer,
@@ -1610,6 +1656,9 @@ export default defineComponent({
   computed: {
     isValidGame(): boolean {
       return !!(this.gameState.selectedRoomId && this.gameState.locations.length > 0);
+    },
+    epilogue(): string | undefined {
+      return this.gameState.nodes.find((node: EscapeRoomNode) => node.isMeta)?.epilogue;
     },
     escaped(): boolean {
       return this.gameState.phase === 'escaped';

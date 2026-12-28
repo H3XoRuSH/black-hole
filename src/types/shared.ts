@@ -291,6 +291,9 @@ export interface EscapeRoomNode {
   hintsRevealed?: number;
   solved?: boolean;
   sound?: SoundPuzzle;
+  announcement?: { shape: 'circle' | 'square' | 'triangle'; phrase: string }[];
+  punchCard?: { bed: string; rows?: [seat: number, column: number][] };
+  epilogue?: string;
   widget?: EscapeRoomWidgetConfig;
   propStyle?: 'notebook' | 'paper' | 'chart' | 'microscope' | 'journal' | 'calendar' | 'terminal' | 'plaque' | 'scroll' | 'tome' | 'blueprint' | 'chalk';
   key?: string;

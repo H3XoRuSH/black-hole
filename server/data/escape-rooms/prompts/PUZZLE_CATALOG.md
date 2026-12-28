@@ -1,6 +1,6 @@
 # Escape Room Puzzle Catalog
 
-Tally of every puzzle across all 10 rooms. Use for generation: prioritize low-frequency or novel types; avoid saturated categories.
+Tally of every puzzle across all 11 rooms. Prioritize low-frequency or novel types.
 
 ---
 
@@ -12,7 +12,8 @@ Tally of every puzzle across all 10 rooms. Use for generation: prioritize low-fr
 | **3** | number-sequence, classic-riddle, atbash, grid-coordinate |
 | **2** | sound-pitch-sequence, word-ladder, vigenere, anagram, roman-numerals, simple-addition, domain-trivia, sound-rhythm |
 | **1** | sound-melody, word-chain, binary-decimal, t9-keypad, graduated-sequence, morse, magic-square, text-error-detection, zigzag-reading, symbol-first-letter, spelling-concatenation, letter-overlap, nesting-diagram, rotating-shutter, floor-plan, boundary-capitals, mirror-reading, letter-frequency, shape-number, date-reversal, atomic-number, type-grid, area-calculation, modular-arithmetic, prime-factorization, shortest-path, median+gaps, combinatorics, gear-recurrence, inclusion-exclusion, modular-exponentiation, periodic-alignment, pigpen-cipher, letter-arithmetic, scytale, nonogram, latin-square, grille-cipher, dilution-math |
-| **10** | meta (1 per room, mandatory) |
+| **1** | seating deduction, ticket overlay, timetable lookup, service chronology, baggage discrepancies, announcement signals, dispatch sorting, switch tracing |
+| **11** | meta (1 per room, mandatory) |
 
 ---
 
@@ -145,6 +146,19 @@ Tally of every puzzle across all 10 rooms. Use for generation: prioritize low-fr
 
 ---
 
+### The Midnight Express (medium · 9 puzzles)
+1. Seating deduction (Booking case) → 2413
+2. Ticket overlay (Ticket press) → 6831
+3. Timetable lookup (Service clock) → 0014
+4. Service chronology (Brass till) → 3142
+5. Baggage discrepancies (Sorting rack) → 79
+6. Announcement signals (Call panel, synchronized lamps) → 312
+7. Dispatch sorting (Dispatch box) → 4792
+8. Switch tracing (Event recorder) → SPUR
+9. META discharge ledger and door counter (Correct the register) → 100030
+
+---
+
 ## Summary Stats
 
 | Room | Difficulty | Puzzles | Sound | Locations |
@@ -159,11 +173,13 @@ Tally of every puzzle across all 10 rooms. Use for generation: prioritize low-fr
 | The Bloodline | very-easy | 8 | 1 | 3 |
 | Meridian Engine | extreme | 13 | 0 | 3 |
 | The Blackwood Masquerade | extreme | 12 | 1 | 3 |
-| **Total** | | **107** | **4** | **33** |
+| The Midnight Express | medium | 9 | 1 | 4 |
+| **Total** | | **116** | **5** | **37** |
 
 ---
 
-## Sound Puzzles (4 total)
+## Sound Puzzles (5 total)
+- **The Midnight Express** — announced signals (triangle, circle, square → 312)
 - **House That Draws Itself**: pitch-sequence (high→medium→low→bellkeylamp), rhythm (2-1-3 knocks → 213)
 - **The Bloodline**: melody (D4-E4-A4-D4 → dead)
 - **The Blackwood Masquerade**: rhythm (3-2-4 quick drops → 324)
