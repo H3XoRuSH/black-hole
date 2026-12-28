@@ -200,13 +200,13 @@ io.on('connection', (socket: Socket) => {
     rooms.makeMove(data, socket, io);
   });
 
-  socket.on('request-recap', ({ roomKey }: { roomKey: string }) => {
+  socket.on('request-recap', ({ roomKey, retry }: { roomKey: string; retry?: boolean }) => {
     if (typeof roomKey !== 'string') return;
     if (!globalRateLimiter.consume(`recap:${socket.id}`, 5, 60000)) {
       socket.emit('recap-error', { message: 'Recap requested too frequently.' });
       return;
     }
-    rooms.requestRecap(roomKey, socket);
+    rooms.requestRecap(roomKey, socket, io, { retry: Boolean(retry) });
   });
 
   socket.on('recap-question', ({ roomKey, question }: { roomKey: string; question: string }) => {

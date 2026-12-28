@@ -419,7 +419,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       const sessionToken = randomUUID();
       initialGameState.players[0].name = initialGameState.players[0].name || 'Player 1';
       initialGameState.players[0].sessionToken = sessionToken;
-      rooms.set(roomKey, { gameId, gameState: initialGameState, gameStarted: false, recaps: new Map(), recapConversations: new Map(), chatMessages: [] });
+      rooms.set(roomKey, { gameId, gameState: initialGameState, gameStarted: false, recap: undefined, recapConversations: new Map(), chatMessages: [] });
       socket.join(roomKey);
       socketRooms.set(socket.id, { roomKey, playerNumber: 1 });
       const room = rooms.get(roomKey)!;
@@ -718,6 +718,13 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         return;
       }
       if (game) {
+        const prevBoxesCount = room.gameId === 'dots-and-boxes'
+          ? Object.keys(room.gameState.boxes || {}).length
+          : 0;
+        const prevCheckersPiece = room.gameId === 'checkers'
+          ? room.gameState.board?.[data.fromRow]?.[data.fromCol]
+          : undefined;
+
         const success = await game.makeMove(room, socket, data);
         if (success) {
           if (!room.gameState.moveHistory) {
@@ -728,9 +735,22 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
             timestamp: Date.now(),
             ...data,
           };
-          if (room.gameId === 'battleship' && data.action === 'shoot' && room.gameState.lastShotResult) {
+          if (room.gameId === 'black-hole') {
+            moveRecord.tileValue = Math.floor((room.gameState.totalMoves - 1) / 2) + 1;
+          } else if (room.gameId === 'connect-four' && room.gameState.lastMove) {
+            moveRecord.row = room.gameState.lastMove.row;
+          } else if (room.gameId === 'dots-and-boxes') {
+            moveRecord.boxesEarned = Object.keys(room.gameState.boxes || {}).length - prevBoxesCount;
+          } else if (room.gameId === 'battleship' && data.action === 'shoot' && room.gameState.lastShotResult) {
             moveRecord.hit = room.gameState.lastShotResult.hit;
             moveRecord.sunkShipName = room.gameState.lastShotResult.sunkShipName;
+          } else if (room.gameId === 'checkers') {
+            const newPiece = room.gameState.board?.[data.toRow]?.[data.toCol];
+            const wasKing = prevCheckersPiece === 3 || prevCheckersPiece === 4;
+            moveRecord.isCapture = Math.abs(data.toRow - data.fromRow) === 2;
+            moveRecord.wasKing = wasKing;
+            moveRecord.isPromotion = !wasKing && (newPiece === 3 || newPiece === 4);
+            moveRecord.continuedJump = Boolean(room.gameState.mustCapturePos);
           }
           room.gameState.moveHistory.push(moveRecord);
 
@@ -767,7 +787,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       }
     },
 
-    requestRecap(roomKey: string, socket: Socket) {
+    requestRecap(roomKey: string, socket: Socket, io?: SocketIOServer, options?: { retry?: boolean }) {
       if (!rooms.has(roomKey)) return;
       const room = rooms.get(roomKey)!;
       if (!isRecapSupported(room.gameId)) return;
@@ -775,24 +795,40 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
 
       const playerEntry = room.gameState.players.find((p: any) => p.id === socket.id);
       if (!playerEntry) return;
-      const playerNum = playerEntry.player;
 
-      const existing = room.recaps?.get(playerNum);
-      if (existing?.text || existing?.loading) return;
+      const existing = room.recap;
+      if (existing?.loading) {
+        socket.emit('recap-loading');
+        return;
+      }
+      if (existing?.report && (!options?.retry || !existing.canRetry)) {
+        socket.emit('recap-generated', { report: existing.report, canRetry: existing.canRetry });
+        return;
+      }
 
-      if (!room.recaps) room.recaps = new Map();
-      room.recaps.set(playerNum, { text: '', loading: true });
+      const matchStateRef = room.gameState;
+      room.recap = { report: null, loading: true, canRetry: false };
       socket.emit('recap-loading');
 
       generateRecap(room.gameId, room.gameState)
-        .then((recapText) => {
-          room.recaps?.set(playerNum, { text: recapText, loading: false });
-          socket.emit('recap-generated', { text: recapText });
+        .then((result) => {
+          if (room.gameState !== matchStateRef) return;
+          if (!result) {
+            room.recap = undefined;
+            const target = io ? io.to(roomKey) : socket;
+            target.emit('recap-generated', { report: null, canRetry: false });
+            return;
+          }
+          room.recap = { report: result.report, loading: false, canRetry: result.canRetry };
+          const target = io ? io.to(roomKey) : socket;
+          target.emit('recap-generated', { report: result.report, canRetry: result.canRetry });
         })
         .catch((err) => {
           console.error('Failed to generate recap:', err);
-          room.recaps?.set(playerNum, { text: '', loading: false });
-          socket.emit('recap-generated', { text: '' });
+          if (room.gameState !== matchStateRef) return;
+          room.recap = undefined;
+          const target = io ? io.to(roomKey) : socket;
+          target.emit('recap-error', { message: 'Failed to generate match recap. Please try again.' });
         });
     },
 
@@ -815,8 +851,14 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       if (!playerEntry) return;
       const playerNum = playerEntry.player;
 
-      const recap = room.recaps?.get(playerNum);
-      if (!recap?.text) {
+      const cleanQuestion = data.question.trim().slice(0, 500);
+      if (!cleanQuestion) {
+        socket.emit('recap-answer', { error: 'Please enter a question.' });
+        return;
+      }
+
+      const recapReport = room.recap?.report;
+      if (!recapReport) {
         socket.emit('recap-answer', { error: 'Generate a recap first before asking questions.' });
         return;
       }
@@ -826,16 +868,22 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         room.recapConversations.set(playerNum, []);
       }
       const history = room.recapConversations.get(playerNum)!;
+      const matchStateRef = room.gameState;
 
       socket.emit('recap-answering');
-      recapConversation(room.gameId, room.gameState, recap.text, history, data.question, playerNum)
+      recapConversation(room.gameId, room.gameState, recapReport, history, cleanQuestion, playerNum)
         .then((answer) => {
-          history.push({ role: 'user', content: data.question });
+          if (room.gameState !== matchStateRef) return;
+          history.push({ role: 'user', content: cleanQuestion });
           history.push({ role: 'assistant', content: answer });
-          socket.emit('recap-answer', { question: data.question, answer });
+          if (history.length > 10) {
+            history.splice(0, history.length - 10);
+          }
+          socket.emit('recap-answer', { question: cleanQuestion, answer });
         })
         .catch((err) => {
           console.error('Failed to answer recap question:', err);
+          if (room.gameState !== matchStateRef) return;
           socket.emit('recap-answer', { error: 'Failed to process your question.' });
         });
     },
@@ -912,7 +960,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
             if (jigsawMod?.setGridSize) jigsawMod.setGridSize(room, prevGridSize);
           }
           room.gameState.moveHistory = [];
-          if (room.recaps) room.recaps.clear();
+          room.recap = undefined;
           if (room.recapConversations) room.recapConversations.clear();
           broadcastGameState(roomKey, room, io);
           triggerAIMoveIfActive(roomKey, room, io);

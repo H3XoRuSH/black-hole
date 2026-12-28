@@ -1,6 +1,3 @@
-const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY;
-const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
-
 export interface DeepSeekChatOptions {
   messages: Array<{ role: string; content: string }>;
   temperature?: number;
@@ -8,11 +5,23 @@ export interface DeepSeekChatOptions {
   thinking?: { type: 'enabled' | 'disabled'; budget_tokens?: number };
 }
 
-export const isDeepSeekConfigured = !!DEEPSEEK_API_KEY;
-const isOpenRouterConfigured = !!OPENROUTER_API_KEY;
+function getDeepSeekKey(): string | undefined {
+  return process.env.DEEPSEEK_API_KEY;
+}
+
+function getOpenRouterKey(): string | undefined {
+  return process.env.OPENROUTER_API_KEY;
+}
+
+export const isDeepSeekConfigured = !!process.env.DEEPSEEK_API_KEY;
+
+export function isLLMConfigured(): boolean {
+  return Boolean(getDeepSeekKey() || getOpenRouterKey());
+}
 
 async function deepSeekFetch(model: string, options: DeepSeekChatOptions): Promise<string> {
-  if (!DEEPSEEK_API_KEY) {
+  const apiKey = getDeepSeekKey();
+  if (!apiKey) {
     throw new Error('DEEPSEEK_API_KEY is not configured.');
   }
 
@@ -20,7 +29,7 @@ async function deepSeekFetch(model: string, options: DeepSeekChatOptions): Promi
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${DEEPSEEK_API_KEY}`
+      'Authorization': `Bearer ${apiKey}`
     },
     body: JSON.stringify({
       model,
@@ -47,7 +56,8 @@ async function deepSeekFetch(model: string, options: DeepSeekChatOptions): Promi
 }
 
 async function openRouterFetch(model: string, options: DeepSeekChatOptions): Promise<string> {
-  if (!OPENROUTER_API_KEY) {
+  const apiKey = getOpenRouterKey();
+  if (!apiKey) {
     throw new Error('OPENROUTER_API_KEY is not configured.');
   }
 
@@ -55,7 +65,7 @@ async function openRouterFetch(model: string, options: DeepSeekChatOptions): Pro
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${OPENROUTER_API_KEY}`
+      'Authorization': `Bearer ${apiKey}`
     },
     body: JSON.stringify({
       model,
@@ -80,7 +90,7 @@ async function openRouterFetch(model: string, options: DeepSeekChatOptions): Pro
 }
 
 async function callDeepSeekWithFallback(model: string, label: string, options: DeepSeekChatOptions): Promise<string> {
-  if (isDeepSeekConfigured) {
+  if (getDeepSeekKey()) {
     try {
       return await deepSeekFetch(model, options);
     } catch (error) {
@@ -88,7 +98,7 @@ async function callDeepSeekWithFallback(model: string, label: string, options: D
     }
   }
 
-  if (isOpenRouterConfigured) {
+  if (getOpenRouterKey()) {
     return openRouterFetch('openrouter/free', options);
   }
 

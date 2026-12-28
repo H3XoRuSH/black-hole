@@ -109,12 +109,12 @@
     >
       <button
         @click="openRecapModal"
-        class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 min-h-11 sm:min-h-0 rounded-none transition-all duration-150 cursor-pointer shadow-md active:scale-95 flex items-center space-x-2 touch-manipulation"
+        class="bg-neo-secondary hover:bg-neo-secondary/90 text-black text-xs font-black uppercase tracking-wider px-4 py-2 min-h-11 sm:min-h-0 rounded-none neo-btn flex items-center space-x-2 touch-manipulation"
       >
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-          <path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd" />
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
         </svg>
-        <span>AI Recap</span>
+        <span>Match Recap</span>
       </button>
     </div>
 
@@ -127,15 +127,18 @@
     <!-- Recap Modal -->
     <AiRecapModal
       :is-open="showRecapModal"
-      :recap-text="recapText"
+      :report="recapReport"
       :loading="recapLoading"
+      :can-retry="recapCanRetry"
+      :error="recapError"
       :conversation="recapConversation"
       :question="recapQuestion"
       :ask-loading="recapAskLoading"
       :question-asked="recapQuestionAsked"
       :game-name="activeGameName"
       @close="closeRecapModal"
-      @request-recap="requestRecap"
+      @request-recap="requestRecap()"
+      @retry-recap="retryRecap"
       @send-question="sendRecapQuestion"
       @update:question="recapQuestion = $event"
     />
@@ -143,8 +146,9 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, toRef, watch, type Ref } from 'vue';
+import { defineComponent, toRef, type Ref } from 'vue';
 import gamesData from '../../assets/games.json';
+import { RECAP_SUPPORTED_GAMES } from '../../types/shared.js';
 import { useRecap } from '../../composables/useRecap.js';
 import HowToPlayModal from '../modals/HowToPlayModal.vue';
 import AiRecapModal from '../modals/AiRecapModal.vue';
@@ -197,29 +201,18 @@ export default defineComponent({
       toRef(props, 'roomKey') as Ref<string>,
     );
 
-    function handleRecapEscKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        recap.closeRecapModal();
-      }
-    }
-
-    watch(recap.showRecapModal, (val) => {
-      if (val) {
-        document.addEventListener('keydown', handleRecapEscKey);
-      } else {
-        document.removeEventListener('keydown', handleRecapEscKey);
-      }
-    });
-
     return {
       showRecapModal: recap.showRecapModal,
-      recapText: recap.recapText,
+      recapReport: recap.recapReport,
       recapLoading: recap.recapLoading,
+      recapCanRetry: recap.recapCanRetry,
+      recapError: recap.recapError,
       recapConversation: recap.recapConversation,
       recapQuestion: recap.recapQuestion,
       recapAskLoading: recap.recapAskLoading,
       recapQuestionAsked: recap.recapQuestionAsked,
       requestRecap: recap.requestRecap,
+      retryRecap: recap.retryRecap,
       openRecapModal: recap.openRecapModal,
       closeRecapModal: recap.closeRecapModal,
       sendRecapQuestion: recap.sendRecapQuestion,
@@ -284,8 +277,7 @@ export default defineComponent({
       return this.activeGame ? this.activeGame.name : 'Board Game';
     },
     isRecapSupported(): boolean {
-      const supported = ['black-hole', 'connect-four', 'dots-and-boxes', 'battleship', 'checkers'];
-      return supported.includes(this.activeGameId);
+      return (RECAP_SUPPORTED_GAMES as readonly string[]).includes(this.activeGameId);
     },
   },
   watch: {

@@ -145,9 +145,43 @@ export interface SpotItGameState {
   recapLoading?: boolean;
 }
 
+export const RECAP_SUPPORTED_GAMES = [
+  'black-hole',
+  'connect-four',
+  'dots-and-boxes',
+  'battleship',
+  'checkers',
+] as const;
+
+export type RecapGameId = typeof RECAP_SUPPORTED_GAMES[number];
+
+export interface RecapStat {
+  label: string;
+  value: string;
+}
+
+export interface RecapAward {
+  player: 1 | 2;
+  playerName: string;
+  emoji: string;
+  title: string;
+  reason: string;
+}
+
+export interface RecapReport {
+  headline: string;
+  vibe: string;
+  story: string;
+  turningPoint: string;
+  stats: RecapStat[];
+  awards: RecapAward[];
+  source: 'ai' | 'fallback';
+}
+
 interface RecapEntry {
-  text: string;
+  report: RecapReport | null;
   loading: boolean;
+  canRetry: boolean;
 }
 
 interface RecapChatMessage {
@@ -167,7 +201,7 @@ export interface Room {
   gameId: string;
   gameState: any;
   gameStarted?: boolean;
-  recaps?: Map<number, RecapEntry>;
+  recap?: RecapEntry;
   recapConversations?: Map<number, RecapChatMessage[]>;
   chatMessages?: ChatMessage[];
 }
