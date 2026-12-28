@@ -5,15 +5,16 @@ const data: EscapeRoomData = {
   name: 'The Abandoned Lab',
   description: 'A research facility sealed in emergency lockdown. The scientist who locked it from the inside left a trail — follow it to the exit.',
   difficulty: 'easy',
-  intro: 'The emergency lights died three hours ago. You\'ve been reading Dr. Harrison\'s field journal by the flicker of a dying flashlight, piecing together what happened here. The pages are frantic: containment failures, research that crossed lines, a lockdown initiated from the inside. His last entry reads:\n\n"If someone finds this, I\'ve sealed the lab to protect what\'s outside — and what\'s inside. I\'ve left my work scattered like breadcrumbs. Follow them. Find the exit I couldn\'t reach."\n\nThe flashlight sputters out. Somewhere, a generator kicks in — the lab is still alive. And you are still inside.',
+  intro: 'The overhead lights died three hours ago. You\'ve been reading Dr. Harrison\'s field journal by the flicker of a dying flashlight, piecing together what happened here. The pages are frantic: containment failures, research that crossed lines, a lockdown initiated from the inside. His last entry reads:\n\n"If someone finds this, I\'ve sealed the lab to protect what\'s outside — and what\'s inside. I\'ve left my work scattered like breadcrumbs. Follow them. Find the exit I couldn\'t reach."\n\nThe flashlight sputters out. Somewhere, a backup generator kicks in — the lab is still alive. And you are still inside.',
   locations: [
     {
       id: 'foyer',
       name: 'The Foyer',
-      description: 'A cramped reception area under dim red emergency power. A desk, staff lockers, and a keypad-sealed steel door line the wall.',
+      description: 'A cold reception area lit by a red baseboard emergency strip. A wall calendar hangs above the reception desk, beside staff lockers and a keypad-sealed steel door.',
       sceneImage: 'abandoned-lab/foyer',
       hotspots: [
-        { nodeId: 'foyer-desk', label: 'Reception Desk', x: 5, y: 24, w: 32, h: 66 },
+        { nodeId: 'foyer-calendar', label: 'Wall Calendar', x: 10, y: 24, w: 17, h: 27 },
+        { nodeId: 'foyer-desk', label: 'Reception Desk', x: 5, y: 55, w: 32, h: 35 },
         { nodeId: 'foyer-lockers', label: 'Staff Lockers', x: 44, y: 22, w: 26, h: 63 },
         { nodeId: 'foyer-door', label: 'Reinforced Door', x: 71, y: 19, w: 24, h: 64, leadsToLocationId: 'lab', leadsToLabel: 'Enter Lab →' }
       ]
@@ -21,35 +22,47 @@ const data: EscapeRoomData = {
     {
       id: 'lab',
       name: 'The Laboratory',
-      description: 'Emergency amber lighting bathes an interrupted experiment. Beakers, a security-gated alcove, and a steel vault door wait.',
+      description: 'Stained green tiles glow beneath warm overhead lamps. An element chart hangs above a cluttered centrifuge workbench, beside a caged research alcove and a heavy steel vault door.',
       sceneImage: 'abandoned-lab/lab',
       hotspots: [
-        { nodeId: 'lab-workbench', label: 'Central Workbench', x: 2, y: 25, w: 31, h: 69 },
-        { nodeId: 'lab-research-station', label: 'Research Station', x: 33, y: 17, w: 32, h: 72 },
+        { nodeId: 'lab-reference-chart', label: 'Element Chart', x: 9, y: 25, w: 20, h: 29 },
+        { nodeId: 'lab-workbench', label: 'Centrifuge Bench', x: 2, y: 55, w: 29, h: 39 },
+        { nodeId: 'lab-research-station', label: 'Research Alcove', x: 33, y: 17, w: 32, h: 72 },
         { nodeId: 'lab-vault-door', label: 'Vault Door', x: 69, y: 24, w: 26, h: 65, leadsToLocationId: 'vault', leadsToLabel: 'Enter Vault →' }
       ]
     },
     {
       id: 'vault',
       name: 'The Vault',
-      description: 'Stark cold white light illuminates humming server racks, a cot beside a frosted containment viewport, and a central podium.',
+      description: 'Cold white fluorescent light hums over a cot beside a frosted containment door, a central server terminal with twin racks, and a recessed steel hatch on the right wall.',
       sceneImage: 'abandoned-lab/vault',
       hotspots: [
         { nodeId: 'vault-harrison-trace', label: 'Cot & Inner Door', x: 6, y: 18, w: 37, h: 74 },
-        { nodeId: 'vault-terminal', label: 'Server Terminal & Racks', x: 53, y: 26, w: 32, h: 64 }
+        { nodeId: 'vault-terminal', label: 'Server Terminal & Racks', x: 53, y: 26, w: 32, h: 64 },
+        { nodeId: 'vault-exit', label: 'Failsafe Hatch', x: 86, y: 33, w: 14, h: 36 }
       ]
     }
   ],
   nodes: [
     // ===== FOYER =====
     {
+      id: 'foyer-calendar',
+      locationId: 'foyer',
+      parentId: null,
+      type: 'dialogue',
+      label: 'Wall Calendar',
+      narrative: 'A faded 1953 wall calendar hangs above the reception desk. One date is circled heavily in red ink: May 18, 1953 (5/18/53). Below the circle, someone has written "Dr. Harrison — Birthday."',
+      shortNarrative: 'Circled in red ink:\n5/18/53 (May 18, 1953)\nNote: "Dr. Harrison — Birthday."',
+      children: []
+    },
+    {
       id: 'foyer-desk',
       locationId: 'foyer',
       parentId: null,
       type: 'dialogue',
       label: 'Reception Desk',
-      narrative: 'You approach the reception desk. Among scattered papers and a stone-cold coffee mug, you spot a keypad lock securing a drawer. The keys labeled 1, 3, 5, and 8 are worn smooth from repeated use.',
-      shortNarrative: 'Scattered papers, a cold mug, an open staff notebook, and a keypad-locked drawer. Keys 1, 3, 5, and 8 are worn smooth.',
+      narrative: 'Scattered papers, a stone-cold coffee mug, and an open staff roster sit across the reception desk. Beneath the blotter is a keypad-locked drawer whose 1, 3, 5, and 8 keys are worn smooth.',
+      shortNarrative: 'Scattered papers, a cold mug, an open staff roster, and a keypad-locked drawer. Keys 1, 3, 5, and 8 are worn smooth.',
       children: ['foyer-drawer', 'foyer-notebook']
     },
     {
@@ -57,10 +70,10 @@ const data: EscapeRoomData = {
       locationId: 'foyer',
       parentId: 'foyer-desk',
       type: 'dialogue',
-      label: 'Staff Notebook',
+      label: 'Staff Roster',
       propStyle: 'notebook',
-      narrative: 'A small notebook lies open on the desk. It lists staff names with star ratings beside them:\nAlice — ★★★\nBob — ★\nCarol — ★★★★\nDave — ★★\nEve — ★★★★★\n\nThe person with the most stars appears to be Dr. Harrison\'s lab assistant.',
-      shortNarrative: 'Alice — ★★★\nBob — ★\nCarol — ★★★★\nDave — ★★\nEve — ★★★★★\n\nMost stars = Dr. Harrison\'s lab assistant.',
+      narrative: 'An open clearance log lists the lab staff alongside their security clearance stars:\nAlice — ★★★\nBob — ★\nCarol — ★★★★\nDave — ★★\nEve — ★★★★★\n\nHighest clearance = Dr. Harrison\'s lead lab assistant.',
+      shortNarrative: 'Alice — ★★★\nBob — ★\nCarol — ★★★★\nDave — ★★\nEve — ★★★★★\n\nHighest clearance = lead lab assistant.',
       children: []
     },
     {
@@ -69,8 +82,8 @@ const data: EscapeRoomData = {
       parentId: 'foyer-desk',
       type: 'puzzle',
       label: 'Locked Drawer',
-      narrative: 'A yellowed sticky note on the monitor reads: "New girl keeps forgetting the drawer code. It\'s the Doc\'s birthday — punch it in backwards, all five digits. — H." The calendar on the wall has May 18th, 1953 circled in red — Dr. Harrison\'s birthday: 5/18/53. The drawer\'s keypad awaits five digits.',
-      shortNarrative: 'Sticky note: "Doc\'s birthday — punch it in backwards, all five digits. — H."\nWall calendar circled in red: 5/18/53 (May 18, 1953).',
+      narrative: 'A yellowed sticky note taped to the desk blotter reads: "Security policy: never key a date forwards. My birthday, backwards, all five digits. — H." The drawer\'s keypad awaits five digits.',
+      shortNarrative: 'Sticky note on desk blotter:\n"Never key a date forwards. My birthday, backwards, all five digits. — H."',
       question: 'Enter the five-digit drawer code:',
       answer: '35815',
       widget: {
@@ -81,9 +94,9 @@ const data: EscapeRoomData = {
         displayLabel: 'DESK DRAWER LOCK'
       },
       hints: [
-        'The calendar on the wall has May 18th, 1953 circled in red — Dr. Harrison\'s birthday. The sticky note says "read it backwards."',
-        'The date is 5/18/53 — read backwards: 35815.',
-        'The code is 35815 — type 3-5-8-1-5.'
+        'Check the Wall Calendar hanging above the reception desk for Dr. Harrison\'s circled birthday.',
+        'Take the circled date 5/18/53 as five digits (51853) and reverse their order — the worn keys 1, 3, 5, and 8 confirm the digits used.',
+        'The code is 35815 — enter 3-5-8-1-5.'
       ],
       children: ['foyer-badge']
     },
@@ -93,7 +106,7 @@ const data: EscapeRoomData = {
       parentId: 'foyer-drawer',
       type: 'item',
       label: 'Employee Badge',
-      narrative: 'Inside the drawer you find an employee badge labeled "Eve Chen — Lab Assistant." The badge has a magnetic stripe.',
+      narrative: 'Inside the drawer you find an employee badge labeled "Eve Chen — Lead Lab Assistant." The badge has a magnetic stripe.',
       rewardItem: 'employee-badge'
     },
     {
@@ -102,8 +115,8 @@ const data: EscapeRoomData = {
       parentId: null,
       type: 'locked',
       label: 'Staff Lockers',
-      narrative: 'You swipe the badge and the locker clicks open. Inside you find a lab coat, safety goggles, and a small lockbox with a 2-digit combination.',
-      lockedNarrative: 'A row of employee lockers stands against the wall, each with a magnetic badge reader. "EMPLOYEE BADGE REQUIRED" blinks above the scanner.',
+      narrative: 'You swipe the badge and Eve\'s locker clicks open. Inside hang a lab coat, safety goggles, and a small brass lockbox with a 2-digit dial.',
+      lockedNarrative: 'A row of employee lockers stands against the wall beside a red-lit badge reader. "EMPLOYEE BADGE REQUIRED" blinks above the scanner.',
       lockedByItem: 'employee-badge',
       children: ['foyer-locker-combo']
     },
@@ -112,10 +125,10 @@ const data: EscapeRoomData = {
       locationId: 'foyer',
       parentId: 'foyer-lockers',
       type: 'puzzle',
-      label: 'Lock Combination',
-      narrative: 'Among the locker contents you find a small lockbox with a 2-digit combination. A note in Harrison\'s handwriting reads: "Assistant\'s code opens the box — you know the formula."',
-      shortNarrative: 'Formula: letters in the lab assistant\'s first name, then their star count (check the Staff Notebook).',
-      question: 'The notebook showed the assistant with the most stars. Their locker combination is: the number of letters in their first name, followed by their number of stars. Enter the 2-digit code:',
+      label: 'Lockbox Dial',
+      narrative: 'Inside the locker sits a small brass lockbox with a 2-digit dial. A laminated lab tag taped to the lid reads: "Standard staff lockbox PIN: letters in the lead assistant\'s first name, then their clearance stars from the desk roster."',
+      shortNarrative: 'Lockbox tag:\n"PIN = letters in the lead assistant\'s first name, then their clearance stars (see Staff Roster)."',
+      question: 'Enter the 2-digit lockbox PIN:',
       answer: '35',
       widget: {
         type: 'dial',
@@ -124,9 +137,9 @@ const data: EscapeRoomData = {
         style: 'brass'
       },
       hints: [
-        'The staff notebook on the desk lists everyone\'s star ratings. Find the lab assistant — the person with the most stars.',
-        'Eve has 5 stars (the most) and 3 letters in her name. The code is letters(3) followed by stars(5).',
-        'The combination is 35 — type 3-5.'
+        'Inspect the Staff Roster on the reception desk to find the lead lab assistant with the highest clearance.',
+        'Look up Eve (highest clearance) on the roster: the first digit is the letter count of her first name, and the second is her star count.',
+        'The combination is 35 — dial 3-5.'
       ],
       children: ['foyer-torn-paper']
     },
@@ -135,10 +148,10 @@ const data: EscapeRoomData = {
       locationId: 'foyer',
       parentId: 'foyer-locker-combo',
       type: 'dialogue',
-      label: 'Torn Paper',
+      label: 'Override Memo',
       propStyle: 'paper',
-      narrative: 'The lockbox clicks open. A torn scrap of paper is folded around a key tagged "EAST DOOR OVERRIDE — cabinet lock only." The main door is keypad-controlled; the key fits a small supply cabinet beneath the lockers — empty shelves, nothing more. Three equations are scratched in pen:\n△ + ○ = 7\n○ + □ = 9\n□ + △ = 8\n\n△ ○ □',
-      shortNarrative: 'Scratched in pen:\n△ + ○ = 7\n○ + □ = 9\n□ + △ = 8\n\nOrder: △  ○  □',
+      narrative: 'The brass lockbox clicks open. Inside is a torn security override matrix in Harrison\'s hurried hand:\n\nEAST DOOR — OVERRIDE MATRIX (3 DIGITS)\n1st digit (Phase):  I = 1  |  II = 3  |  III = 7\n2nd digit (Wing):   A = 2  |  B = 4   |  C = 9\n3rd digit (Seal):   add 1 to displayed seal #\n\n"Check the door\'s lockdown readout. — H."',
+      shortNarrative: 'EAST DOOR OVERRIDE MATRIX\n1st (Phase):  I = 1  |  II = 3  |  III = 7\n2nd (Wing):   A = 2  |  B = 4   |  C = 9\n3rd (Seal):   displayed seal # + 1',
       children: []
     },
     {
@@ -147,9 +160,9 @@ const data: EscapeRoomData = {
       parentId: null,
       type: 'puzzle',
       label: 'Reinforced Door',
-      narrative: 'The reinforced door looms before you — a digital keypad blinks, expecting a 3-digit code. You need to find the right combination somewhere in this room.',
-      shortNarrative: 'Heavy steel door leading east. A 3-digit keypad blinks beside the handle.',
-      question: 'Enter the 3-digit code for the door:',
+      narrative: 'A riveted steel door blocks the east corridor. Its digital keypad display blinks with a lockdown status:\n\n"LOCKDOWN ACTIVE — PHASE II — WING B — SEAL 4"\n\nA 3-digit override code is required to release the deadbolts.',
+      shortNarrative: 'Keypad status display:\n"LOCKDOWN: PHASE II — WING B — SEAL 4"\nEnter the 3-digit override code.',
+      question: 'Enter the 3-digit override code for the door:',
       answer: '345',
       widget: {
         type: 'keypad',
@@ -158,9 +171,9 @@ const data: EscapeRoomData = {
         displayLabel: 'EAST DOOR KEYPAD'
       },
       hints: [
-        'Search the room for a clue with symbols — △, ○, and □. The staff lockers might hold the answer.',
-        'The torn paper from the lockbox has equations: △ + ○ = 7, ○ + □ = 9, □ + △ = 8. Solve for each symbol.',
-        'The code is 345 — type 3-4-5.'
+        'Note the door\'s Phase, Wing, and Seal readout, then search the staff lockers for Harrison\'s override matrix.',
+        'Convert Phase II and Wing B using the torn Override Matrix from the lockbox, then add 1 to Seal 4.',
+        'The code is 345 — enter 3-4-5.'
       ],
       children: ['foyer-to-lab']
     },
@@ -170,39 +183,40 @@ const data: EscapeRoomData = {
       parentId: 'foyer-door',
       type: 'dialogue',
       label: 'Enter the Lab',
-      narrative: 'The reinforced door grinds open. The air beyond is denser — chemicals, ozone, and something electric that hasn\'t fully dissipated. The emergency lighting shifts from red to amber. Whatever happened, it happened in this room.',
+      narrative: 'The reinforced door grinds open. The air beyond is denser — antiseptic, ozone, and something electric that hasn\'t dissipated. Warm overhead bulbs cast a muted glow across stained green tiles. Whatever went wrong began in here.',
       children: []
     },
 
     // ===== LAB =====
     {
+      id: 'lab-reference-chart',
+      locationId: 'lab',
+      parentId: null,
+      type: 'dialogue',
+      label: 'Element Chart',
+      propStyle: 'chart',
+      narrative: 'A periodic reference chart hangs above the centrifuge bench. Five containment reagents are circled in red ink with their atomic numbers:\nHydrogen (H) = 1\nOxygen (O) = 8\nCarbon (C) = 6\nPotassium (K) = 19\nIron (Fe) = 26',
+      shortNarrative: 'Five containment reagents are circled in red ink on the wall chart above the bench.',
+      children: []
+    },
+    {
       id: 'lab-workbench',
       locationId: 'lab',
       parentId: null,
       type: 'dialogue',
-      label: 'Central Workbench',
-      narrative: 'A dusty tablet sits on the central workbench, its screen flickering with a chemical puzzle. Above it, a reference chart on the wall lists common lab elements with their atomic numbers scrawled beside them.',
-      children: ['lab-reference-chart', 'lab-chemical-puzzle']
-    },
-    {
-      id: 'lab-reference-chart',
-      locationId: 'lab',
-      parentId: 'lab-workbench',
-      type: 'dialogue',
-      label: 'Reference Chart',
-      propStyle: 'chart',
-      narrative: 'The reference chart reads:\nHydrogen (H) = 1\nOxygen (O) = 8\nCarbon (C) = 6\nPotassium (K) = 19\nIron (Fe) = 26\n\nThese seem deliberately highlighted — relevant to the tablet\'s puzzle.',
-      shortNarrative: 'Five elements are circled in red ink above the workbench.',
-      children: []
+      label: 'Centrifuge Bench',
+      narrative: 'Glassware, stained flasks, and an idle centrifuge crowd the workbench. Beside them sits a dusty diagnostic tablet flickering with a calibration prompt.',
+      shortNarrative: 'Glassware, flasks, an idle centrifuge, and a diagnostic tablet waiting for calibration.',
+      children: ['lab-chemical-puzzle']
     },
     {
       id: 'lab-chemical-puzzle',
       locationId: 'lab',
       parentId: 'lab-workbench',
       type: 'puzzle',
-      label: 'Chemical Equation',
-      narrative: 'The tablet screen reads:\n"DAILY CENTRIFUGE CALIBRATION — Dr. E. Harrison\nTotal atomic mass of containment reagents: H + O + C + K + Fe\nEnter the sum to log calibration."',
-      shortNarrative: 'CENTRIFUGE CALIBRATION:\nEnter the sum of atomic numbers: H + O + C + K + Fe',
+      label: 'Centrifuge Calibration',
+      narrative: 'The diagnostic tablet reads:\n"DAILY CENTRIFUGE CALIBRATION — Dr. E. Harrison\nContainment reagent load: 1 part each of H, O, C, K, Fe.\nEnter the sum of their atomic numbers to log calibration and release the bench drawer."',
+      shortNarrative: 'CENTRIFUGE CALIBRATION:\nReagent load: H + O + C + K + Fe\nEnter the sum of their atomic numbers.',
       question: 'Enter the sum of the atomic numbers:',
       answer: '60',
       widget: {
@@ -212,9 +226,9 @@ const data: EscapeRoomData = {
         displayLabel: 'CENTRIFUGE TABLET'
       },
       hints: [
-        'The reference chart above the workbench lists the atomic number for each highlighted element. Check it before solving the tablet.',
-        'Add the atomic numbers: H(1) + O(8) + C(6) + K(19) + Fe(26).',
-        'The sum is 60 — type 6-0.'
+        'Inspect the Element Chart mounted on the wall above the centrifuge bench.',
+        'Add the atomic numbers of the five circled reagents: H, O, C, K, and Fe.',
+        'The sum is 60 — enter 6-0.'
       ],
       children: ['lab-access-key']
     },
@@ -224,7 +238,7 @@ const data: EscapeRoomData = {
       parentId: 'lab-chemical-puzzle',
       type: 'item',
       label: 'Security Badge',
-      narrative: 'The tablet beeps and a drawer beneath the workbench slides open. Inside is a security badge labeled "RESEARCH CLEARANCE."',
+      narrative: 'The tablet beeps and a drawer beneath the bench slides open. Inside lies a security badge labeled "RESEARCH CLEARANCE."',
       rewardItem: 'lab-access-key'
     },
     {
@@ -232,11 +246,11 @@ const data: EscapeRoomData = {
       locationId: 'lab',
       parentId: null,
       type: 'locked',
-      label: 'Research Station',
-      narrative: 'You swipe the badge and the security gate retracts. The rear section of the lab opens — a microscope station sits beside a row of filing cabinets.',
-      lockedNarrative: 'A security gate blocks access to the rear section of the lab. A badge scanner blinks — "RESEARCH CLEARANCE REQUIRED."',
+      label: 'Research Alcove',
+      narrative: 'You swipe the badge and the chain-link gate retracts. Inside the alcove sit a brass microscope, a wall-mounted CRT monitor, and a tall metal filing cabinet.',
+      lockedNarrative: 'A chain-link security gate blocks the rear research alcove. A scanner on the left frame blinks: "RESEARCH CLEARANCE REQUIRED."',
       lockedByItem: 'lab-access-key',
-      children: ['lab-microscope', 'lab-number-puzzle', 'lab-filing-cabinet']
+      children: ['lab-microscope', 'lab-number-puzzle']
     },
     {
       id: 'lab-microscope',
@@ -245,8 +259,8 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Microscope Station',
       propStyle: 'microscope',
-      narrative: 'A microscope on the far counter has a slide inserted. Looking through the eyepiece, you see a smear of cellular structures — faint outlines of nuclei and membranes suspended in blue stain.',
-      shortNarrative: 'Through the eyepiece: blue-stained cellular structures — clear nuclei and membranes dividing on the slide.',
+      narrative: 'A brass microscope sits on the alcove counter with Slide #04B clipped beneath the lens. Through the eyepiece, three blue-stained biological units — each with a distinct dark nucleus and outer membrane — are actively dividing across the glass.',
+      shortNarrative: 'Slide #04B under the lens: three blue-stained biological units — each with a dark nucleus and outer membrane — actively dividing.',
       children: []
     },
     {
@@ -254,53 +268,33 @@ const data: EscapeRoomData = {
       locationId: 'lab',
       parentId: 'lab-research-station',
       type: 'puzzle',
-      label: 'Number Sequence',
-      narrative: 'A terminal on the wall displays a sequence of flickering digits:\n3 — 3 — 5 — 4 — 4 — 3 — 5 — 5 — 4 — ??\n\nA sticky note taped to the monitor reads: "Count the letters. One, two, three..."\n\nA keypad beneath the screen awaits the next number.',
-      shortNarrative: 'Sequence: 3 — 3 — 5 — 4 — 4 — 3 — 5 — 5 — 4 — ??\nSticky note: "Count the letters. One, two, three..."',
-      question: 'What is the next number in the sequence?',
-      answer: '3',
+      label: 'Culture Growth Monitor',
+      narrative: 'A wall-mounted CRT monitor tracks Slide #04B\'s mitotic growth:\n\n"SLIDE #04B — HOURLY SAMPLE COUNT (DOUBLING RATE)\n0h: 3  |  1h: 6  |  2h: 12  |  3h: 24  |  4h: 48  |  5h: 96  |  6h: ???\nEnter the 6-hour count to release the filing cabinet latch."',
+      shortNarrative: 'SLIDE #04B GROWTH LOG:\n0h: 3 | 1h: 6 | 2h: 12 | 3h: 24 | 4h: 48 | 5h: 96 | 6h: ???\nEnter the 6-hour count to unlatch the filing cabinet.',
+      question: 'Enter the 3-digit count at hour 6:',
+      answer: '192',
       widget: {
         type: 'keypad',
-        maxLength: 1,
+        maxLength: 3,
         style: 'terminal',
-        displayLabel: 'WALL TERMINAL'
+        displayLabel: 'GROWTH MONITOR'
       },
       hints: [
-        'The sticky note on the monitor says "Count the letters." Say each number from one to nine out loud — the sequence counts the letters in their names.',
-        'one(3), two(3), three(5), four(4), five(4), six(3), seven(5), eight(5), nine(4). Next is ten — 3 letters.',
-        'The answer is 3 — type 3.'
+        'Compare each hour\'s sample count on the CRT monitor to the hour immediately before it.',
+        'The culture doubles every hour (×2). Double the 5-hour count of 96 to calculate hour 6.',
+        'The 6-hour count is 192 — enter 1-9-2.'
       ],
-      children: ['lab-filing-key']
-    },
-    {
-      id: 'lab-filing-key',
-      locationId: 'lab',
-      parentId: 'lab-number-puzzle',
-      type: 'item',
-      label: 'Cabinet Code',
-      narrative: 'The terminal prints a small receipt:\nCABINET UNLOCK: override J-7 accepted.\n\nThe bottom of the slip is stamped: AUTHORIZED — FILING ACCESS GRANTED.',
-      rewardItem: 'filing-cabinet-code'
-    },
-    {
-      id: 'lab-filing-cabinet',
-      locationId: 'lab',
-      parentId: 'lab-research-station',
-      type: 'locked',
-      label: 'Filing Cabinet',
-      narrative: 'The cabinet\'s digital lock clicks open. The top drawer slides out, revealing a word dial — four rotating rings, each with letters A through Z.',
-      lockedNarrative: 'A tall metal filing cabinet stands against the wall, its drawer secured by a digital lock. A small screen reads "ENTER OVERRIDE KEY."',
-      lockedByItem: 'filing-cabinet-code',
       children: ['lab-riddle']
     },
     {
       id: 'lab-riddle',
       locationId: 'lab',
-      parentId: 'lab-filing-cabinet',
+      parentId: 'lab-number-puzzle',
       type: 'puzzle',
-      label: 'Filing Cabinet Riddle',
-      narrative: 'The word dial has four rings. A clipboard hanging beside the drawer reads:\n\n"I have a nucleus but no brain.\nI have a membrane but no skin.\nI divide but never subtract.\nA microscope reveals my world.\n\nWhat am I?"',
-      shortNarrative: '"I have a nucleus but no brain.\nI have a membrane but no skin.\nI divide but never subtract.\nA microscope reveals my world."',
-      question: 'Enter the four-letter answer:',
+      label: 'Filing Cabinet Dial',
+      narrative: 'A magnetic latch clacks inside the filing cabinet beside you, sliding out a recessed four-letter steel dial. Stamped into the plate above the rings:\n\n"SPECIMEN ARCHIVE — SLIDE #04B SUBJECT (4 LETTERS)"\n\nOnly the microscope station reveals what Harrison was culturing on Slide #04B.',
+      shortNarrative: 'Cabinet latch released — recessed 4-letter steel dial:\n"SPECIMEN ARCHIVE — SLIDE #04B SUBJECT"\nCheck the alcove microscope slide.',
+      question: 'Enter the four-letter subject on Slide #04B:',
       answer: 'cell',
       widget: {
         type: 'dial',
@@ -309,9 +303,9 @@ const data: EscapeRoomData = {
         style: 'steel'
       },
       hints: [
-        'The microscope station in the research area shows cellular structures on its slides. Think about what you would see under the lens.',
-        'It has a nucleus and a membrane, and it divides to make more of itself.',
-        'The answer is CELL — type C-E-L-L.'
+        'Inspect the Microscope Station inside the research alcove to examine Slide #04B.',
+        'The slide shows blue-stained biological units with nuclei and membranes dividing — name the basic 4-letter unit of life.',
+        'The subject is CELL — dial C-E-L-L.'
       ],
       children: ['lab-vault-card']
     },
@@ -321,7 +315,7 @@ const data: EscapeRoomData = {
       parentId: 'lab-riddle',
       type: 'item',
       label: 'Vault Access Card',
-      narrative: 'Behind the word dial, a hidden compartment slides open. Inside you find a keycard labeled "VAULT ACCESS — LEVEL 5."',
+      narrative: 'Behind the steel dial, a hidden compartment pops open. Inside rests a heavy keycard stamped "VAULT ACCESS — LEVEL 5."',
       rewardItem: 'vault-keycard'
     },
     {
@@ -330,8 +324,8 @@ const data: EscapeRoomData = {
       parentId: null,
       type: 'locked',
       label: 'Vault Door',
-      narrative: 'You swipe the keycard. With a deep grinding sound, the vault slides open.',
-      lockedNarrative: 'At the end of the lab, a heavy steel door with a card reader bars your way. "VAULT — MAXIMUM CLEARANCE" is stamped above.',
+      narrative: 'You swipe the keycard. Heavy bolts retract and the steel vault door swings open.',
+      lockedNarrative: 'At the end of the lab, a wheeled steel vault door bars the way beside a card panel. "VAULT — MAXIMUM CLEARANCE" is stamped above.',
       lockedByItem: 'vault-keycard',
       children: ['lab-to-vault']
     },
@@ -341,7 +335,7 @@ const data: EscapeRoomData = {
       parentId: 'lab-vault-door',
       type: 'dialogue',
       label: 'Enter the Vault',
-      narrative: 'The vault door grinds open on heavy hinges. The air beyond is cold — colder than the lab, colder than the foyer. Full white lighting burns steadily here; the emergency strips stop at the threshold. This room never lost power.',
+      narrative: 'The vault door grinds open on heavy hinges. The air beyond is cold — colder than the lab, colder than the foyer. Stark white fluorescent lighting burns steadily overhead; this chamber never lost power.',
       children: []
     },
 
@@ -353,8 +347,8 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Harrison\'s Final Log',
       propStyle: 'journal',
-      narrative: 'Near the sealed inner door, a cot has been pushed against the wall — a sleeping bag, an empty water bottle, and a field journal open to its last page. The entry is dated three hours ago:\n\n"Containment held on the second breach. I don\'t know how long the seals hold for a third. I can\'t reach the exit — whatever is inside the inner chamber responds to movement near the door.\n\nIf you\'re reading this: it\'s still in there. The CONTAINMENT: HOLDING monitor means the seals are intact. Go. Don\'t look at the viewport.\n\n— H."\n\nThrough the frosted viewport of the sealed inner door, something shifts in the dark.',
-      shortNarrative: '"Containment held on the second breach. Whatever is inside responds to movement near the door.\n\nIf you\'re reading this: it\'s still in there. Go. Don\'t look at the viewport. — H."\n\nBehind the frosted glass, something shifts.',
+      narrative: 'Near the sealed inner door, a folding cot sits beside a knocked-over water bottle and an open field journal dated three hours ago:\n\n"Containment held on the second breach. I don\'t know how long the seals hold for a third. I can\'t reach the exit — whatever is inside the inner chamber responds to movement near the door.\n\nIf you\'re reading this: it\'s still in there. As long as the green status bar holds above the door, the seals are intact. Go. Don\'t look at the viewport.\n\n— H."\n\nBehind the frosted glass of the inner door, a faint silhouette shifts.',
+      shortNarrative: '"Containment held on the second breach. Whatever is inside responds to movement near the door.\n\nIt\'s still in there. Go. Don\'t look at the viewport. — H."\n\nBehind the frosted glass, a silhouette shifts.',
       children: []
     },
     {
@@ -363,8 +357,8 @@ const data: EscapeRoomData = {
       parentId: null,
       type: 'dialogue',
       label: 'Server Terminal',
-      narrative: 'The central podium terminal displays a containment breach log. On the rack to your right, indicator lights pulse in two separate clusters — thirteen red lights in the left group, twenty-one in the right, separated by a dark band. The log header reads: "BREACH COUNTER — pattern sequence active."',
-      shortNarrative: 'Breach counter active. The right server rack pulses in two red clusters: 13 lights above, 21 below.',
+      narrative: 'Twin server racks hum behind the central console. The terminal displays an active containment feed: "CONTAINMENT: HOLDING — INNER DOOR IMPACT INTERVAL LOG." A diagnostic prompt waits below the recorded timestamps.',
+      shortNarrative: 'Terminal feed: "CONTAINMENT: HOLDING — IMPACT INTERVAL LOG ACTIVE." Twin server racks hum behind the console.',
       children: ['vault-fibonacci']
     },
     {
@@ -372,21 +366,21 @@ const data: EscapeRoomData = {
       locationId: 'vault',
       parentId: 'vault-terminal',
       type: 'puzzle',
-      label: 'Fibonacci Sequence',
-      narrative: 'The breach counter log reads:\n0 — 1 — 1 — 2 — 3 — 5 — 8 — 13 — 21 — ??\n\nThe rack lights confirm the pattern: thirteen LEDs lit in the left cluster, twenty-one in the right. The terminal prompts for the next count.',
-      shortNarrative: 'BREACH COUNTER:\n0 — 1 — 1 — 2 — 3 — 5 — 8 — 13 — 21 — ??\nEnter the next count in the sequence.',
-      question: 'How many indicator lights should be lit next? Enter the number:',
+      label: 'Breach Interval Log',
+      narrative: 'The containment terminal logs the minutes between impacts against the sealed inner door:\n\n#1: 1m  |  #2: 1m  |  #3: 2m  |  #4: 3m  |  #5: 5m  |  #6: 8m  |  #7: 13m  |  #8: 21m  |  #9: ??\n\nPrompt: "Confirm predicted interval #9 (minutes) to power the right-wall Failsafe Hatch."',
+      shortNarrative: 'IMPACT INTERVALS (MIN):\n1 — 1 — 2 — 3 — 5 — 8 — 13 — 21 — ??\nPredict interval #9 to power the right-wall Failsafe Hatch.',
+      question: 'Enter the predicted next interval in minutes:',
       answer: '34',
       widget: {
         type: 'keypad',
         maxLength: 2,
         style: 'terminal',
-        displayLabel: 'BREACH COUNTER'
+        displayLabel: 'BREACH INTERVAL'
       },
       hints: [
-        'Look at the server rack lights to your right — they pulse in two clusters. Count them: 13 in the first group, 21 in the second. The breach log follows the same pattern: each number is the sum of the two before it.',
-        'The rack shows 13 lit, then 21 lit. Add them together to find the next count in the sequence.',
-        'The next count is 34 — type 3-4.'
+        'Compare each logged impact interval to the two intervals recorded immediately before it.',
+        'Each interval equals the sum of the two before it — add intervals #7 (13) and #8 (21).',
+        'The next interval is 34 — enter 3-4.'
       ],
       children: ['vault-exit']
     },
@@ -395,9 +389,9 @@ const data: EscapeRoomData = {
       locationId: 'vault',
       parentId: 'vault-fibonacci',
       type: 'puzzle',
-      label: 'Exit Keypad',
-      narrative: 'As the terminal accepts the final count, a physical panel slides open in the wall behind you — not a screen, but a keypad set into the steel.\n\nThe terminal switches to a pre-recorded message. Harrison\'s voice is quieter here, deliberate:\n\n"This is failsafe protocol seven. The exit responds only to someone who walked every step of my work — not a colleague reciting a code, and not whatever is inside trying to do the same.\n\nIf you\'re standing here, you followed the trail. Prove it.\n\nDigit one: the third digit of what you found in the foyer drawer.\nDigit two: the first digit of the laboratory calibration sum.\nDigit three: the number of letters in the answer to my riddle.\nDigit four: the last digit of the final breach count.\n\nGo."\n\nThe exit keypad waits.',
-      shortNarrative: 'FAILSAFE PROTOCOL 7:\n1st digit: 3rd digit of the foyer drawer code\n2nd digit: 1st digit of the lab calibration sum\n3rd digit: letter count of the cabinet riddle answer\n4th digit: last digit of the breach count',
+      label: 'Failsafe Hatch',
+      narrative: 'The right-wall steel hatch clicks powered and slides back to reveal a recessed keypad. A pre-recorded message plays in Harrison\'s quiet, deliberate voice:\n\n"Failsafe Protocol Seven. This exit opens only for someone who walked every step of my trail — not a colleague guessing a code, and not whatever is inside trying to imitate one.\n\nDigit one: the third digit of the foyer drawer code.\nDigit two: the first digit of the lab calibration sum.\nDigit three: the letter count of the Slide #04B archive subject.\nDigit four: the last digit of the predicted breach interval.\n\nGo."',
+      shortNarrative: 'FAILSAFE PROTOCOL 7:\n1st digit: 3rd digit of the foyer drawer code\n2nd digit: 1st digit of the lab calibration sum\n3rd digit: letter count of Slide #04B\'s subject\n4th digit: last digit of the breach interval',
       question: 'Enter the 4-digit exit code:',
       answer: '8644',
       widget: {
@@ -407,9 +401,9 @@ const data: EscapeRoomData = {
         displayLabel: 'FAILSAFE PROTOCOL 7'
       },
       hints: [
-        'Harrison\'s failsafe asks for four digits from earlier in his trail. Retrace your steps — the foyer drawer, the lab calibration sum, the filing cabinet riddle, and the final breach count each hold one digit.',
-        'Foyer drawer code was 35815 — third digit is 8. Calibration sum was 60 — first digit is 6. Riddle answer "cell" has 4 letters. Breach count was 34 — last digit is 4.',
-        'The exit code is 8644 — type 8-6-4-4.'
+        'Failsafe Protocol 7 pulls one digit from each earlier stage — use the room arrows to revisit the Foyer or Lab if you need to check a solved lock.',
+        'Use the Foyer drawer code (35815 → 3rd digit), Lab calibration sum (60 → 1st digit), Slide #04B subject (CELL → letter count), and Vault breach interval (34 → last digit).',
+        'The exit code is 8644 — enter 8-6-4-4.'
       ],
       isMeta: true,
       children: []
