@@ -456,5 +456,41 @@
         "desc": "When the center stack is empty, the player with the most claimed cards wins. Equal scores create a tie."
       }
     ]
+  },
+  {
+    "id": "blazing-eights",
+    "name": "Blazing Eights",
+    "minPlayers": 2,
+    "maxPlayers": 8,
+    "tags": [
+      "multiplayer"
+    ],
+    "description": "A chaotic Crazy Eights card game for 2-8 players! Match suits or ranks, unleash Wild 8s, Hand Swaps, Quick Draws, Skips, and Reverses, and be the first to empty your hand!",
+    "route": "/blazing-eights/lobby",
+    "status": "active",
+    "color": "#e67e22",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"2\"/><circle cx=\"12\" cy=\"9.5\" r=\"2.2\"/><circle cx=\"12\" cy=\"14.5\" r=\"2.6\"/><path d=\"M8 5.5h.01M16 18.5h.01\"/></svg>",
+    "rules": [
+      {
+        "title": "Goal",
+        "desc": "2 to 8 players start with 7 cards each (2 decks auto-shuffle for 6-8 players). Be the first player to empty your hand to win!"
+      },
+      {
+        "title": "Playing & Drawing",
+        "desc": "On your turn, play a card matching the active suit or top rank, or drop a Wild 8 or Swap anytime. If you can't play, draw 1 card — play it immediately if it matches, or pass."
+      },
+      {
+        "title": "Wild 8 & Swap",
+        "desc": "Wild 8 lets you choose the new active suit. Swap (⇄) trades your entire remaining hand with the next player — if Swap is your last card, you win immediately!"
+      },
+      {
+        "title": "Action Face Cards",
+        "desc": "King (Quick Draw) makes all opponents draw 1 card. Queen (Wrong Way) reverses turn order (or skips in 2-player games). Jack (Giddy Up) skips the next player."
+      },
+      {
+        "title": "Optional Turn Timer",
+        "desc": "Turn timer is off by default. The host can enable a 15s or 30s turn timer in the lobby — missing the timer adds 1 penalty card and passes your turn."
+      }
+    ]
   }
 ]

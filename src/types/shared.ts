@@ -82,6 +82,66 @@ export interface BattleshipGameState {
   recapLoading?: boolean;
 }
 
+export type BlazingEightsSuit = 'hearts' | 'spades' | 'clubs' | 'diamonds';
+export type BlazingEightsCardSuit = BlazingEightsSuit | 'wild';
+export type BlazingEightsRank =
+  | 'A'
+  | '2'
+  | '3'
+  | '4'
+  | '5'
+  | '6'
+  | '7'
+  | '8'
+  | '9'
+  | '10'
+  | 'J'
+  | 'Q'
+  | 'K'
+  | 'swap';
+
+export interface BlazingEightsCard {
+  id: string;
+  suit: BlazingEightsCardSuit;
+  rank: BlazingEightsRank;
+}
+
+export interface BlazingEightsLastAction {
+  player: number;
+  playerName: string;
+  type: 'play' | 'draw' | 'draw-pass' | 'pass' | 'timeout-draw';
+  card?: BlazingEightsCard;
+  chosenSuit?: BlazingEightsSuit;
+  affectedPlayer?: number;
+  affectedPlayerName?: string;
+  skippedPlayer?: number;
+  skippedPlayerName?: string;
+  directionReversed?: boolean;
+  quickDrawCount?: number;
+}
+
+export interface BlazingEightsGameState {
+  players: Player[];
+  currentPlayer: number;
+  direction: 1 | -1;
+  activeSuit: BlazingEightsSuit;
+  discardPile: BlazingEightsCard[];
+  topCard: BlazingEightsCard | null;
+  drawPile?: BlazingEightsCard[];
+  drawPileCount: number;
+  hands?: Record<number, BlazingEightsCard[]>;
+  myHand?: BlazingEightsCard[];
+  handCounts: Record<number, number>;
+  pendingDrawnCardId: string | null;
+  turnTimerSeconds: 0 | 15 | 30;
+  turnDeadline: number | null;
+  winner: string;
+  winnerPlayer?: number | null;
+  totalMoves: number;
+  lastAction: BlazingEightsLastAction | null;
+  moveHistory?: any[];
+}
+
 export interface BingoGameState {
   cards: Record<number, number[][]>;
   daubed: Record<number, string[]>;
@@ -143,6 +203,66 @@ export interface SpotItGameState {
   moveHistory?: any[];
   recap?: string;
   recapLoading?: boolean;
+}
+
+export type BlazingEightsSuit = 'hearts' | 'spades' | 'clubs' | 'diamonds';
+export type BlazingEightsCardSuit = BlazingEightsSuit | 'wild';
+export type BlazingEightsRank =
+  | 'A'
+  | '2'
+  | '3'
+  | '4'
+  | '5'
+  | '6'
+  | '7'
+  | '8'
+  | '9'
+  | '10'
+  | 'J'
+  | 'Q'
+  | 'K'
+  | 'swap';
+
+export interface BlazingEightsCard {
+  id: string;
+  suit: BlazingEightsCardSuit;
+  rank: BlazingEightsRank;
+}
+
+export interface BlazingEightsLastAction {
+  player: number;
+  playerName: string;
+  type: 'play' | 'draw' | 'draw-pass' | 'pass' | 'timeout-draw';
+  card?: BlazingEightsCard;
+  chosenSuit?: BlazingEightsSuit;
+  affectedPlayer?: number;
+  affectedPlayerName?: string;
+  skippedPlayer?: number;
+  skippedPlayerName?: string;
+  directionReversed?: boolean;
+  quickDrawCount?: number;
+}
+
+export interface BlazingEightsGameState {
+  players: Player[];
+  currentPlayer: number;
+  direction: 1 | -1;
+  activeSuit: BlazingEightsSuit;
+  discardPile: BlazingEightsCard[];
+  topCard: BlazingEightsCard | null;
+  drawPile?: BlazingEightsCard[];
+  drawPileCount: number;
+  hands?: Record<number, BlazingEightsCard[]>;
+  myHand?: BlazingEightsCard[];
+  handCounts: Record<number, number>;
+  pendingDrawnCardId: string | null;
+  turnTimerSeconds: 0 | 15 | 30;
+  turnDeadline: number | null;
+  winner: string;
+  winnerPlayer?: number | null;
+  totalMoves: number;
+  lastAction: BlazingEightsLastAction | null;
+  moveHistory?: any[];
 }
 
 export const RECAP_SUPPORTED_GAMES = [
@@ -454,4 +574,124 @@ export interface SnakesLaddersGameState {
   moveHistory?: any[];
   recap?: string;
   recapLoading?: boolean;
+}
+
+export type BlazingEightsSuit = 'hearts' | 'spades' | 'clubs' | 'diamonds';
+export type BlazingEightsCardSuit = BlazingEightsSuit | 'wild';
+export type BlazingEightsRank
+  = | 'A'
+    | '2'
+    | '3'
+    | '4'
+    | '5'
+    | '6'
+    | '7'
+    | '8'
+    | '9'
+    | '10'
+    | 'J'
+    | 'Q'
+    | 'K'
+    | 'swap';
+
+export interface BlazingEightsCard {
+  id: string;
+  suit: BlazingEightsCardSuit;
+  rank: BlazingEightsRank;
+}
+
+export interface BlazingEightsLastAction {
+  player: number;
+  playerName: string;
+  type: 'play' | 'draw' | 'draw-pass' | 'pass' | 'timeout-draw';
+  card?: BlazingEightsCard;
+  chosenSuit?: BlazingEightsSuit;
+  affectedPlayer?: number;
+  affectedPlayerName?: string;
+  skippedPlayer?: number;
+  skippedPlayerName?: string;
+  directionReversed?: boolean;
+  quickDrawCount?: number;
+}
+
+export interface BlazingEightsGameState {
+  players: Player[];
+  currentPlayer: number;
+  direction: 1 | -1;
+  activeSuit: BlazingEightsSuit;
+  discardPile: BlazingEightsCard[];
+  topCard: BlazingEightsCard | null;
+  drawPile?: BlazingEightsCard[];
+  drawPileCount: number;
+  hands?: Record<number, BlazingEightsCard[]>;
+  myHand?: BlazingEightsCard[];
+  handCounts: Record<number, number>;
+  pendingDrawnCardId: string | null;
+  turnTimerSeconds: 0 | 15 | 30;
+  turnDeadline: number | null;
+  winner: string;
+  winnerPlayer?: number | null;
+  totalMoves: number;
+  lastAction: BlazingEightsLastAction | null;
+  moveHistory?: any[];
+}
+
+export type BlazingEightsSuit = 'hearts' | 'spades' | 'clubs' | 'diamonds';
+export type BlazingEightsCardSuit = BlazingEightsSuit | 'wild';
+export type BlazingEightsRank =
+  | 'A'
+  | '2'
+  | '3'
+  | '4'
+  | '5'
+  | '6'
+  | '7'
+  | '8'
+  | '9'
+  | '10'
+  | 'J'
+  | 'Q'
+  | 'K'
+  | 'swap';
+
+export interface BlazingEightsCard {
+  id: string;
+  suit: BlazingEightsCardSuit;
+  rank: BlazingEightsRank;
+}
+
+export interface BlazingEightsLastAction {
+  player: number;
+  playerName: string;
+  type: 'play' | 'draw' | 'draw-pass' | 'pass' | 'timeout-draw';
+  card?: BlazingEightsCard;
+  chosenSuit?: BlazingEightsSuit;
+  affectedPlayer?: number;
+  affectedPlayerName?: string;
+  skippedPlayer?: number;
+  skippedPlayerName?: string;
+  directionReversed?: boolean;
+  quickDrawCount?: number;
+}
+
+export interface BlazingEightsGameState {
+  players: Player[];
+  currentPlayer: number;
+  direction: 1 | -1;
+  activeSuit: BlazingEightsSuit;
+  discardPile: BlazingEightsCard[];
+  topCard: BlazingEightsCard | null;
+  drawPile?: BlazingEightsCard[];
+  drawPileCount: number;
+  hands?: Record<number, BlazingEightsCard[]>;
+  myHand?: BlazingEightsCard[];
+  handCounts: Record<number, number>;
+  pendingDrawnCardId: string | null;
+  turnTimerSeconds: 0 | 15 | 30;
+  turnDeadline: number | null;
+  winner: string;
+  winnerPlayer?: number | null;
+  totalMoves: number;
+  lastAction: BlazingEightsLastAction | null;
+  moveHistory?: any[];
 }

@@ -18,6 +18,7 @@ import * as escapeRoom from './server/games/escapeRoom.js';
 import * as snakesLadders from './server/games/snakesLadders.js';
 import * as jigsaw from './server/games/jigsaw.js';
 import * as spotIt from './server/games/spotIt.js';
+import * as blazingEights from './server/games/blazingEights.js';
 import { createRoomManager } from './server/roomManager.js';
 import { evaluateBugReport, createGitHubIssue } from './server/services/bugReportService.js';
 import escapeRooms from './server/data/escape-rooms/rooms.js';
@@ -170,6 +171,7 @@ const rooms = createRoomManager({
   'snakes-ladders': snakesLadders as any,
   'jigsaw': jigsaw as any,
   'spot-it': spotIt as any,
+  'blazing-eights': blazingEights as any,
 });
 
 io.on('connection', (socket: Socket) => {
@@ -290,6 +292,11 @@ io.on('connection', (socket: Socket) => {
   socket.on('set-jigsaw-options', ({ roomKey, gridSize }: { roomKey: string; gridSize: 4 | 6 | 8 }) => {
     if (typeof roomKey !== 'string') return;
     rooms.setJigsawOptions(roomKey, socket, { gridSize }, io);
+  });
+
+  socket.on('set-blazing-eights-options', ({ roomKey, turnTimerSeconds }: { roomKey: string; turnTimerSeconds: number }) => {
+    if (typeof roomKey !== 'string') return;
+    rooms.setBlazingEightsOptions(roomKey, socket, { turnTimerSeconds }, io);
   });
 
   socket.on('send-chat', ({ roomKey, text }: { roomKey: string; text: string }) => {

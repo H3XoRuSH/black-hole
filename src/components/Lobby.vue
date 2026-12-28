@@ -475,6 +475,37 @@
             </div>
           </div>
 
+          <!-- Blazing Eights Options (host only) -->
+          <div v-if="gameId === 'blazing-eights' && isHost" class="py-4 border-t-4 border-black">
+            <h4 class="text-sm font-black uppercase tracking-wider text-neo-text mb-3">Game Settings</h4>
+            <div class="text-left">
+              <label class="text-[10px] font-black uppercase tracking-wider text-neo-text mb-1.5 block">Turn Timer</label>
+              <div class="flex gap-2">
+                <button
+                  v-for="opt in ([{ v: 0, label: 'Off' }, { v: 15, label: '15s' }, { v: 30, label: '30s' }] as const)"
+                  :key="opt.v"
+                  type="button"
+                  @click="blazingEightsTimer = opt.v; updateBlazingEightsOptions()"
+                  class="flex-1 text-xs font-black py-2 px-2 neo-btn rounded-none cursor-pointer"
+                  :class="blazingEightsTimer === opt.v ? 'bg-neo-secondary text-black' : 'bg-white dark:bg-neo-card-bg text-neo-text'"
+                >
+                  {{ opt.label }}
+                </button>
+              </div>
+              <p class="text-[10px] font-bold text-neo-text/60 mt-1.5">
+                {{ blazingEightsTimer === 0 ? 'Relaxed pace — no automatic turn timer.' : `Players draw 1 penalty card if they miss the ${blazingEightsTimer}s limit.` }}
+              </p>
+            </div>
+          </div>
+
+          <!-- Blazing Eights Options (non-host preview) -->
+          <div v-if="gameId === 'blazing-eights' && !isHost" class="py-3 border-t-2 border-neo-border text-xs font-bold text-neo-text/75">
+            Turn Timer:
+            <span class="font-black text-neo-text uppercase">
+              {{ initialGameState?.turnTimerSeconds ? `${initialGameState.turnTimerSeconds}s` : 'Off' }}
+            </span>
+          </div>
+
           <!-- Toggle Ready and Start Game buttons -->
           <div class="space-y-2.5 pt-4 border-t border-neo-border">
             <button
@@ -605,6 +636,7 @@ const gamePreloaders: Record<string, () => Promise<any>> = {
   'snakes-ladders': () => import('./games/SnakesLadders.vue'),
   'jigsaw': () => import('./games/Jigsaw.vue'),
   'spot-it': () => import('./games/SpotIt.vue'),
+  'blazing-eights': () => import('./games/BlazingEights.vue'),
 };
 
 export default defineComponent({
@@ -653,6 +685,7 @@ export default defineComponent({
       snakesLaddersSnakes: 8,
       snakesLaddersLadders: 8,
       jigsawGridSize: 4 as 4 | 6 | 8,
+      blazingEightsTimer: 0 as 0 | 15 | 30,
       pageDarkMode: document.documentElement.classList.contains('dark'),
       darkModeObserver: null as MutationObserver | null,
       isReadyLocal: null as boolean | null,
@@ -865,6 +898,13 @@ export default defineComponent({
       this.socket.emit('set-jigsaw-options', {
         roomKey: this.roomKey,
         gridSize: this.jigsawGridSize,
+      });
+    },
+    updateBlazingEightsOptions() {
+      if (!this.socket || !this.roomKey) return;
+      this.socket.emit('set-blazing-eights-options', {
+        roomKey: this.roomKey,
+        turnTimerSeconds: this.blazingEightsTimer,
       });
     },
     openEscapeRoomSelector() {

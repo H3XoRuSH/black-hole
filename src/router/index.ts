@@ -17,6 +17,7 @@ const EscapeRoomCatalog = () => import('../components/games/EscapeRoomCatalog.vu
 const SnakesLadders = () => import('../components/games/SnakesLadders.vue');
 const Jigsaw = () => import('../components/games/Jigsaw.vue');
 const SpotIt = () => import('../components/games/SpotIt.vue');
+const BlazingEights = () => import('../components/games/BlazingEights.vue');
 
 const routes: Array<RouteRecordRaw> = [
   {
@@ -219,6 +220,20 @@ const routes: Array<RouteRecordRaw> = [
     component: SpotIt,
     props: true,
     meta: { title: 'Pattern Hunt - Gab\'s Arcade' },
+  },
+  {
+    path: '/blazing-eights/lobby',
+    name: 'BlazingEightsLobby',
+    component: Lobby,
+    props: { gameId: 'blazing-eights', gameName: 'Blazing Eights' },
+    meta: { title: 'Blazing Eights - Gab\'s Arcade' },
+  },
+  {
+    path: '/blazing-eights/game/:roomKey',
+    name: 'BlazingEightsGame',
+    component: BlazingEights,
+    props: true,
+    meta: { title: 'Blazing Eights - Gab\'s Arcade' },
   },
   {
     path: '/:pathMatch(.*)*',

@@ -45,6 +45,38 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
   // Keep history across rooms created by the same host without broadcasting it.
   const triviaHistories = new WeakMap<Socket, NonNullable<Room['triviaHistory']>>();
   const pictionaryTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const blazingEightsTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  function stopBlazingEightsTimer(roomKey: string) {
+    const timer = blazingEightsTimers.get(roomKey);
+    if (timer) {
+      clearTimeout(timer);
+      blazingEightsTimers.delete(roomKey);
+    }
+  }
+
+  function scheduleBlazingEightsTimer(roomKey: string, room: Room, io: SocketIOServer) {
+    stopBlazingEightsTimer(roomKey);
+    if (room.gameId !== 'blazing-eights' || !room.gameStarted || room.gameState.winner) return;
+    const seconds = Number(room.gameState.turnTimerSeconds || 0);
+    if (seconds <= 0) return;
+
+    const deadline = room.gameState.turnDeadline || Date.now() + seconds * 1000;
+    room.gameState.turnDeadline = deadline;
+    const delay = Math.max(500, deadline - Date.now());
+
+    const timer = setTimeout(() => {
+      blazingEightsTimers.delete(roomKey);
+      const currentRoom = rooms.get(roomKey);
+      if (!currentRoom || !currentRoom.gameStarted || currentRoom.gameState.winner) return;
+      const mod = gamesRegistry['blazing-eights'] as any;
+      if (mod?.handleTurnTimeout && mod.handleTurnTimeout(currentRoom)) {
+        broadcastGameState(roomKey, currentRoom, io);
+        scheduleBlazingEightsTimer(roomKey, currentRoom, io);
+      }
+    }, delay);
+    blazingEightsTimers.set(roomKey, timer);
+  }
 
   function startBingoTimer(roomKey: string, room: Room, io: SocketIOServer) {
     stopBingoTimer(roomKey);
@@ -313,11 +345,15 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     if (room.gameId === 'spot-it') {
       delete gs.drawPile;
     }
+    if (room.gameId === 'blazing-eights') {
+      const be = gamesRegistry['blazing-eights'] as any;
+      return be?.getFilteredState ? be.getFilteredState(gs, playerNum) : gs;
+    }
     return gs;
   }
 
   function broadcastGameState(roomKey: string, room: Room, io: SocketIOServer) {
-    if (room.gameId === 'battleship' || room.gameId === 'pictionary') {
+    if (room.gameId === 'battleship' || room.gameId === 'pictionary' || room.gameId === 'blazing-eights') {
       room.gameState.players.forEach((p: any) => {
         io.to(p.id).emit('game-state', getFilteredState(room, p.player));
       });
@@ -525,6 +561,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       });
       triggerAIMoveIfActive(roomKey, room, io);
       startBingoTimer(roomKey, room, io);
+      scheduleBlazingEightsTimer(roomKey, room, io);
 
       if (room.gameId === 'trivia') {
         (startPromise || Promise.resolve()).then(() => {
@@ -581,6 +618,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
             rooms.delete(roomKey);
             stopBingoTimer(roomKey);
             stopTriviaTimers(roomKey);
+            stopBlazingEightsTimer(roomKey);
             const timer = disconnectTimers.get(roomKey);
             if (timer) clearTimeout(timer);
             disconnectTimers.delete(roomKey);
@@ -593,6 +631,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
               rooms.delete(roomKey);
               stopBingoTimer(roomKey);
               stopTriviaTimers(roomKey);
+              stopBlazingEightsTimer(roomKey);
               const timer = disconnectTimers.get(roomKey);
               if (timer) clearTimeout(timer);
               disconnectTimers.delete(roomKey);
@@ -679,6 +718,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         rooms.delete(roomKey);
         stopBingoTimer(roomKey);
         stopTriviaTimers(roomKey);
+        stopBlazingEightsTimer(roomKey);
       } else {
         if (playerNumber === 1) {
           io.in(roomKey).emit('room-closed', {
@@ -687,6 +727,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
           rooms.delete(roomKey);
           stopBingoTimer(roomKey);
           stopTriviaTimers(roomKey);
+          stopBlazingEightsTimer(roomKey);
         } else {
           const idx = room.gameState.players.findIndex((p: any) => p.player === playerNumber);
           if (idx !== -1) {
@@ -765,6 +806,14 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
           if (room.gameId === 'pictionary') {
             if (room.gameState.phase !== 'drawing') {
               stopPictionaryTimer(roomKey);
+            }
+          }
+
+          if (room.gameId === 'blazing-eights') {
+            if (room.gameState.winner) {
+              stopBlazingEightsTimer(roomKey);
+            } else if (!room.gameState.pendingDrawnCardId) {
+              scheduleBlazingEightsTimer(roomKey, room, io);
             }
           }
 
@@ -953,7 +1002,10 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
             }
           }
           const prevGridSize = room.gameId === 'jigsaw' ? room.gameState.gridSize : undefined;
-          room.gameState = game.resetState(room.gameState.players);
+          const prevBlazingTimer = room.gameId === 'blazing-eights' ? room.gameState.turnTimerSeconds : undefined;
+          room.gameState = room.gameId === 'blazing-eights'
+            ? (game.resetState as any)(room.gameState.players, prevBlazingTimer ?? 0)
+            : game.resetState(room.gameState.players);
           if (nextDeck) room.gameState.triviaOptions = { customTopic, aiQuestions: nextDeck };
           if (prevGridSize !== undefined) {
             const jigsawMod = gamesRegistry['jigsaw'] as any;
@@ -965,6 +1017,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
           broadcastGameState(roomKey, room, io);
           triggerAIMoveIfActive(roomKey, room, io);
           startBingoTimer(roomKey, room, io);
+          scheduleBlazingEightsTimer(roomKey, room, io);
 
           if (room.gameId === 'jigsaw') {
             const jigsawMod = gamesRegistry['jigsaw'] as any;
@@ -1046,8 +1099,8 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         socket.emit('room-error', { message: 'Game has already started.' });
         return;
       }
-      if (room.gameId === 'spot-it') {
-        socket.emit('room-error', { message: 'AI opponents are not available for Pattern Hunt.' });
+      if (room.gameId === 'spot-it' || room.gameId === 'blazing-eights') {
+        socket.emit('room-error', { message: 'AI opponents are not available for this game.' });
         return;
       }
       const gameConfig = gamesConfig.find((g: any) => g.id === room.gameId);
@@ -1234,6 +1287,25 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       const game = gamesRegistry['jigsaw'] as any;
       if (game.setGridSize) {
         game.setGridSize(room, data.gridSize);
+      }
+      broadcastGameState(roomKey, room, io);
+    },
+
+    setBlazingEightsOptions(
+      roomKey: string,
+      socket: Socket,
+      data: { turnTimerSeconds: number },
+      io: SocketIOServer
+    ) {
+      if (!rooms.has(roomKey)) return;
+      const room = rooms.get(roomKey)!;
+      if (room.gameId !== 'blazing-eights' || room.gameStarted) return;
+      const host = room.gameState.players.find((p: any) => p.id === socket.id);
+      if (!host || host.player !== 1) return;
+
+      const game = gamesRegistry['blazing-eights'] as any;
+      if (game?.setTurnTimer) {
+        game.setTurnTimer(room.gameState, data.turnTimerSeconds);
       }
       broadcastGameState(roomKey, room, io);
     },
