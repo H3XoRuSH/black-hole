@@ -51,7 +51,7 @@ export const ESCAPE_ROOM_CATALOG: EscapeRoomCatalogEntry[] = [
     name: 'The Bloodline',
     description: 'An ancestral crypt steeped in crimson lineage. Uncover the family\'s secrets to break the seal.',
     difficulty: 'very-easy',
-    puzzleCount: 8,
+    puzzleCount: 7,
     hasScenes: true,
   },
   {
