@@ -230,6 +230,7 @@
                 <button
                   type="button"
                   @click="triviaTab = 'curated'; updateTriviaOptions()"
+                  :disabled="isGeneratingAiTrivia"
                   class="px-2.5 py-1 text-[10px] sm:text-[11px] font-black uppercase tracking-wider transition-colors border-l-2 border-black cursor-pointer"
                   :class="triviaTab === 'curated' ? 'bg-neo-secondary text-black' : 'bg-white dark:bg-neo-card-bg text-neo-text/60'"
                 >
@@ -251,6 +252,7 @@
                 <div class="flex gap-2">
                   <input
                     v-model="customTopic"
+                    :disabled="isGeneratingAiTrivia"
                     maxlength="40"
                     @input="updateTriviaOptions"
                     placeholder="e.g. 90s Anime, Video Game Music..."
@@ -699,7 +701,7 @@ export default defineComponent({
       return !!this.triviaOptions.isGeneratingAi;
     },
     hasAiTriviaQuestions(): boolean {
-      return (this.triviaOptions.aiQuestions?.length || 0) > 0;
+      return this.triviaOptions.aiQuestions?.length === 10;
     },
     isAiQuestionsGeneratedForCurrentTopic(): boolean {
       if (!this.hasAiTriviaQuestions) return false;

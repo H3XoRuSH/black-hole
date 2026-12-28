@@ -57,10 +57,10 @@ export const onGameStart = async (room: Room): Promise<void> => {
   const gameState = room.gameState as TriviaGameState;
   let questions: TriviaQuestion[] = [];
 
-  if (gameState.triviaOptions?.aiQuestions && gameState.triviaOptions.aiQuestions.length > 0) {
+  if (gameState.triviaOptions?.aiQuestions?.length === 10) {
     questions = gameState.triviaOptions.aiQuestions;
   } else {
-    questions = await fetchQuestions(10, gameState.triviaOptions);
+    questions = await fetchQuestions(10, gameState.triviaOptions, room.triviaHistory);
   }
 
   gameState.questions = questions;

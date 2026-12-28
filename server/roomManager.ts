@@ -42,6 +42,8 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
   const disconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const bingoIntervals = new Map<string, ReturnType<typeof setInterval>>();
   const triviaTimers = new Map<string, ReturnType<typeof setTimeout>[]>();
+  // Keep history across rooms created by the same host without broadcasting it.
+  const triviaHistories = new WeakMap<Socket, NonNullable<Room['triviaHistory']>>();
   const pictionaryTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   function startBingoTimer(roomKey: string, room: Room, io: SocketIOServer) {
@@ -421,6 +423,10 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       socket.join(roomKey);
       socketRooms.set(socket.id, { roomKey, playerNumber: 1 });
       const room = rooms.get(roomKey)!;
+      if (gameId === 'trivia') {
+        room.triviaHistory = triviaHistories.get(socket) ?? new Map();
+        triviaHistories.set(socket, room.triviaHistory);
+      }
       socket.emit('waiting-for-player', { roomKey, player: 1, gameId, gameState: getFilteredState(room, 1), sessionToken });
       return roomKey;
     },
@@ -498,6 +504,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         socket.emit('room-error', { message: 'All players must be ready to start.' });
         return;
       }
+      if (room.gameId === 'trivia' && room.gameState.triviaOptions?.isGeneratingAi) return;
       room.gameStarted = true;
       room.gameState.players.forEach((p: any) => p.ready = false);
 
@@ -634,6 +641,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         socketRooms.delete(player.id);
       }
       player.id = socket.id;
+      if (playerNumber === 1 && room.triviaHistory) triviaHistories.set(socket, room.triviaHistory);
       socket.join(roomKey);
       socketRooms.set(socket.id, { roomKey, playerNumber });
 
@@ -832,7 +840,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         });
     },
 
-    newGame(roomKey: string, socket: Socket, io: SocketIOServer) {
+    async newGame(roomKey: string, socket: Socket, io: SocketIOServer) {
       if (!rooms.has(roomKey)) {
         socket.emit('room-error', { message: 'Room does not exist.' });
         return;
@@ -843,6 +851,8 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         socket.emit('room-error', { message: 'You are not in this room.' });
         return;
       }
+      const trivia = room.gameId === 'trivia' ? room.gameState as TGS : undefined;
+      if (trivia && (trivia.phase !== 'game-over' || trivia.triviaOptions.isGeneratingAi)) return;
       player.ready = true;
       io.to(roomKey).emit('player-ready', { player: player.player });
 
@@ -861,7 +871,28 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       if (allReady && playerCount >= minPlayers) {
         const game = gamesRegistry[room.gameId];
         if (game) {
-          if (playerCount === 2) {
+          const customTopic = trivia?.triviaOptions.customTopic;
+          let nextDeck;
+          if (trivia && customTopic) {
+            trivia.triviaOptions = { customTopic, isGeneratingAi: true };
+            broadcastGameState(roomKey, room, io);
+            try {
+              nextDeck = await generateAiQuestions(customTopic, 10, room.triviaHistory);
+            } catch (error) {
+              if (rooms.get(roomKey)?.gameState !== trivia) return;
+              trivia.players.forEach((p) => {
+                p.ready = false;
+              });
+              trivia.triviaOptions = {
+                customTopic,
+                aiGenerationError: error instanceof Error ? error.message : 'Please try again.',
+              };
+              broadcastGameState(roomKey, room, io);
+              return;
+            }
+            if (rooms.get(roomKey)?.gameState !== trivia) return;
+          }
+          if (playerCount === 2 && !trivia) {
             const p1 = room.gameState.players.find((p: any) => p.player === 1);
             const p2 = room.gameState.players.find((p: any) => p.player === 2);
             if (p1 && p2) {
@@ -875,6 +906,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
           }
           const prevGridSize = room.gameId === 'jigsaw' ? room.gameState.gridSize : undefined;
           room.gameState = game.resetState(room.gameState.players);
+          if (nextDeck) room.gameState.triviaOptions = { customTopic, aiQuestions: nextDeck };
           if (prevGridSize !== undefined) {
             const jigsawMod = gamesRegistry['jigsaw'] as any;
             if (jigsawMod?.setGridSize) jigsawMod.setGridSize(room, prevGridSize);
@@ -1028,7 +1060,9 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       if (!host || host.player !== 1) return;
 
       const topic = data.customTopic ? sanitizeTopic(data.customTopic) : undefined;
-      const existingAiQuestions = room.gameState.triviaOptions?.aiQuestions;
+      const options = room.gameState.triviaOptions;
+      if (room.gameStarted || options?.isGeneratingAi) return;
+      const existingAiQuestions = topic && options?.customTopic === topic ? options.aiQuestions : undefined;
 
       room.gameState.triviaOptions = {
         categorySlug: data.categorySlug,
@@ -1048,7 +1082,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       if (!host || host.player !== 1) return;
 
       const topic = sanitizeTopic(data.customTopic);
-      if (!topic) return;
+      if (!topic || room.gameStarted || room.gameState.triviaOptions?.isGeneratingAi) return;
 
       room.gameState.triviaOptions = {
         ...room.gameState.triviaOptions,
@@ -1060,7 +1094,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       broadcastGameState(roomKey, room, io);
 
       try {
-        const questions = await generateAiQuestions(topic, 10);
+        const questions = await generateAiQuestions(topic, 10, room.triviaHistory);
         const updatedRoom = rooms.get(roomKey);
         if (!updatedRoom) return;
 

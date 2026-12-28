@@ -163,6 +163,7 @@ export interface ChatMessage {
 }
 
 export interface Room {
+  triviaHistory?: Map<string, TriviaQuestion[]>;
   gameId: string;
   gameState: any;
   gameStarted?: boolean;

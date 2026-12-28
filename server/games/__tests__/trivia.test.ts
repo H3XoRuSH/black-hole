@@ -75,17 +75,21 @@ describe('createInitialState / resetState / onGameStart', () => {
     expect(state.totalLetters).toBe(5);
   });
 
-  it('onGameStart uses pre-generated aiQuestions when present', async () => {
-    const aiQs = [
-      { category: 'AI Custom', difficulty: 'medium', question: 'What is 2+2?', correctAnswer: 'four' },
-    ];
+  it('onGameStart uses a complete pre-generated deck', async () => {
+    const aiQs = Array.from({ length: 10 }, (_, i) => ({
+      category: 'Math', difficulty: 'medium', question: `What is ${1000 + i} + 1?`, correctAnswer: String(1001 + i),
+    }));
     const state = stateWithPlayers({
-      triviaOptions: { aiQuestions: aiQs as any, customTopic: 'Math' },
+      triviaOptions: { aiQuestions: aiQs, customTopic: 'Math' },
     });
     const room = createRoom('trivia', state);
     await onGameStart(room);
     expect(state.questions).toEqual(aiQs);
     expect(state.answerDisplay).toBe('____');
+
+    state.triviaOptions = { aiQuestions: aiQs.slice(0, 8), customTopic: 'Math' };
+    await onGameStart(room);
+    expect(state.questions[0].correctAnswer).toBe('apple');
   });
 });
 

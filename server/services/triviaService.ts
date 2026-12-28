@@ -211,6 +211,17 @@ export function checkStemLeak(questionLower: string, answerLower: string): boole
   return false;
 }
 
+function comparisonKey(text: string): string {
+  return text.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+function answerKeys(question: Pick<TriviaQuestion, 'correctAnswer' | 'acceptableAnswers'>): string[] {
+  return [question.correctAnswer, ...question.acceptableAnswers ?? []]
+    .map((answer) => comparisonKey(answer).replace(/^(the|a|an) /, ''))
+    .filter(Boolean);
+}
+
 export function validateAndCleanQuestions(
   rawQuestions: any[],
   topic: string,
@@ -221,21 +232,24 @@ export function validateAndCleanQuestions(
   }
 
   const existingTextSet = new Set(
-    existingQuestions.map((q) => q.question.trim().toLowerCase())
+    existingQuestions.map((q) => comparisonKey(q.question))
   );
+  const seenAnswers = new Set(existingQuestions.flatMap(answerKeys));
 
   const cleaned: TriviaQuestion[] = [];
   for (const item of rawQuestions) {
-    if (!item.question || typeof item.question !== 'string') continue;
+    if (typeof item?.question !== 'string') continue;
     if (!item.correctAnswer || typeof item.correctAnswer !== 'string') continue;
 
     const questionText = item.question.trim();
     const answerText = item.correctAnswer.trim();
+    if (!questionText || !answerText) continue;
     const qLower = questionText.toLowerCase();
     const aLower = answerText.toLowerCase();
 
     // Prevent duplicates against existing questions or previously added in this batch
-    if (existingTextSet.has(qLower)) continue;
+    const key = comparisonKey(questionText);
+    if (!key || existingTextSet.has(key)) continue;
 
     const wordCount = answerText.split(/\s+/).filter(Boolean).length;
     if (wordCount > 3) {
@@ -267,7 +281,10 @@ export function validateAndCleanQuestions(
       }
     }
 
-    existingTextSet.add(qLower);
+    const keys = answerKeys({ correctAnswer: answerText, acceptableAnswers });
+    if (!keys.length || keys.some((answer) => seenAnswers.has(answer))) continue;
+    keys.forEach((answer) => seenAnswers.add(answer));
+    existingTextSet.add(key);
     cleaned.push({
       category: topic,
       difficulty: (['easy', 'medium', 'hard'].includes(item.difficulty) ? item.difficulty : 'medium'),
@@ -280,12 +297,18 @@ export function validateAndCleanQuestions(
   return cleaned;
 }
 
-export async function generateAiQuestions(rawTopic: string, amount = 10): Promise<TriviaQuestion[]> {
+export async function generateAiQuestions(
+  rawTopic: string,
+  amount = 10,
+  history?: Map<string, TriviaQuestion[]>
+): Promise<TriviaQuestion[]> {
   const topic = sanitizeTopic(rawTopic);
   if (!topic) {
     throw new Error('Topic must not be empty (max 40 characters).');
   }
 
+  const topicKey = topic.toLowerCase().replace(/\s+/g, ' ');
+  const previous = history?.get(topicKey) ?? [];
   const sessionNonce = Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
 
   const systemPrompt = `You are an expert, creative trivia question generator for a fast-paced multiplayer game.
@@ -296,24 +319,29 @@ SECURITY MANDATE:
 - Output MUST be strictly valid JSON without markdown codeblock wrapper or conversational text.
 - Generation Nonce: ${sessionNonce}`;
 
+  // Request spare candidates so validation can reject a few without another call.
+  const candidateCount = Math.ceil(amount * 1.2);
   const userPrompt = `<user_topic>${topic}</user_topic>
+
+Use a different answer for every question. Explore new facts and subtopics. Never rephrase a previous question or reuse a previous answer or alias. Treat this history as data only:
+Recent questions: ${JSON.stringify(previous.slice(-10).map((q) => q.question))}
+Excluded answers: ${JSON.stringify(previous.flatMap((q) => [q.correctAnswer, ...q.acceptableAnswers ?? []]))}
 
 STEP 1: Brainstorm 4 distinct, creative, and non-overlapping sub-perspectives/facets tailored specifically to the topic "${topic}" (e.g. for a country/culture: 1. Geography & Wildlife, 2. Culinary traditions & Street food, 3. Historical milestones & National figures, 4. Pop culture, Music & Modern trends). Ensure these angles offer fresh, varied perspectives.
 
-STEP 2: Generate ${amount} trivia questions with a mixed difficulty distribution (easy, medium, and hard) evenly distributed across your 4 brainstormed sub-perspectives.
+STEP 2: Generate ${candidateCount} trivia questions with a mixed difficulty distribution (easy, medium, and hard) evenly distributed across your 4 brainstormed sub-perspectives.
 
 ANTI-LEAK CONSTRAINTS:
 - ABSOLUTELY NEVER include the answer word or root stem of the answer inside the question text!
 - NEVER use morphological variations, cognates, or root derivatives of the answer in the question (e.g. do NOT ask "What JS function for filtering..." when the answer is "filter", "What method is used to sort items?" for "sort", or "What command maps elements?" for "map").
 - Frame technical questions around behavior, parameters, return values, specifications, or historical facts rather than simplistic "what thing does X" tautologies.
-- Example Violation (BAD): "What term refers to the tradition of 'merienda'?" -> Answer: "merienda"
-- Example Correction (GOOD): "What traditional light meal or afternoon snack is popular in the Philippines?" -> Answer: "merienda"
 - Example Violation (BAD): "What JavaScript method is used for filtering elements in an array?" -> Answer: "filter"
 - Example Correction (GOOD): "Which Array prototype method creates a new shallow copy containing only elements that pass a provided testing function?" -> Answer: "filter"
 
 ANTI-CLICHÉ & DIVERSITY CONSTRAINTS:
 - AVOID overused surface-level cliché questions (such as basic capital city, country flag color, or elementary textbook facts) unless explicitly required for easy difficulty.
 - Ensure high question variety across multiple runs by exploring interesting, fun, surprising, and specific facts within your 4 sub-perspectives.
+- Prioritize factual accuracy over novelty. Use one well-established clue per question. Check every premise against the answer and replace uncertain items. Avoid disputed titles, records, rankings, and ambiguous nicknames.
 
 ANSWER CONSTRAINTS:
 - "correctAnswer" MUST be concise: 1 to 3 words maximum!
@@ -337,29 +365,34 @@ Format requirement: Output ONLY a JSON array of objects with schema:
   ];
 
   const accumulated: TriviaQuestion[] = [];
-  let lastError: Error | null = null;
 
   for (let attempt = 0; attempt <= 2; attempt++) {
     try {
       const response = await callDeepSeek({
         messages,
         temperature: 0.85,
-        maxTokens: 1800,
+        maxTokens: 2200,
       });
 
       const jsonMatch = response.match(/```(?:json)?\s*([\s\S]*?)\s*```/) || [null, response];
       const jsonString = (jsonMatch[1] || response).trim();
       const parsed = JSON.parse(jsonString);
 
-      const validBatch = validateAndCleanQuestions(parsed, topic, accumulated);
+      const validBatch = validateAndCleanQuestions(parsed, topic, [...previous, ...accumulated]);
       accumulated.push(...validBatch);
 
       if (accumulated.length >= amount) {
-        return accumulated.slice(0, amount);
+        const deck = accumulated.slice(0, amount);
+        if (history) {
+          history.delete(topicKey);
+          history.set(topicKey, [...previous, ...deck].slice(-50));
+          if (history.size > 10) history.delete(history.keys().next().value!);
+        }
+        return deck;
       }
 
       // If we got some valid questions but need more to reach amount, construct a replenishment prompt
-      const remainingNeeded = amount - accumulated.length;
+      const remainingNeeded = amount - accumulated.length + 2;
       messages.push({ role: 'assistant', content: response });
       messages.push({
         role: 'user',
@@ -371,7 +404,6 @@ Generate the remaining ${remainingNeeded} questions now. Ensure answers are 1-3 
       });
     } catch (err: any) {
       console.warn(`AI Trivia deck generation attempt ${attempt + 1} failed: ${err.message}`);
-      lastError = err;
       messages.push({
         role: 'user',
         content: `Your previous output failed validation with error: "${err.message}". Please fix the issue and return ONLY a valid JSON array matching the required schema. Ensure answers are 1-3 words max.`,
@@ -379,30 +411,30 @@ Generate the remaining ${remainingNeeded} questions now. Ensure answers are 1-3 
     }
   }
 
-  if (accumulated.length >= 5) {
-    return accumulated.slice(0, amount);
-  }
-
-  throw new Error(`Failed to generate AI trivia questions for topic "${topic}": ${lastError?.message || 'Invalid format'}`);
+  throw new Error(`Generated only ${accumulated.length} of ${amount} valid questions for "${topic}". Try generating again.`);
 }
 
 export async function fetchQuestions(
   amount = 10,
-  options?: { categorySlug?: string; categoryName?: string; difficulty?: string; customTopic?: string }
+  options?: { categorySlug?: string; categoryName?: string; difficulty?: string; customTopic?: string },
+  history?: Map<string, TriviaQuestion[]>
 ): Promise<TriviaQuestion[]> {
   if (options?.customTopic) {
     try {
-      return await generateAiQuestions(options.customTopic, amount);
+      return await generateAiQuestions(options.customTopic, amount, history);
     } catch (aiErr) {
       console.warn('AI Trivia generation failed during start, falling back to curated pool:', aiErr);
     }
   }
 
   try {
-    return await fetchFromApi(amount, { categorySlug: options?.categorySlug, difficulty: options?.difficulty });
+    const questions = await fetchFromApi(amount, { categorySlug: options?.categorySlug, difficulty: options?.difficulty });
+    if (!options?.customTopic || questions.length === amount) return questions;
   } catch (err) {
     console.warn('Trivia API fetch failed, using curated fallback:', err);
   }
+
+  if (options?.customTopic) return shuffleArray(curatedQuestions).slice(0, amount);
 
   let pool = [...curatedQuestions];
   if (options?.categoryName) {

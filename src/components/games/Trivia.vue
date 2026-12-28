@@ -80,6 +80,23 @@
           </div>
         </div>
 
+        <div v-if="gameState.triviaOptions?.customTopic" class="space-y-2">
+          <p class="text-sm font-bold">{{ gameState.triviaOptions.customTopic }}</p>
+          <p v-if="gameState.triviaOptions.aiGenerationError" role="alert" class="text-sm font-bold text-red-600 dark:text-red-300">
+            {{ gameState.triviaOptions.aiGenerationError }}
+          </p>
+          <button
+            type="button"
+            class="neo-btn w-full bg-neo-secondary text-black font-black uppercase py-2.5 px-4 cursor-pointer disabled:cursor-wait"
+            :disabled="ready || gameState.triviaOptions.isGeneratingAi"
+            @click="newGame"
+          >
+            <template v-if="gameState.triviaOptions.isGeneratingAi">Generating 10 questions…</template>
+            <template v-else-if="ready">Waiting for other players…</template>
+            <template v-else>Next 10 questions</template>
+          </button>
+        </div>
+
         <router-link
           to="/menu"
           class="bg-neo-accent text-white font-black py-2.5 px-8 rounded-none transition-all duration-100 cursor-pointer neo-btn uppercase tracking-wider w-full block text-center"
@@ -285,7 +302,8 @@ export default defineComponent({
       gameState,
       gameOver: () => !!gameState.value?.winner,
       lobbyRoute: '/trivia/lobby',
-      onGameState: (newState: any) => {
+      onGameState: (newState: GameState, { setReady }) => {
+        if (!newState.winner || newState.triviaOptions?.aiGenerationError) setReady(false);
         gameState.value = newState;
       },
     });
