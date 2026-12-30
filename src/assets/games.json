@@ -48,7 +48,7 @@
     "description": "A classic 2-player connection game. Drop colored discs into a 7x6 grid, and be the first to form a horizontal, vertical, or diagonal line of four of your own discs!",
     "route": "/connect-four/lobby",
     "status": "active",
-    "color": "#c68039",
+    "color": "#996b00",
     "tags": [
       "ai",
       "multiplayer"
@@ -396,7 +396,7 @@
     "description": "A real-time cooperative jigsaw puzzle for 2-8 players! Race together to assemble the image — drag pieces from the tray onto the board and snap them into place. Finish as fast as you can!",
     "route": "/jigsaw/lobby",
     "status": "hidden",
-    "color": "#c63980",
+    "color": "#894d70",
     "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z\"/><line x1=\"7\" y1=\"7\" x2=\"7.01\" y2=\"7\"/></svg>",
     "rules": [
       {
@@ -432,7 +432,7 @@
     "description": "A fast multiplayer visual matching race for 2-8 players. Find the one image shared by your card and the center card before anyone else!",
     "route": "/spot-it/lobby",
     "status": "active",
-    "color": "#e05a47",
+    "color": "#ce216c",
     "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"12\" height=\"15\" rx=\"1\"/><rect x=\"9\" y=\"3\" width=\"12\" height=\"15\" rx=\"1\" fill=\"currentColor\" fill-opacity=\"0.18\"/><circle cx=\"14\" cy=\"9\" r=\"2\"/><path d=\"m10 16 2.5-3 2 2 1.5-2 2 3\"/></svg>",
     "rules": [
       {
@@ -468,7 +468,7 @@
     "description": "A chaotic Crazy Eights card game for 2-8 players! Match suits or ranks, unleash Wild 8s, Hand Swaps, Quick Draws, Skips, and Reverses, and be the first to empty your hand!",
     "route": "/blazing-eights/lobby",
     "status": "active",
-    "color": "#e67e22",
+    "color": "#bc4900",
     "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"2\"/><circle cx=\"12\" cy=\"9.5\" r=\"2.2\"/><circle cx=\"12\" cy=\"14.5\" r=\"2.6\"/><path d=\"M8 5.5h.01M16 18.5h.01\"/></svg>",
     "rules": [
       {
@@ -504,7 +504,7 @@
     "description": "Race the fuse! Take turns naming words that start with the same letters. Pass the bomb before it blows!",
     "route": "/word-bomb/lobby",
     "status": "active",
-    "color": "#f05443",
+    "color": "#00768a",
     "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"14\" r=\"8\"/><path d=\"M5 14q0-4 4-5M13 6l2-2 3 3-2 2m1-4 1-1m2-2 1-1m0 4h2M17 1v1\"/></svg>",
     "rules": [
       {
