@@ -492,5 +492,33 @@
         "desc": "Turn timer is off by default. The host can enable a 15s or 30s turn timer in the lobby — missing the timer adds 1 penalty card and passes your turn."
       }
     ]
+  },
+  {
+    "id": "word-bomb",
+    "name": "Word Bomb",
+    "minPlayers": 2,
+    "maxPlayers": 8,
+    "tags": [
+      "multiplayer"
+    ],
+    "description": "Race the fuse! Take turns naming words that start with the same letters. Pass the bomb before it blows!",
+    "route": "/word-bomb/lobby",
+    "status": "active",
+    "color": "#f05443",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"14\" r=\"8\"/><path d=\"M5 14q0-4 4-5M13 6l2-2 3 3-2 2m1-4 1-1m2-2 1-1m0 4h2M17 1v1\"/></svg>",
+    "rules": [
+      {
+        "title": "Pass the bomb",
+        "desc": "On your turn, type an English word of at least three letters starting with the letters shown. For TRA, try TRAIN, TRACK or TRAVEL. Press Enter or tap Pass."
+      },
+      {
+        "title": "Beat the fuse",
+        "desc": "Keep the same prefix until the bomb explodes. Each new word passes the bomb and adds two seconds. Repeated words are rejected without penalty. Try another word while the fuse burns."
+      },
+      {
+        "title": "Last player standing",
+        "desc": "You start with three lives. A red, shaking bomb means time is running low. When it explodes, the holder loses a life and the next player gets a new prefix. At zero lives you sit out. The last player left wins!"
+      }
+    ]
   }
 ]

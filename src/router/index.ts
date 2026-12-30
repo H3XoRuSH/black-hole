@@ -10,6 +10,7 @@ const Battleship = () => import('../components/games/Battleship.vue');
 const Checkers = () => import('../components/games/Checkers.vue');
 const Bingo = () => import('../components/games/Bingo.vue');
 const Trivia = () => import('../components/games/Trivia.vue');
+const WordBomb = () => import('../components/games/WordBomb.vue');
 const InfiniteWordChain = () => import('../components/games/InfiniteWordChain.vue');
 const Pictionary = () => import('../components/games/Pictionary.vue');
 const EscapeRoom = () => import('../components/games/EscapeRoom.vue');
@@ -101,6 +102,20 @@ const routes: Array<RouteRecordRaw> = [
     component: Trivia,
     props: true,
     meta: { title: 'Trivia - Gab\'s Arcade' },
+  },
+  {
+    path: '/word-bomb/lobby',
+    name: 'WordBombLobby',
+    component: Lobby,
+    props: { gameId: 'word-bomb', gameName: 'Word Bomb' },
+    meta: { title: 'Word Bomb - Gab\'s Arcade' },
+  },
+  {
+    path: '/word-bomb/game/:roomKey',
+    name: 'WordBombGame',
+    component: WordBomb,
+    props: true,
+    meta: { title: 'Word Bomb - Gab\'s Arcade' },
   },
   {
     path: '/infinite-word-chain/lobby',

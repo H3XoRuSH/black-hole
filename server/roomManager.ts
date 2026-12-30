@@ -1,3 +1,4 @@
+import { explode, warningWindow } from './games/word-bomb.js';
 import { Socket, Server as SocketIOServer } from 'socket.io';
 import { randomUUID } from 'crypto';
 import type { Room, TriviaGameState as TGS, ChatMessage } from '../src/types/shared.js';
@@ -46,6 +47,30 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
   const triviaHistories = new WeakMap<Socket, NonNullable<Room['triviaHistory']>>();
   const pictionaryTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const blazingEightsTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  const bombTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  function stopBombTimer(roomKey: string) {
+    clearTimeout(bombTimers.get(roomKey));
+    bombTimers.delete(roomKey);
+  }
+
+  function scheduleBomb(roomKey: string, room: Room, io: SocketIOServer) {
+    if (room.gameId !== 'word-bomb') return;
+    stopBombTimer(roomKey);
+    const state = room.gameState;
+    if (state.winner || !state.fuseEndsAt) return;
+    // Wake at the warning threshold first, then at detonation.
+    const nextEvent = state.fuseEndsAt - (state.urgent ? 0 : warningWindow);
+    bombTimers.set(roomKey, setTimeout(() => {
+      bombTimers.delete(roomKey);
+      if (rooms.get(roomKey)?.gameState !== state) return;
+      if (Date.now() >= state.fuseEndsAt) explode(state);
+      else state.urgent = true;
+      broadcastGameState(roomKey, room, io);
+      scheduleBomb(roomKey, room, io);
+    }, Math.max(0, nextEvent - Date.now())));
+  }
 
   function stopBlazingEightsTimer(roomKey: string) {
     const timer = blazingEightsTimers.get(roomKey);
@@ -298,6 +323,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
   function getFilteredState(room: Room, playerNum: number) {
     const gs = { ...room.gameState };
     delete gs.moveHistory;
+    if (room.gameId === 'word-bomb') delete gs.fuseEndsAt;
 
     if (Array.isArray(gs.players)) {
       gs.players = gs.players.map((p: any) => {
@@ -561,6 +587,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       });
       triggerAIMoveIfActive(roomKey, room, io);
       startBingoTimer(roomKey, room, io);
+      scheduleBomb(roomKey, room, io);
       scheduleBlazingEightsTimer(roomKey, room, io);
 
       if (room.gameId === 'trivia') {
@@ -616,6 +643,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
             });
             socket.leave(roomKey);
             rooms.delete(roomKey);
+            stopBombTimer(roomKey);
             stopBingoTimer(roomKey);
             stopTriviaTimers(roomKey);
             stopBlazingEightsTimer(roomKey);
@@ -629,6 +657,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
               });
               socket.leave(roomKey);
               rooms.delete(roomKey);
+              stopBombTimer(roomKey);
               stopBingoTimer(roomKey);
               stopTriviaTimers(roomKey);
               stopBlazingEightsTimer(roomKey);
@@ -716,6 +745,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
           gameId: room.gameId,
         });
         rooms.delete(roomKey);
+        stopBombTimer(roomKey);
         stopBingoTimer(roomKey);
         stopTriviaTimers(roomKey);
         stopBlazingEightsTimer(roomKey);
@@ -725,6 +755,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
             message: 'The host has disconnected.',
           });
           rooms.delete(roomKey);
+          stopBombTimer(roomKey);
           stopBingoTimer(roomKey);
           stopTriviaTimers(roomKey);
           stopBlazingEightsTimer(roomKey);
@@ -817,6 +848,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
             }
           }
 
+          if (room.gameId === 'word-bomb') scheduleBomb(roomKey, room, io);
           broadcastGameState(roomKey, room, io);
 
           if (room.gameId === 'trivia') {
@@ -949,6 +981,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         return;
       }
       const trivia = room.gameId === 'trivia' ? room.gameState as TGS : undefined;
+      if (room.gameId === 'word-bomb' && !room.gameState.winner) return;
       if (trivia && (trivia.phase !== 'game-over' || trivia.triviaOptions.isGeneratingAi)) return;
       player.ready = true;
       io.to(roomKey).emit('player-ready', { player: player.player });
@@ -1017,6 +1050,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
           broadcastGameState(roomKey, room, io);
           triggerAIMoveIfActive(roomKey, room, io);
           startBingoTimer(roomKey, room, io);
+          scheduleBomb(roomKey, room, io);
           scheduleBlazingEightsTimer(roomKey, room, io);
 
           if (room.gameId === 'jigsaw') {
