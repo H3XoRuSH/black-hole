@@ -5,28 +5,60 @@ const data: EscapeRoomData = {
   name: 'The Blackwood Masquerade',
   description: 'A locked-room murder mystery inside the gothic manor of the late Lord Blackwood. Cross-reference evidence across the estate to uncover the mastermind.',
   difficulty: 'extreme',
-  intro: 'The grandfather clock in the foyer chimes thirteen times... then stops.\n\nLord Blackwood lies dead in his leather study chair, his eyes wide with terror and the faint, bitter scent of almonds hanging in the cold air. Poison.\n\nSuddenly, a heavy iron seal slides over the entrance. Lord Blackwood\'s clockwork house-lock has sealed the manor, trapping you inside with a killer\'s trail.\n\nTwo passages lie before you: the heavy oak door leading to the damp, misty Glass Conservatory, and a hidden servant\'s hatch descending into the shadows of the Wine Cellar.\n\nThe truth is scattered across these halls—but someone has gone to great lengths to falsify the clues and lead you astray. You must cross-reference the evidence, decipher the ancient codes, and backtrack through the manor to reveal the mastermind... before the poison claims its next victim.',
+  intro: 'The grandfather clock in the study chimes thirteen times... then stops.\n\nLord Blackwood lies dead in his leather study chair, his eyes wide with terror and the faint, bitter scent of almonds hanging in the cold air. Poison.\n\nSuddenly, a heavy iron seal slides over the entrance. Lord Blackwood\'s clockwork house-lock has sealed the manor, trapping you inside with a killer\'s trail.\n\nTwo passages lie before you: the heavy oak door leading to the damp, misty Glass Conservatory, and a hidden servant\'s hatch descending into the shadows of the Wine Cellar.\n\nThe truth is scattered across these halls—but someone has gone to great lengths to falsify the clues and lead you astray. You must cross-reference the evidence, decipher the hidden codes, and backtrack through the manor to reveal the mastermind... before the poison claims its next victim.',
   locations: [
     {
       id: 'study',
       name: 'Lord Blackwood\'s Study',
-      description: 'Gothic wood panels cover the walls. Lord Blackwood\'s body rests in the center chair, the faint scent of bitter almonds still clinging to his lips. A grand fireplace, a grandfather clock, and a locked wall safe hold the initial keys to his death.'
+      description: 'The fire is out. A whiff of bitter almonds hangs over Blackwood’s chair.',
+      sceneImage: 'the-blackwood-masquerade/study',
+      hotspots: [
+        { nodeId: 'study-blueprint', x: 3, y: 1, w: 14, h: 27 },
+        { nodeId: 'study-scrapbook', x: 1, y: 29, w: 19, h: 20 },
+        { nodeId: 'study-staff-roster', x: 4, y: 51, w: 14, h: 22 },
+        { nodeId: 'study-door', x: 21, y: 3, w: 18, h: 70, leadsToLocationId: 'conservatory', leadsToLabel: 'Enter Conservatory →' },
+        { nodeId: 'study-hatch', x: 1, y: 77, w: 31, h: 20, leadsToLocationId: 'wine-cellar', leadsToLabel: 'Enter Wine Cellar →' },
+        { nodeId: 'study-safe', x: 42, y: 6, w: 15, h: 25 },
+        { nodeId: 'study-corpse', label: 'Blackwood’s Chair', x: 40, y: 33, w: 20, h: 47 },
+        { nodeId: 'study-fireplace', x: 61, y: 29, w: 25, h: 41 },
+        { nodeId: 'study-clock-case', x: 86, y: 2, w: 14, h: 69 },
+        { nodeId: 'study-will', x: 72, y: 72, w: 19, h: 14 }
+      ]
     },
     {
       id: 'conservatory',
       name: 'The Glass Conservatory',
-      description: 'A misty dome of glass filled with exotic plants, overgrown planters, and stone monuments. The humid air carries the sound of dripping water and the shadow of a stone sundial.'
+      description: 'Moonlight filters through the roses. Water drips from a stone pitcher, stops, then starts again.',
+      sceneImage: 'the-blackwood-masquerade/conservatory',
+      hotspots: [
+        { nodeId: 'cons-plants', x: 3, y: 5, w: 27, h: 65 },
+        { nodeId: 'cons-planter', x: 3, y: 71, w: 35, h: 27 },
+        { nodeId: 'cons-statue', x: 34, y: 10, w: 31, h: 58 },
+        { nodeId: 'cons-scytale-helper', x: 44, y: 70, w: 33, h: 24 },
+        { nodeId: 'cons-sundial', x: 77, y: 31, w: 17, h: 49 }
+      ]
     },
     {
       id: 'wine-cellar',
       name: 'The Wine Cellar & Vault',
-      description: 'A cold, subterranean vault stacked with iron wine racks and heavy aging barrels. Locked cabinets and a riveted iron vault door shield the mastermind\'s final records.'
+      description: 'A single glass of red wine waits at the foot of the ladder. Across the cellar, a gilt mask watches over the vault.',
+      sceneImage: 'the-blackwood-masquerade/wine-cellar',
+      hotspots: [
+        { nodeId: 'cellar-lockers', x: 2, y: 25, w: 25, h: 39 },
+        { nodeId: 'cellar-monogrammed-tray', x: 1, y: 65, w: 27, h: 23 },
+        { nodeId: 'cellar-vault-door', x: 29, y: 12, w: 21, h: 55 },
+        { nodeId: 'study-hatch-note', x: 51, y: 41, w: 15, h: 37 },
+        { nodeId: 'cellar-racks', x: 74, y: 11, w: 25, h: 35 },
+        { nodeId: 'cellar-barrel', x: 69, y: 47, w: 31, h: 50 }
+      ]
     }
   ],
   nodes: [
     // Lord Blackwood's Study Nodes
     {
       id: 'study-scrapbook',
+      propStyle: 'tome',
+      shortNarrative: 'Draw a 5 × 5 square. Write the keyword across it, skipping repeats. Fill the remaining spaces alphabetically, sharing one cell for I and J.\nRead row first, then column. With BALLOON, the first two rows are BALON and CDEFG, so E is 23.',
       locationId: 'study',
       parentId: null,
       type: 'dialogue',
@@ -36,6 +68,8 @@ const data: EscapeRoomData = {
     },
     {
       id: 'study-blueprint',
+      propStyle: 'blueprint',
+      shortNarrative: 'Trace only the lines touching each letter. Add a dot for the right-hand copy.\n|  A|B|C       J|K|L\n|  -+-+-       -+-+-\n|  D|E|F       M|N|O\n|  -+-+-       -+-+-\n|  G|H|I       P|Q|R\n|\n|  \\ S /       \\ W /\n| T  ×  U     X  ×  Y\n|  / V \\       / Z \\',
       locationId: 'study',
       parentId: null,
       type: 'dialogue',
@@ -45,6 +79,7 @@ const data: EscapeRoomData = {
     },
     {
       id: 'study-corpse',
+      shortNarrative: 'Blackwood’s lips are blue. Bitter almonds on his breath suggest cyanide. His fist grips a torn wine label bearing the cellar crest.',
       locationId: 'study',
       parentId: null,
       type: 'dialogue',
@@ -54,6 +89,7 @@ const data: EscapeRoomData = {
     },
     {
       id: 'study-fireplace',
+      shortNarrative: 'A charred diary pokes through the cold ash.',
       locationId: 'study',
       parentId: null,
       type: 'dialogue',
@@ -63,22 +99,26 @@ const data: EscapeRoomData = {
     },
     {
       id: 'study-diary',
+      propStyle: 'paper',
+      shortNarrative: '“I hid the iron poker in the fireplace. The clock casing holds both passage keys.”\nKeyword  M U R D E R\nCipher   23 15 34 34 21 13',
+      widget: { type: 'dial', mode: 'letters', length: 6, style: 'brass' },
       locationId: 'study',
       parentId: 'study-fireplace',
       type: 'puzzle',
       label: 'Charred Diary',
       narrative: 'A burnt journal is wedged in the grate. The outer edges are scorched, but a clean grid of numbers is etched at the bottom of the page.',
-      question: 'The charred diary entry reads:\n\n"I hid the iron poker in the fireplace. The clock casing holds the key to the manor."\n\nBelow it, a grid of coordinates is etched:\n\n| 23 15 34 34 21 13\n\nAt the top of the page, a keyword is faintly visible: M U R D E R.',
+      question: 'The charred diary entry reads:\n\n"I hid the iron poker in the fireplace. The clock casing holds both passage keys."\n\nBelow it, a grid of coordinates is etched:\n\n| 23 15 34 34 21 13\n\nAt the top of the page, a keyword is faintly visible: M U R D E R.',
       answer: 'cellar',
       hints: [
-        'Lord Blackwood kept a notebook explaining his personal code system. It\'s still on the shelf.',
-        'Construct a 5x5 grid. Write MURDER first (omitting the duplicate R to get M U R D E), then fill the remaining alphabet (combining J with I): M U R D E / A B C F G / H I K L N / O P Q S T / V W X Y Z.',
-        'Find the letter at row-column intersections: 23=C, 15=E, 34=L, 34=L, 21=A, 13=R. The code is cellar.'
+        'Check the faded scrapbook on the study shelf.',
+        'Start the square with MURDE, then fill unused letters in order with I and J together. Read each pair as row then column.',
+        '23 15 34 34 21 13 gives C E L L A R. Set the wheels to CELLAR.'
       ],
       children: ['study-poker-node']
     },
     {
       id: 'study-poker-node',
+      shortNarrative: 'A brick springs loose. You take the iron poker.',
       locationId: 'study',
       parentId: 'study-diary',
       type: 'item',
@@ -89,28 +129,31 @@ const data: EscapeRoomData = {
     },
     {
       id: 'study-clock-case',
+      shortNarrative: 'The poker splits the seam. A brass catch beneath the dial waits for a word.',
       locationId: 'study',
       parentId: null,
       type: 'locked',
       label: 'Grandfather Clock',
       lockedByItem: 'study-poker',
       lockedNarrative: 'The grandfather clock\'s wooden casing is jammed shut, possibly containing something inside. The seam is narrow — you need a heavy metal tool to pry it open.',
-      narrative: 'Using the iron poker, you leverage the clock\'s door open. The internal brass pendulum is missing, but the clock face is visible and covered in scratches. Beneath the dial, an engraved brass catch awaits the override word.',
+      narrative: 'The poker pries the casing open. Two keys hang behind the pendulum, held by a brass catch.',
       children: ['study-clock-puzzle']
     },
     {
       id: 'study-clock-puzzle',
+      propStyle: 'blueprint',
+      widget: { type: 'dial', mode: 'letters', length: 7, style: 'brass' },
       locationId: 'study',
       parentId: 'study-clock-case',
       type: 'puzzle',
       label: 'Clock Face',
-      narrative: 'The hands of the clock are broken off, but the face has been scratched with pigpen-like grids and dots.',
-      question: 'The scratches on the dial show:\n\n|  _                      __    \\ . /   \\   /\n|   |   _|   |._   |._   |._     \\ /     \\ /\n\nA brass plate below the dial is engraved: "Where does the traitor swing?"',
+      narrative: 'Seven marks circle the brass catch.\n| ──┐   │  │    │    ┌──  \\·/  \\ /\n|   │   │  │·   │·   │·    V    V\n|   │ ──┘  └──  └──  └──\n“Where does the traitor swing?”',
+      question: 'Match the seven marks to the Draftsman’s Sketch. Where does the traitor swing?',
       answer: 'gallows',
       hints: [
-        'Each scratched shape encodes a letter. The Draftsman\'s Sketch in the study drew the legend — match the shapes to the diagrams.',
-        'Match the shapes to the grid and diagonal cross structures shown in the Draftsman\'s Sketch.',
-        'The shapes translate to G, A, L, L, O, W, S. Enter gallows.'
+        'Look for a sketch of the clock tower in the study.',
+        'Trace the walls around each letter. G has a ceiling and a right wall. A dot selects the second grid or cross.',
+        'The marks read G A L L O W S. Set the seven wheels to GALLOWS.'
       ],
       children: ['study-cons-key-node', 'study-cellar-key-node']
     },
@@ -136,6 +179,7 @@ const data: EscapeRoomData = {
     },
     {
       id: 'study-door',
+      shortNarrative: 'The key turns. Mist curls around the oak door.',
       locationId: 'study',
       parentId: null,
       type: 'locked',
@@ -156,6 +200,7 @@ const data: EscapeRoomData = {
     },
     {
       id: 'study-hatch',
+      shortNarrative: 'The iron lid lifts to reveal a ladder into the cellar.',
       locationId: 'study',
       parentId: null,
       type: 'locked',
@@ -176,6 +221,8 @@ const data: EscapeRoomData = {
     },
     {
       id: 'study-hatch-note',
+      propStyle: 'plaque',
+      shortNarrative: '“A mirror matches A to Z, B to Y, and C to X. Read from both ends to find the center.”',
       locationId: 'wine-cellar',
       parentId: 'study-to-cellar',
       type: 'dialogue',
@@ -185,15 +232,18 @@ const data: EscapeRoomData = {
     },
     {
       id: 'study-staff-roster',
+      propStyle: 'scroll',
+      shortNarrative: 'Dr. Marcus Thorne — Doctor\nHenri Delacroix — Chef\nEdmund Barrow — Butler & Head of Staff\nMiss Clara Vane — Lady’s Maid\nMr. Alan Redwick — Family Lawyer',
       locationId: 'study',
       parentId: null,
       type: 'dialogue',
       label: 'Staff Roster',
-      narrative: 'A yellowed staff roster is tacked to the wall beside the servant\'s hatch. Five names are listed in meticulous copperplate:\n\n  Dr. Marcus Thorne — Physician\n  Chef Henri Delacroix\n  Edmund Barrow — Butler & Head of Staff\n  Miss Clara Vane — Lady\'s Maid\n  Mr. Alan Redwick — Family Lawyer\n\nThe ink has faded with age, but every name is still legible.',
+      narrative: 'A yellowed staff roster is tacked to the wall beside the servant\'s hatch. Five names are listed in meticulous copperplate:\n\n  Dr. Marcus Thorne — Doctor\n  Chef Henri Delacroix\n  Edmund Barrow — Butler & Head of Staff\n  Miss Clara Vane — Lady\'s Maid\n  Mr. Alan Redwick — Family Lawyer\n\nThe ink has faded with age, but every name is still legible.',
       children: []
     },
     {
       id: 'study-safe',
+      shortNarrative: 'Behind the steel door, a ledger covers a false panel.',
       locationId: 'study',
       parentId: null,
       type: 'locked',
@@ -205,27 +255,31 @@ const data: EscapeRoomData = {
     },
     {
       id: 'study-safe-puzzle',
+      propStyle: 'paper',
+      widget: { type: 'keypad', maxLength: 4, style: 'steel', displayLabel: 'RECEIPT NO.' },
       locationId: 'study',
       parentId: 'study-safe',
       type: 'puzzle',
       label: 'Safe Ledger',
-      narrative: 'A mathematical puzzle is scribbled on the ledger inside the safe.',
-      question: 'The ledger cover shows:\n\n|    A R T\n|  + E N D\n|  -------\n|  D I E D\n\nA small note reads: "Each letter is a unique digit (0-9). R times N equals 6." A checksum in the ledger margin reads: "Verify my accounts — the four-digit total of ART and END."',
+      narrative: '“One charge bears the wrong locker for its initials. Enter that receipt number.”\n| No.   Locker  Signed\n| 1728    I      M.T.\n| 1451    J      E.B.\n| 1892    G      A.R.\n| 1530    K      C.V.\n| 1604    J      H.D.',
+      question: 'Compare the roster and locker assignments. Enter the four-digit number of the forged charge.',
       answer: '1451',
       hints: [
-        'Each letter stands for a different digit. Adding two 3-digit numbers giving a 4-digit result forces D to be 1 — the only possible carry into the thousands place.',
-        'Since T + D ends in D (T + 1 = 1, since D = 1), T must be 0 (no carry from units).',
-        'R times N = 6, so R=2 and N=3. R+N=E, so E=5. Then A+5=I+10 with remaining digits A=9, I=4. The sum is 920 + 531 = 1451.'
+        'The study roster gives names. The cellar lockers give jobs.',
+        'Match the initials to the staff, then check each job against its locker. Two people charged the same locker. Only its owner belongs there.',
+        'J belongs to Henri Delacroix, the Chef. E.B. belongs at H. Enter the false receipt number 1451.'
       ],
       children: ['study-safe-compartment']
     },
     {
       id: 'study-safe-compartment',
+      propStyle: 'tome',
+      shortNarrative: 'The false charge paid for a vial of poison. A trowel marks the Flora Journal.\n“Each plant appears once per row and column. Rose at top left.”',
       locationId: 'study',
       parentId: 'study-safe-puzzle',
       type: 'dialogue',
       label: 'Flora Journal',
-      narrative: 'A false panel inside the safe clicks open. Inside is a brass garden trowel and a notebook labeled "Flora Journal". The journal reads:\n\n"Each plant appears exactly once in every row and column of Blackwood\'s 4x4 display grid. Rose anchors the top-left corner. I know the rest of the pattern holds — fill the gaps."',
+      narrative: 'A bill for poison is pinned to the forged receipt. A brass trowel marks a page in the Flora Journal. “Each plant appears once in every row and column of the four-by-four display. A rose anchors the top left.”',
       children: ['study-trowel-node']
     },
     {
@@ -240,6 +294,9 @@ const data: EscapeRoomData = {
     },
     {
       id: 'study-will',
+      propStyle: 'scroll',
+      shortNarrative: '“I leave my entire estate to my dearest relative. I have written their name in our family’s mirror script.”\nB V E I Z S\nThe brass clasp bears a tiny hand mirror.',
+      widget: { type: 'dial', mode: 'letters', length: 6, style: 'brass' },
       locationId: 'study',
       parentId: null,
       type: 'puzzle',
@@ -248,14 +305,16 @@ const data: EscapeRoomData = {
       question: 'The document reads:\n\n"To my dearest relative, I leave my entire estate. I have written their name in the mirror script of our family:\n\nB V E I Z S\n\nMay they govern my legacy well."',
       answer: 'harvey',
       hints: [
-        'The family mirror script pairs letters from opposite ends of the alphabet — the scratched hatch slab in the cellar explains the code.',
-        'Apply the Atbash cipher to B V E I Z S: B=Y, V=E, E=V, I=R, Z=A, S=H. That spells "yevrah" — check the Wine Cellar ledger note if it looks backwards.',
-        'Blackwood wrote the heir\'s name backwards before enciphering it. Read "yevrah" in reverse to get harvey.'
+        'Look for the family script at the cellar ladder and a private note in the winery ledger.',
+        'Pair opposite letters of the alphabet, then follow the ledger note and read the result backwards.',
+        'BVEIZS gives YEVRAH. Reverse it and set the clasp to HARVEY.'
       ],
       children: ['study-will-cabinet']
     },
     {
       id: 'study-will-cabinet',
+      propStyle: 'paper',
+      shortNarrative: 'Under the will lie a key, a family crest and a torn diary page.\n“I know they are trying to kill me. They have been slipping POISON into my evening wine…”',
       locationId: 'study',
       parentId: 'study-will',
       type: 'dialogue',
@@ -287,6 +346,8 @@ const data: EscapeRoomData = {
     // Glass Conservatory Nodes
     {
       id: 'cons-scytale-helper',
+      propStyle: 'plaque',
+      shortNarrative: 'A carving shows leather wound around a staff. “With N letters per turn, every Nth letter lines up. Read along the staff.”',
       locationId: 'conservatory',
       parentId: null,
       type: 'dialogue',
@@ -296,6 +357,7 @@ const data: EscapeRoomData = {
     },
     {
       id: 'cons-plants',
+      shortNarrative: 'Mist spills out around a coil of leather and a brass cylinder.',
       locationId: 'conservatory',
       parentId: null,
       type: 'locked',
@@ -307,17 +369,19 @@ const data: EscapeRoomData = {
     },
     {
       id: 'cons-scytale',
+      propStyle: 'paper',
+      widget: { type: 'dial', mode: 'letters', length: 4, style: 'brass' },
       locationId: 'conservatory',
       parentId: 'cons-plants',
       type: 'puzzle',
-      label: 'Scytale Parchment',
-      narrative: 'The leather strip is covered in scrambled letters.',
-      question: 'The letters read:\n\n| D N S X I T O X G H I X I E L X\n\nA small brass cylinder lies beside it. The inscription reads: "Wrap the leather around the rod of circumference 4." Enter the revealed instruction as one word.',
-      answer: 'diginthesoil',
+      label: 'Leather Strip',
+      narrative: 'Four letters fit around the cylinder. Crosses mark spare leather.\n| D N S X I T O X\n| G H I X I E L X\nSet the rings to the last word of the instruction.',
+      question: 'Wind four letters per turn. What is the last word, ignoring X padding?',
+      answer: 'soil',
       hints: [
-        'The fallen pillar\'s carving shows how the leather was read — wrap it around a rod of circumference 4 and read along the length.',
-        'Grid:\nD I G I\nN T H E\nS O I L\nX X X X',
-        'Read row by row: D-I-G-I-N-T-H-E-S-O-I-L. Enter diginthesoil.'
+        'The fallen pillar shows how to wind the strip.',
+        'Write four letters per row. Read down each column from the left, ignoring the column of Xs.',
+        'DIGI / NTHE / SOIL reads “Dig in the soil.” Set the rings to SOIL.'
       ],
       children: ['cons-locker-key-node']
     },
@@ -342,17 +406,20 @@ const data: EscapeRoomData = {
     },
     {
       id: 'cons-fountain',
+      propStyle: 'plaque',
+      shortNarrative: '“Set the basin gauge.”\nWatch the pulses or listen to the drips. Each group gives one digit.',
+      widget: { type: 'keypad', maxLength: 3, style: 'steel', displayLabel: 'BASIN SETTING' },
       locationId: 'conservatory',
       parentId: 'cons-statue',
       type: 'puzzle',
       label: 'Dripping Basin',
-      narrative: 'Water drops from the maiden\'s vase into the pool below. The conservatory\'s irrigation gauge is missing its volume setting — but the basin still measures it aloud, cycle by cycle. Listen to the rhythmic pattern of the drips.',
-      question: 'The stone basin is engraved with three number slots: _ _ _.\n\nListen to the dripping rhythm.',
+      narrative: 'Watch the light or listen to the drops. Each group sets one digit on the basin gauge.',
+      question: 'Set the three digits in playback order.',
       answer: '324',
       hints: [
-        'Listen to the beats. Count how many times the water drips before each long pause.',
-        'There are three quick drips, a pause, two quick drips, a pause, and four quick drips, followed by a long silence.',
-        'The pattern is 3, 2, 4. Enter 324.'
+        'Notice where the pitcher pauses.',
+        'Count each flash or drip once. Start a new count after each long pause and keep the groups in order.',
+        'The groups contain three, two and four drops. Enter 324.'
       ],
       sound: {
         type: 'rhythm',
@@ -375,11 +442,13 @@ const data: EscapeRoomData = {
     },
     {
       id: 'cons-fountain-plaque-node',
+      propStyle: 'plaque',
+      shortNarrative: 'Basin setting — 324\n“Use this order at the cellar barrel.”',
       locationId: 'conservatory',
       parentId: 'cons-fountain',
       type: 'dialogue',
       label: 'Stone Plaque',
-      narrative: 'A stone plaque rises from the basin floor, engraved with the number 324. Below it reads: "Fountain Volume."',
+      narrative: 'A stone plaque rises from the basin. “Basin setting — 324. Use this order at the cellar barrel.”',
       children: []
     },
     {
@@ -388,27 +457,31 @@ const data: EscapeRoomData = {
       parentId: null,
       type: 'dialogue',
       label: 'Stone Sundial',
-      narrative: 'A large stone sundial stands in the center of the conservatory.',
+      narrative: 'Moonlight catches a grid cut into the sundial beside the right-hand path.',
       children: ['cons-sundial-puzzle']
     },
     {
       id: 'cons-sundial-puzzle',
+      propStyle: 'plaque',
+      widget: { type: 'dial', mode: 'letters', length: 1, style: 'brass' },
       locationId: 'conservatory',
       parentId: 'cons-sundial',
       type: 'puzzle',
       label: 'Pedestal Grid',
-      narrative: 'The sundial\'s pedestal is marked with a grid of columns and rows.',
-      question: 'The pedestal grid shows:\n\n|          5 1 1 1 5\n|        +-----------+\n|   1, 1 | . . . . . |\n|   1, 1 | . . . . . |\n|     5  | . . . . . |\n|   1, 1 | . . . . . |\n|   1, 1 | . . . . . |\n|        +-----------+\n\nShade the grid to reveal a single capital letter.',
+      narrative: 'Numbers give shaded runs in each row and column. Leave at least one blank between runs.\n|       5 1 1 1 5\n| 1,1   . . . . .\n| 1,1   . . . . .\n|   5   . . . . .\n| 1,1   . . . . .\n| 1,1   . . . . .\nTurn the wheel to the shaded letter.',
+      question: 'Which letter do the shaded runs form?',
       answer: 'h',
       hints: [
-        'This is a 5x5 Nonogram. The column clues are at the top, row clues on the left.',
-        'Col 1 is fully shaded (5). Col 5 is fully shaded (5). Row 3 is fully shaded (5). All other cells remain empty.',
-        'This draws a giant letter H. Enter h.'
+        'Start with lines that leave no room for blanks.',
+        'A five fills its whole line. Check whether those strokes already satisfy each pair of ones.',
+        'Two outer columns and a middle bar form H. Set the wheel to H.'
       ],
       children: ['cons-sundial-clue']
     },
     {
       id: 'cons-sundial-clue',
+      propStyle: 'paper',
+      shortNarrative: 'The shadow falls on H. A card underneath reads, “The Butler keeps to the shadows. His locker is the one the sundial points to.”',
       locationId: 'conservatory',
       parentId: 'cons-sundial-puzzle',
       type: 'dialogue',
@@ -429,6 +502,9 @@ const data: EscapeRoomData = {
     },
     {
       id: 'cons-soilbox',
+      propStyle: 'plaque',
+      shortNarrative: 'Fill the beds with rose (R), orchid (O), lily (L) and tulip (T). Read the plants at A, B, C and D in that order.\n| R | A |   | T |\n| B | T |   | O |\n| O | R | C |   |\n|   | L | O | D |',
+      widget: { type: 'dial', mode: 'letters', length: 4, style: 'brass' },
       locationId: 'conservatory',
       parentId: 'cons-planter',
       type: 'puzzle',
@@ -437,9 +513,9 @@ const data: EscapeRoomData = {
       question: 'The plant layout grid shows:\n\n+---+---+---+---\n| R | A |   | T |\n+---+---+---+---\n| B | T |   | O |\n+---+---+---+---\n| O | R | C |   |\n+---+---+---+---\n|   | L | O | D |\n+---+---+---+---',
       answer: 'oltr',
       hints: [
-        'Each plant appears exactly once per row and column. Row 1 has R and T — A must be O.',
-        'Row 2 has T and O, and column 1 already has R. So B must be L, and (2,3) becomes R.',
-        'Continue row by row: fill the only missing plant in each row and column. A,B,C,D spells O,L,T,R — enter oltr.'
+        'Check the Flora Journal behind the safe ledger.',
+        'Column two lacks only the orchid. Cross off plants already present in each row and column, including the unmarked beds.',
+        'A is orchid, B lily, C tulip and D rose. Set the wheels to OLTR.'
       ],
       children: ['cons-cellar-tap-node']
     },
@@ -461,7 +537,7 @@ const data: EscapeRoomData = {
       parentId: null,
       type: 'dialogue',
       label: 'Monogrammed Tray',
-      narrative: 'A silver serving tray rests on a barrel head, still set for one. The monogram "E.B." is engraved on the handle, and a single wine glass beside it bears a faint lipstick stain on the rim. A crumpled masquerade invitation lies beneath the tray — tonight was meant to be a grand affair.',
+      narrative: 'E.B. is engraved on the silver tray. Under the lone glass, tonight’s invitation bears a pencilled order.\n“Blackwood’s wine. Private service by the tray’s owner alone.”',
       children: []
     },
     {
@@ -475,22 +551,26 @@ const data: EscapeRoomData = {
     },
     {
       id: 'cellar-ledger',
+      propStyle: 'paper',
+      widget: { type: 'dial', mode: 'letters', length: 4, style: 'brass' },
       locationId: 'wine-cellar',
       parentId: 'cellar-racks',
       type: 'puzzle',
       label: 'Winery Ledger',
-      narrative: 'An old leather ledger lies open on the wine rack. A turning paper grille with cutouts lies on top of a letter matrix. A dark ink smudge covers the very last letter of the ledger, leaving it obscured.',
-      question: 'The ledger shows a letter grid:\n\n| S L S E\n| C T B U\n| U S E R\n| S P I T\n\nThe grille is marked with cutouts at:\n\n| X . . .\n| . . . X\n| . X . .\n| . X . .\n\nRead the cutout letters across each row, top to bottom; then turn the grille a quarter-turn clockwise and read again. The ink smudge hides the final mark — ignore it. Enter the accusation as one word.',
-      answer: 'suspectisbutler',
+      narrative: 'Lay the grille over the page. Read X windows across each row from the top. Turn only the grille clockwise a quarter turn. Read all four positions once.\n| Page     Grille\n| C T L K  X . . .\n| B U E H  . . . X\n| R E R A  . X . .\n| Y C T S  . X . .\nSet the clasp to the last word.',
+      question: 'Read the four positions of the rotating grille. Which object should you inspect?',
+      answer: 'tray',
       hints: [
-        'Read the letters through the cutouts in the default orientation (Orientation 0): (1,1)=S, (2,4)=U, (3,2)=S, (4,2)=P. Word 1 is susp.',
-        'Rotate the grille 90 degrees clockwise. The new cutouts reveal (1,4)=E, (2,1)=C, (2,2)=T, (4,3)=I. Word 2 is ecti.',
-        'Perform all 4 rotations to get: susp, ecti, sbut, lers. Concatenated, it spells suspectisbutlers. However, the last letter is smudged, so omit the final s. Enter suspectisbutler.'
+        'Each X exposes one letter on the same spot of the page.',
+        'The first pass gives CHEC. The upper left window moves to the upper right. Join all four passes before dividing the words.',
+        'CHEC / KBUT / LERS / TRAY reads “Check butler’s tray.” Set the clasp to TRAY.'
       ],
       children: ['cellar-ledger-note']
     },
     {
       id: 'cellar-ledger-note',
+      propStyle: 'scroll',
+      shortNarrative: '“Our mirror script is too easily guessed. On my will I wrote the heir’s name backwards before enciphering it. Reverse what the cipher reveals.”',
       locationId: 'wine-cellar',
       parentId: 'cellar-ledger',
       type: 'dialogue',
@@ -511,17 +591,19 @@ const data: EscapeRoomData = {
     },
     {
       id: 'cellar-lockers-puzzle',
+      propStyle: 'paper',
+      widget: { type: 'dial', mode: 'letters', length: 5, style: 'steel' },
       locationId: 'wine-cellar',
       parentId: 'cellar-lockers',
       type: 'puzzle',
       label: 'Locker Code',
-      narrative: 'Five lockers are labeled with letters: G, H, I, J, K.',
-      question: 'A note states:\n\n"The Doctor is in the locker immediately to the left of the Chef\'s.\nThe Butler is not on either end.\nThe Maid is to the right of the Lawyer.\nThe Chef is in Locker J.\nThe Butler keeps to the shadows — his locker is the one the sundial points to."\n\nThe keypad on the last locker (K) expects the first letter of each suspect\'s name from locker G to K.',
+      narrative: 'The Chef has J. The Doctor stands immediately left of the Chef. The Maid stands somewhere right of the Lawyer.\nThe Butler keeps to the sundial’s shadow.\nSet G H I J K to the initials of the jobs in order.',
+      question: 'Enter the five job initials in order from locker G to K.',
       answer: 'lbdcm',
       hints: [
-        'The sundial in the conservatory points to locker H, and the card tucked there says the Butler keeps to the shadows — so Butler is in H.',
-        'Chef is at J. The Doctor is immediately left of the Chef, so Doctor is at I. Butler (H) is not on either end. Maid is to the right of Lawyer, so Lawyer is at G and Maid at K.',
-        'The order G to K is: Lawyer (L), Butler (B), Doctor (D), Chef (C), Maid (M). The code is lbdcm.'
+        'Look under the conservatory sundial to place the Butler.',
+        'Fix the Chef and Doctor together. Place the Butler at the shadow letter, then assign the two remaining jobs from left to right.',
+        'Lawyer, Butler, Doctor, Chef, Maid. Set the five wheels to LBDCM.'
       ],
       children: ['cellar-safe-key-node']
     },
@@ -543,22 +625,24 @@ const data: EscapeRoomData = {
       label: 'Heavy Oak Barrel',
       lockedByItem: 'cellar-tap',
       lockedNarrative: 'A massive wine barrel has a tap hole, but the tap is missing.',
-      narrative: 'You fit the brass tap into the barrel, allowing you to draw a sample of the wine.',
+      narrative: 'The brass tap fits a dry socket. Turning it uncovers a row of numbered pins beneath the rim.',
       children: ['cellar-barrel-puzzle']
     },
     {
       id: 'cellar-barrel-puzzle',
+      propStyle: 'paper',
+      widget: { type: 'keypad', maxLength: 3, style: 'steel', displayLabel: 'PIN STAMPS' },
       locationId: 'wine-cellar',
       parentId: 'cellar-barrel',
       type: 'puzzle',
-      label: 'Poison Dilution',
-      narrative: 'The sample cup contains dark wine with a heavy scent of bitter almonds (cyanide).',
-      question: 'An apothecary\'s label is tacked to the barrel:\n\n"To neutralize the cyanide and safely retrieve the key, calculate the required dilution percentage.\n\nDilution % = (Fountain Volume * 100) / Barrel Capacity\n\nThe barrel capacity is exactly 540 liters."\n\nThe keypad awaits the percentage integer.',
-      answer: '60',
+      label: 'Barrel Pins',
+      narrative: '“The fountain sets the order. Read the stamps on those pins.”\n| Pin     1 2 3 4\n| Stamp   8 1 7 6\nA spring holds the tap in place.',
+      question: 'Use the basin code as pin numbers in order. Enter the three stamped digits.',
+      answer: '716',
       hints: [
-        'Get the Fountain Volume from the Stone Plaque found in the Conservatory fountain: it is 324.',
-        'Perform the math: (324 * 100) / 540 = 32400 / 540.',
-        'The result is 60. Enter 60.'
+        'Look at the plaque that rose beneath the maiden’s pitcher.',
+        'Use each digit of the basin setting to select a pin. Copy the stamp below it, keeping the same order.',
+        'Pins 3, 2 and 4 carry stamps 7, 1 and 6. Enter 716.'
       ],
       children: ['cellar-vault-key-node']
     },
@@ -568,7 +652,7 @@ const data: EscapeRoomData = {
       parentId: 'cellar-barrel-puzzle',
       type: 'item',
       label: 'Vault Key',
-      narrative: 'As the neutralized wine balances the hidden counterweight inside, a brass valve in the barrel releases a small waterproof container. Inside is a heavy iron vault key.',
+      narrative: 'The tap springs free. A dry compartment holds an iron key and a torn note.\n“I put the poison in his wine. He was about to uncover my false charges.”',
       rewardItem: 'cellar-vault-key',
       children: []
     },
@@ -588,36 +672,30 @@ const data: EscapeRoomData = {
       locationId: 'wine-cellar',
       parentId: 'cellar-vault-door',
       type: 'locked',
-      label: 'Inner Sanctum',
+      label: 'Sealed Writing Desk',
       lockedByItem: 'study-master-seal',
-      lockedNarrative: 'A secondary gate inside the vault has an indentation shaped like a crest. It requires the Blackwood family crest.',
-      narrative: 'You place the Blackwood family crest into the indentation. The gate slides open.',
+      lockedNarrative: 'A recess in the writing desk matches the crest on Blackwood’s will.',
+      narrative: 'The crest presses into the desk. A witness statement slides out beside the release lever.',
       children: ['cellar-console']
     },
     {
       id: 'cellar-console',
+      propStyle: 'plaque',
+      widget: { type: 'dial', mode: 'letters', length: 6, style: 'brass' },
+      epilogue: 'The lever drops. Upstairs, the grandfather clock strikes once and the iron seal lifts.\n\nBlackwood had found the forged charge for poison. His butler, Edmund Barrow, served him one last glass of wine to keep him silent.\n\nYou carry the receipt, the confession and the silver tray out into the night. Scotland Yard will want all three.',
       locationId: 'wine-cellar',
       parentId: 'cellar-inner-sanctum',
       type: 'puzzle',
-      label: 'Master Lockbox',
+      label: 'The Accusation',
       isMeta: true,
-      narrative: 'A heavy brass lockbox bolted to the sanctum wall guards the house-lock\'s release lever and Lord Blackwood\'s final dossier. The culprit (the Butler), the weapon (Poison), and the crime scene (the Cellar) are sealed inside — only the four-digit dossier sum remains.',
-      question: 'An engraved brass plate reads:\n\nFINAL SEAL — SUM OF THREE CHAMBERS:\n1. Study Safe Ledger code\n2. Conservatory Dripping Basin count\n3. Wine Cellar Poison Dilution percentage\n\nEnter the 4-digit sum to release the manor lock:',
-      answer: '1835',
+      narrative: '“I saw the keeper of locker H slip the poison into Blackwood’s glass. The silver tray bore the keeper’s initials.”\nCheck the tray against the study roster. Set the lever to the poisoner’s surname.',
+      question: 'Which surname matches both the tray and locker H?',
+      answer: 'barrow',
       hints: [
-        'Add the three numeric codes you solved across the three wings of the manor: the Study safe, the Conservatory fountain, and the Wine Cellar barrel.',
-        'Safe Ledger (1451) + Dripping Basin (324) + Poison Dilution (60).',
-        '1451 + 324 + 60 = 1835. Enter 1835.'
+        'Compare the witness statement with the cellar tray and the staff roster.',
+        'Locker H belongs to the Butler. Match the initials E.B. on the tray to his full name. Use only his family name.',
+        'The Butler is Edmund Barrow. Set the six wheels to BARROW.'
       ],
-      children: ['cellar-victory']
-    },
-    {
-      id: 'cellar-victory',
-      locationId: 'wine-cellar',
-      parentId: 'cellar-console',
-      type: 'dialogue',
-      label: 'The Seal Lifts',
-      narrative: 'The fourth brass tumbler clicks home and the heavy release lever drops.\n\nA deep mechanical groan echoes through the manor as the iron seal slides back from the entrance. Upstairs, the grandfather clock in the foyer stirs — its clockwork ticks once, twice — and strikes the hour with one clear chime, now that the thirteenth has been answered.\n\nWith Lord Blackwood\'s ledger, his will, and the winery records in hand, you step out into the night air to summon Scotland Yard.\n\nThe Butler\'s masquerade is over.',
       children: []
     }
   ]

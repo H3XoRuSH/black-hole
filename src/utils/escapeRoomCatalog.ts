@@ -108,6 +108,7 @@ export const ESCAPE_ROOM_CATALOG: EscapeRoomCatalogEntry[] = [
     description: 'A manor frozen at midnight after a poisoning. Crack classical ciphers and suspect dossiers to uncover the killer.',
     difficulty: 'extreme',
     puzzleCount: 12,
+    hasScenes: true,
   },
   {
     id: 'the-midnight-express',

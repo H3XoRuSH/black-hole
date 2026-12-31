@@ -86,14 +86,8 @@
             />
             <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent"></div>
 
-            <!-- Top-left feature / status pill -->
+            <!-- Room progress -->
             <div class="absolute top-2 left-2 flex flex-wrap gap-1.5">
-              <span
-                v-if="room.hasScenes"
-                class="px-2 py-0.5 bg-amber-400 text-black border border-black text-[10px] font-mono font-black uppercase tracking-wider shadow-[2px_2px_0_#000]"
-              >
-                ★ Interactive Scene
-              </span>
               <span
                 v-if="isRoomEscaped(room.id)"
                 class="px-2 py-0.5 bg-emerald-500 text-black border border-black text-[10px] font-mono font-black uppercase tracking-wider shadow-[2px_2px_0_#000]"
