@@ -68,7 +68,7 @@
         }"
         class="absolute cursor-pointer transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 touch-manipulation group/spot"
         :class="hotspotClass(spot)"
-        :aria-label="spot.displayLabel"
+        :aria-label="spot.canEnterRoom && spot.leadsToLabel ? spot.leadsToLabel : spot.displayLabel"
       >
         <!-- Subtle corner brackets when hovered, revealed, or ready to unlock -->
         <span
@@ -160,6 +160,9 @@
     <p class="text-xs sm:text-sm text-neo-text/75 font-bold px-1 leading-snug">
       <span v-if="equippedItem" class="text-neo-accent font-black">
         Equipped: {{ getItemLabel(equippedItem) }} — tap the matching lock in the room.
+      </span>
+      <span v-else-if="hoveredSpot?.canEnterRoom && hoveredSpot.leadsToLabel">
+        {{ hoveredSpot.leadsToLabel }}
       </span>
       <span v-else-if="hoveredSpot">
         Inspect <strong class="text-neo-text">{{ hoveredSpot.displayLabel }}</strong>
@@ -400,7 +403,8 @@ export default defineComponent({
         const node = findNode(spot.nodeId);
         const activeLock = findActiveLock(node);
         const isLocked = !!activeLock || isBlockedByAncestor(node);
-        const isComplete = !isLocked && isSubtreeComplete(node);
+        const exitReady = !spot.requiresSolvedPuzzleId || !!findNode(spot.requiresSolvedPuzzleId)?.solved;
+        const isComplete = !isLocked && exitReady && isSubtreeComplete(node);
         const isDoorOpen = !!(spot.leadsToLocationId && node && isComplete);
         const canQuickUnlock = !!(activeLock && props.equippedItem && activeLock.lockedByItem === props.equippedItem);
         const hasMetaReady = !isLocked && hasMetaUnresolved(node);

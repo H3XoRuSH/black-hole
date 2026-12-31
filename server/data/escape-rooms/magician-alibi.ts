@@ -10,27 +10,64 @@ const data: EscapeRoomData = {
     {
       id: 'cell-17',
       name: 'Cell Seventeen',
-      description: 'A condemned cell of black stone, with a straw cot, a loose mortar block, and iron bars overlooking a corridor of unlit lamps. Someone has carved tiny card-suit marks into the wall beside the door.'
+      description: 'Violet light cuts through the bars. Fresh mortar dust freckles the straw.',
+      sceneImage: 'magician-alibi/cell-17',
+      hotspots: [
+        { nodeId: 'cell-iron-bars', label: 'Cell Gate', x: 5, y: 6, w: 37, h: 75, leadsToLocationId: 'evidence-office', leadsToLabel: 'Enter Evidence Office →', requiresSolvedPuzzleId: 'cell-copper-ladder' },
+        { nodeId: 'cell-loose-mortar', label: 'Loose Block', x: 43, y: 49, w: 14, h: 17 },
+        { nodeId: 'cell-wall-recess', label: 'Gate Control', x: 62, y: 43, w: 16, h: 15 },
+        { nodeId: 'cell-cot', label: 'Straw Cot', x: 48, y: 67, w: 49, h: 20 }
+      ]
     },
     {
       id: 'evidence-office',
       name: 'The Evidence Office',
-      description: 'A records office frozen in the middle of a trial: locked evidence cabinets, dust-filmed ledgers, and a long table beneath a dead gas lamp. A locked drawer beneath the table is sealed with a brass court order.'
+      description: 'A gas lamp burns over an open ledger. Ink still pools beneath the table.',
+      sceneImage: 'magician-alibi/evidence-office',
+      hotspots: [
+        { nodeId: 'office-evidence-cabinet', label: 'Evidence Cabinet', x: 2, y: 6, w: 30, h: 79 },
+        { nodeId: 'office-spring-panel', label: 'Spring Panel', x: 34, y: 14, w: 16.5, h: 67, leadsToLocationId: 'clockwork-workshop', leadsToLabel: 'Enter Workshop →' },
+        { nodeId: 'office-exam-table', label: 'Examination Table', x: 52, y: 45, w: 46, h: 19 },
+        { nodeId: 'office-locked-drawer', label: 'Locked Drawer', x: 53.5, y: 66, w: 22.5, h: 17.5 }
+      ]
     },
     {
       id: 'clockwork-workshop',
       name: 'The Clockwork Workshop',
-      description: 'A disused prison workshop packed with gears, wire automata, brass drawers, and stage mechanisms confiscated from visitors. A narrow service door leads toward the chapel foundations.'
+      description: 'A porcelain face tilts toward the moon. Something ticks inside the hollow chest.',
+      sceneImage: 'magician-alibi/clockwork-workshop',
+      hotspots: [
+        { nodeId: 'workshop-chapel-door', label: 'Chapel Service Door', x: 6, y: 15, w: 16, h: 67, leadsToLocationId: 'chapel', leadsToLabel: 'Enter Chapel →' },
+        { nodeId: 'workshop-wire-automaton', label: 'Wire Automaton', x: 35.5, y: 12, w: 29, h: 44 },
+        { nodeId: 'workshop-brass-drawers', label: 'Brass Drawers', x: 29, y: 58, w: 39, h: 15 },
+        { nodeId: 'workshop-workbench', label: 'Workbench', x: 69, y: 23, w: 30, h: 33 },
+        { nodeId: 'workshop-card-trick-lock', label: 'Card Lock', x: 69, y: 65, w: 20, h: 23 }
+      ]
     },
     {
       id: 'chapel',
       name: 'The Prison Chapel',
-      description: 'A narrow chapel sunk below the cell block, where violet light enters through cracked stained glass. The altar, confessionals, and silent organ are coated in ash, and a trapdoor bears the outline of a judge\'s mallet.'
+      description: 'Ash gathers at the foot of the confessional. A violet spade hangs over the altar.',
+      sceneImage: 'magician-alibi/chapel',
+      hotspots: [
+        { nodeId: 'chapel-confessional', label: 'Confessional', x: 6, y: 12, w: 22.5, h: 60 },
+        { nodeId: 'chapel-stained-glass', label: 'Stained Glass', x: 37, y: 0, w: 25, h: 41 },
+        { nodeId: 'chapel-organ-bench', label: 'Organ Bench', x: 69, y: 40, w: 30, h: 41 },
+        { nodeId: 'chapel-trapdoor', label: 'Trapdoor', x: 8.5, y: 75, w: 38, h: 21, leadsToLocationId: 'understage', leadsToLabel: 'Enter Understage →' }
+      ]
     },
     {
       id: 'understage',
       name: 'The Understage',
-      description: 'Beneath the chapel lies an abandoned theater — the old Blackthorn Playhouse, swallowed whole when the prison was built over its stage. A low stage, velvet curtains, trapdoors, and telegraph wire fill the space. A black iron exit bears a five-letter lock. The old audience seats face the darkness as if waiting for the final act.'
+      description: 'The prison swallowed Blackthorn Playhouse whole. The empty seats still face the stage.',
+      sceneImage: 'magician-alibi/understage',
+      hotspots: [
+        { nodeId: 'understage-velvet-curtains', label: 'Velvet Curtains', x: 0, y: 0, w: 19, h: 82 },
+        { nodeId: 'understage-iron-door', label: 'Black Iron Door', x: 38, y: 5, w: 21, h: 61 },
+        { nodeId: 'understage-morse-reference', label: 'Telegraph Codebook', x: 64.5, y: 11.5, w: 27, h: 29 },
+        { nodeId: 'understage-telegraph-key', label: 'Telegraph Key', x: 68, y: 46, w: 29, h: 20 },
+        { nodeId: 'understage-floor-tile-square', label: 'Stage Trap Pit', x: 19.5, y: 68.5, w: 28.5, h: 22 }
+      ]
     }
   ],
   nodes: [
@@ -42,6 +79,7 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Straw Cot',
       narrative: 'You kneel beside the straw cot. The mortar between two stones near the floor is crumbling — one block shifts under your fingers. Behind it, a thin strip of paper is wedged into a hollow. Nearby, a recessed panel in the wall has a narrow slot; something is meant to slide into it.',
+      shortNarrative: 'Mortar crumbles onto the straw. One stone shifts under your thumb. Beside it, a narrow slot cuts across the wall.',
       children: ['cell-loose-mortar', 'cell-wall-recess']
     },
     {
@@ -51,6 +89,7 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Loose Mortar Block',
       narrative: 'The block pulls free. A narrow strip of paper slides out, but it carries no sentence. Four clipped impressions are stamped across it like pieces of a stage magician\'s private shorthand. A brass latch on the cell wall beside it has no visible keyhole.',
+      shortNarrative: 'Behind the stone lies a strip of paper with four stamped lines. The brass latch has no keyhole.',
       children: ['cell-wall-latch']
     },
     {
@@ -60,11 +99,14 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Brass Wall Latch',
       narrative: 'The impressions sit beneath one another and the latch has six letter slots. You press your ear to the brass — it\'s hollow, waiting for a word.',
+      shortNarrative: 'THE ROMAN SIGN FOR FIVE\nAN INDEFINITE ARTICLE\nTHE LONELY SELF\nTHE SOUND THAT STOPS A STAGE WHISPER\n\nJoin the fragments. Whisper the six letters into the latch.',
+      propStyle: 'paper',
+      widget: { type: 'dial', mode: 'letters', length: 6, style: 'brass' },
       question: 'The strip is stamped:\n\nTHE ROMAN SIGN FOR FIVE\nAN INDEFINITE ARTICLE\nTHE LONELY SELF\nTHE SOUND THAT STOPS A STAGE WHISPER\n\nThe impressions sit beneath one another. The latch has six letter slots. What word is hidden in the fragments?',
       answer: 'vanish',
       hints: [
-        'The loose mortar block held a strip with four clipped impressions. Re-read the strip — each fragment names something short. A Roman numeral, a grammar word, the solitary self, and a stage cue.',
-        'Write one short fragment beside each line: V, AN, I, and SH. Keep them in the order shown and join them only after all four have been identified.',
+        'Each stamp stands for a short piece of the word. Start with the Roman numeral.',
+        'Five gives V. Try both English indefinite articles and use the six slots to decide which fits. Finish with the word for yourself and a hush.',
         'Join the fragments in order: V + AN + I + SH = VANISH.'
       ],
       children: ['cell-silas-card', 'cell-cipher-method']
@@ -75,7 +117,9 @@ const data: EscapeRoomData = {
       parentId: 'cell-wall-latch',
       type: 'item',
       label: 'Silas\'s Playing Card',
-      narrative: 'The brass latch yields when the word is whispered. Inside is a playing card with its face scraped blank except for a six-letter string. The name Silas Vane is stamped around the edge, and the card smells faintly of violet smoke. You tuck it away.',
+      narrative: 'A playing card slips out. Six cuts in the paper glow violet when you hold it to the light. The repeating name beneath them matches the signature.\n\nE Q C R G J\nS I L A S S\n\n— Silas Vane',
+      shortNarrative: 'Violet ink shines through six cuts in the card. Beneath them, a name repeats.\n\nE Q C R G J\nS I L A S S\n\n— Silas Vane',
+      propStyle: 'paper',
       rewardItem: 'silas-card'
     },
     {
@@ -85,6 +129,8 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Silas\'s Cipher Method',
       narrative: 'Silas\'s performances always used the Vigenère cipher — a rotating shift where each letter of a keyword tells you how many steps to move backward through the alphabet. Write the keyword beneath the ciphertext, repeating it to match the length. With A=0, B=1, C=2 through Z=25, subtract each keyword letter\'s value from the ciphertext letter above it. SILAS means S=18, I=8, L=11, A=0, S=18. The card in your hand has both the scrambled message and the performer\'s name around the edge — one is the lock, the other is the key.',
+      shortNarrative: 'Repeat SILAS beneath the six letters. Count backward through the alphabet by the value of each letter below, wrapping past A to Z.\n\nA = 0, B = 1 … Z = 25\nS = 18, I = 8, L = 11, A = 0, S = 18',
+      propStyle: 'tome',
       children: []
     },
     {
@@ -92,8 +138,9 @@ const data: EscapeRoomData = {
       locationId: 'cell-17',
       parentId: null,
       type: 'dialogue',
-      label: 'Iron Bars',
+      label: 'Cell Gate',
       narrative: 'The iron bars overlook a dark corridor. Tiny card-suit marks are carved into the stone beside them — hearts, diamonds, clubs, spades — Silas\'s signature, left wherever he passed. A cut in one bar catches the light at a strange angle.',
+      shortNarrative: 'The gate is bolted. Across the corridor, a brass sign reads “Evidence Office.” Violet light slips through a cut in one bar.',
       children: ['cell-cipher-puzzle']
     },
     {
@@ -103,11 +150,14 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Cipher Puzzle',
       narrative: 'The wall latch yielded a playing card bearing a six-letter string and the performer\'s name. Hold it to the violet light and recall the cipher method Silas left beside it — the magician\'s name turns each letter backward by a different amount.',
-      question: 'On the card:\n\nEQCRGJ\n\nAround it: SILAS\n\nA line in purple ink reads: A name turns every letter; the same name returns when the road ends.\n\nWhat six-letter word is concealed?',
+      shortNarrative: '“A name turns every letter.”\n\nHold the marked card to the violet light. Look behind the brass latch for the card and Silas’s instructions.',
+      propStyle: 'paper',
+      widget: { type: 'dial', mode: 'letters', length: 6, style: 'steel' },
+      question: 'What word does the marked card reveal when you turn each letter back by the name beneath it?',
       answer: 'mirror',
       hints: [
-        'The playing card from the wall latch has both the ciphertext (EQCRGJ) and the key (SILAS). Refresh your memory with Silas\'s cipher method if you need a refresher.',
-        'Write SILAS beneath EQCRGJ, repeating the key if needed. With A=0, shift each cipher letter backward by the key letter\'s value: S is 18, I is 8, L is 11, A is 0, S is 18.',
+        'Look behind the brass latch near the cot for a playing card and a note about shifting letters.',
+        'Repeat SILAS under the message. Counting from A = 0, move the first letter E back 18 places for S. That gives M. Continue across the card.',
         'E minus S = M, Q minus I = I, C minus L = R, R minus A = R, G minus S = O, J minus S = R. The word is MIRROR.'
       ],
       children: ['cell-cut-in-bars']
@@ -119,6 +169,7 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Cut in the Bars',
       narrative: 'The solved word catches the violet light. The card\'s polished back acts like a mirror, reflecting a narrow gap in the iron bars. Wedged inside is a copper strip engraved with five rungs. The strip\'s width matches the slot in the recessed wall panel beside the cot — it was clearly cut to fit there.',
+      shortNarrative: 'The card’s polished back catches a glint of copper inside the cut. The strip looks just wide enough for the slot by the cot.',
       children: ['cell-copper-strip']
     },
     {
@@ -128,6 +179,8 @@ const data: EscapeRoomData = {
       type: 'item',
       label: 'Copper Strip',
       narrative: 'You work the copper strip free. Five rungs are engraved along it: CAGE at the top, then a gouged gap where the second rung should be, followed by CAST, LAST, and LOST. A legal seal hangs beside the missing rung.',
+      shortNarrative: 'Five rungs run down the strip. Someone gouged out the second and stamped the court seal beside it.\nCAGE → ____ → CAST → LAST → LOST',
+      propStyle: 'plaque',
       rewardItem: 'copper-strip'
     },
     {
@@ -135,9 +188,10 @@ const data: EscapeRoomData = {
       locationId: 'cell-17',
       parentId: 'cell-cot',
       type: 'locked',
-      label: 'Wall Recess',
-      narrative: 'The copper strip slides into the slot. The recessed panel swings outward to reveal a copper engraving. A word ladder is etched across its surface — five rungs descending toward the floor, with the second rung gouged away. A legal seal hangs beside the missing rung, and the panel itself trembles as if it\'s ready to rotate.',
-      lockedNarrative: 'Where the mortar gave way, a recessed panel sits flush with the wall. A thin horizontal slot runs across it — the width of a copper engraving strip. Something belongs here.',
+      label: 'Gate Control',
+      narrative: 'The strip slides into the slot above the cot. Four brass wheels spring out beneath the missing rung. As you turn one, the bolt on the cell gate twitches.',
+      shortNarrative: 'The strip slides home. You turn a brass wheel and hear the bolt rattle on the cell gate.',
+      lockedNarrative: 'A slot above the cot has copper scratches along its lip. A thin strip would fit.',
       lockedByItem: 'copper-strip',
       children: ['cell-copper-ladder']
     },
@@ -148,6 +202,9 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Word Ladder',
       narrative: 'You study the engraving up close. The word ladder is incomplete — one rung has been chiseled away. A legal seal bearing the court\'s insignia hangs beside the gap, and a small brass keypad waits beneath it for the correct four letters.',
+      shortNarrative: 'CAGE → ____ → CAST → LAST → LOST\n\nChange one letter per rung. The missing word names the matter a court hears.',
+      propStyle: 'plaque',
+      widget: { type: 'dial', mode: 'letters', length: 4, style: 'brass' },
       question: 'The ladder is marked:\n\nCAGE\n[____]\nCAST\nLAST\nLOST\n\nThe legal seal says: The missing rung must differ from both neighbors by exactly one letter, and it must name the matter the court hears. What four-letter word belongs in the gap?',
       answer: 'case',
       hints: [
@@ -159,11 +216,12 @@ const data: EscapeRoomData = {
     },
     {
       id: 'cell-rotating-passage',
-      locationId: 'evidence-office',
+      locationId: 'cell-17',
       parentId: 'cell-copper-ladder',
       type: 'dialogue',
-      label: 'Rotating Passage',
-      narrative: 'The correct word triggers a deep metallic click. Somewhere above, a bell tolls once — the first of the night. The entire wall panel rotates on a hidden axis, and cold air pours through from the darkness beyond — the evidence office, frozen in time like a crime scene.',
+      label: 'The Gate Unlocks',
+      narrative: 'The first bell masks the clatter of the bolt sliding back. Through the bars you see lamplight spilling from the evidence office across the corridor.',
+      shortNarrative: 'The first bell tolls. The bolt slides back. You can push the cell gate open now.',
       children: []
     },
 
@@ -174,7 +232,8 @@ const data: EscapeRoomData = {
       parentId: null,
       type: 'dialogue',
       label: 'Examination Table',
-      narrative: 'A long table sits beneath a dead gas lamp. Dust lies thick on every surface except a leather-bound evidence ledger, which has been recently handled. Its pages list the office\'s tagged exhibits, each one marked with a strange symbol.',
+      narrative: 'A long table sits beneath a burning gas lamp. Dust lies thick on every surface except a leather-bound evidence ledger, which has been recently handled. Its pages list the office\'s tagged exhibits, each one marked with a strange symbol.',
+      shortNarrative: 'Dust covers the table except for a clean arc where someone opened the ledger.',
       children: ['office-evidence-ledger']
     },
     {
@@ -184,6 +243,8 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Evidence Ledger',
       narrative: 'The evidence ledger is out of order:\n\n* — torn testimony\n= — court docket\n# — judicial seal\n? — exhibit ledger\n& — smudged fingerprint\n+ — inmate\'s key\n% — unsigned confession\n\nSilas has written in violet beneath the list: \'The marks keep nothing of their wards except the beginning.\'',
+      shortNarrative: '* — torn testimony\n= — court docket\n# — judicial seal\n? — exhibit ledger\n& — smudged fingerprint\n+ — inmate’s key\n% — unsigned confession\n\n“The marks keep nothing of their wards except the beginning.”',
+      propStyle: 'tome',
       children: []
     },
     {
@@ -193,11 +254,12 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Evidence Cabinet',
       narrative: 'The evidence cabinet stands against the far wall, its door sealed with a word lock. Seven strange symbols are etched in a row above the dial — the same marks that label the entries in the evidence ledger. The dial waits for a seven-letter response.',
+      shortNarrative: 'Seven marks from the evidence ledger sit above a seven-letter lock.',
       question: 'The cabinet shows:\n\n# % & * + = ?\n\nSilas has written beneath: \'The marks keep nothing of their wards except the beginning.\'\n\nWhat word should the cabinet accept?',
       answer: 'justice',
       hints: [
         'The examination table holds an evidence ledger that lists what each marked symbol represents. Cross-reference the cabinet\'s symbols with the ledger — Silas\'s note beneath the list tells you what to take from each entry.',
-        'Use the beginning of each ledger entry, not the visual shape of the symbol. # = Judicial seal (J), % = Unsigned confession (U), & = Smudged fingerprint (S), * = Torn testimony (T), + = Inmate\'s key (I), = = Court docket (C), ? = Exhibit ledger (E).',
+        'Match each symbol to the ledger and take the first letter of its entry. The cabinet starts with #, so judicial seal supplies J. Follow the marks on the lock.',
         'Read in cabinet order: # % & * + = ? gives J-U-S-T-I-C-E. Enter JUSTICE.'
       ],
       children: ['office-docket-key']
@@ -209,6 +271,7 @@ const data: EscapeRoomData = {
       type: 'item',
       label: 'Court Docket Key',
       narrative: 'The cabinet swings open. Among the tagged exhibits, a brass key stamped \'COURT DOCKET — DRAWER ACCESS\' rests on a velvet-lined tray. The examination table has a locked drawer this should fit.',
+      shortNarrative: 'A brass key rests on velvet. The tag reads “COURT DOCKET — DRAWER ACCESS.”',
       rewardItem: 'court-docket-key'
     },
     {
@@ -217,8 +280,9 @@ const data: EscapeRoomData = {
       parentId: null,
       type: 'locked',
       label: 'Locked Drawer',
-      narrative: 'The key turns and the drawer slides open. Inside rests a trial dossier bound in red thread, its pages yellowed but intact. The witness statement page is complete, but three lines contain the same deliberate mistake.',
-      lockedNarrative: 'A drawer beneath the examination table is secured with a brass keyhole. A faded label reads \'TRIAL EXHIBITS — COURT ORDER REQUIRED.\' The cabinet may hold the key.',
+      narrative: 'The key turns and the drawer slides open. A torn stub hangs from the red thread binding the trial dossier. On the next page, someone made the same mistake three times.',
+      shortNarrative: 'The drawer slides open. One page has been torn from the red stitching. On the next, the same mistake appears three times.',
+      lockedNarrative: 'The drawer bears a court seal. The evidence cabinet may hold the key.',
       lockedByItem: 'court-docket-key',
       children: ['office-case-file']
     },
@@ -228,7 +292,9 @@ const data: EscapeRoomData = {
       parentId: 'office-locked-drawer',
       type: 'dialogue',
       label: 'Red-Thread Dossier',
-      narrative: 'The dossier\'s witness page shows three lines, each with an identical misspelling. The altered word appears in different positions, as if someone tried to erase a bystander without tearing the page:\n\nEYE WINTESS\nSTAR WINTESS\nWINTESS STAND\n\nSilas has written beneath: \'The court buried a name beneath a swapped pair. The same pair, every time. The phrases remember who should stand here.\'',
+      narrative: 'A torn stub clings to the red thread. The next page shows three lines, each with an identical misspelling. The altered word appears in different positions, as if someone tried to erase a bystander without tearing the page:\n\nEYE WINTESS\nSTAR WINTESS\nWINTESS STAND\n\nSilas has written beneath: \'The court erased a role by swapping two letters. The same pair, every time. The phrases remember who should stand here.\'',
+      shortNarrative: 'EYE WINTESS\nSTAR WINTESS\nWINTESS STAND\n\n“The court erased a role by swapping two letters. The same pair, every time.”',
+      propStyle: 'scroll',
       children: ['office-swapped-testimony']
     },
     {
@@ -237,8 +303,9 @@ const data: EscapeRoomData = {
       parentId: 'office-case-file',
       type: 'puzzle',
       label: 'Swapped Testimony',
-      narrative: 'The misspelled word appears in three positions, yet the letters are always the same — two of them simply reversed. Behind the page, a seven-dial mechanism is primed to release something when the buried name is spelled out.',
-      question: 'The page shows:\n\nEYE WINTESS\nSTAR WINTESS\nWINTESS STAND\n\nSilas has written beneath: \'The court buried a name beneath a swapped pair. The same pair, every time. The phrases remember who should stand here.\' What name was buried?',
+      narrative: 'The misspelled word appears in three positions, yet the letters are always the same — two of them simply reversed. Behind the page, a seven-dial mechanism is primed to release something when the missing role is restored.',
+      shortNarrative: 'Seven wheels press through the page. Two letters traded places in the same word three times.',
+      question: 'EYE WINTESS\nSTAR WINTESS\nWINTESS STAND\n\nWhich courtroom role belongs in all three phrases?',
       answer: 'witness',
       hints: [
         'The trial dossier contains three lines, each with the same misspelling. EYE WINTESS, STAR WINTESS, WINTESS STAND — compare them side by side to see what person all three phrases need.',
@@ -254,6 +321,7 @@ const data: EscapeRoomData = {
       type: 'item',
       label: 'Spring-Loaded Key',
       narrative: 'The page yields and a hidden compartment releases a tension-coiled key. You slide it out — it\'s shaped to fit the spring-loaded panel on the opposite wall.',
+      shortNarrative: 'A coiled key springs out of the binding. Its tip matches the wall panel.',
       rewardItem: 'spring-key'
     },
     {
@@ -263,7 +331,8 @@ const data: EscapeRoomData = {
       type: 'locked',
       label: 'Spring Panel',
       narrative: 'The spring-loaded key fits perfectly. The panel retracts with a hiss, and cold workshop air rushes through the gap. Beyond it: the glint of brass gears and wire frames.',
-      lockedNarrative: 'A narrow wall panel is held shut by a spring-loaded mechanism. A keyhole shaped like a tension coil waits beside it. The dossier drawer might have released something that fits.',
+      shortNarrative: 'The spring unwinds with a hiss. Beyond the panel, brass gears gleam in the dark.',
+      lockedNarrative: 'A coil guards the panel. Look for a matching key in the dossier drawer.',
       lockedByItem: 'spring-key',
       children: ['office-to-workshop']
     },
@@ -274,6 +343,7 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Enter the Workshop',
       narrative: 'A second bell tolls from the cell block above as you step through the panel into a disused workshop. Gears, wire automata, and stage props clutter every surface. In the center stands a life-sized automaton, frozen mid-gesture. Four brass drawers are set into the wall beside it, and a faint mechanical hum vibrates through the floor.',
+      shortNarrative: 'The second bell tolls overhead. A wire figure stands frozen mid-gesture. The floor hums beneath your feet.',
       children: []
     },
 
@@ -284,13 +354,16 @@ const data: EscapeRoomData = {
       parentId: null,
       type: 'puzzle',
       label: 'Brass Drawer Array',
-      narrative: 'Four shallow brass drawers stand in a row beneath a stopped automaton. Their colors have faded, but the objects inside are still sharply outlined through frosted glass panels. A gear slot in the automaton\'s chest waits for the right component.',
-      question: 'Four drawers stand from left to right. Each drawer has one color — red, blue, green, or gold — and holds one object — a key, lens, deck, or wire. No color or object repeats.\n\nThe wire is in the far-right drawer.\nThe blue drawer is immediately left of the lens.\nThe deck is somewhere left of the green drawer.\nThe key is to the right of the deck.\nThe key is not in the blue drawer.\nThe gold drawer is not beside the blue drawer.\nThe green drawer holds neither the lens nor the wire.\n\nWhich color holds the key?',
+      narrative: 'Four brass drawers have enamel labels. A small keyhole sits beside the gear slot in the automaton’s chest.',
+      shortNarrative: 'Which drawer holds the key? Use each label and item once.\n\nIvory, azure, green, amber\nKey, lens, deck, wire\n\nWire sits last. Deck comes before green.\nKey sits right of deck, never in azure.\nAzure sits immediately left of the lens.\nAmber never touches azure.\nGreen holds neither lens nor wire.',
+      propStyle: 'paper',
+      widget: { type: 'dial', mode: 'letters', length: 5, style: 'brass' },
+      question: 'Which drawer holds the key? Each label (ivory, azure, green, amber) and item (key, lens, deck, wire) occurs once.\n\nWire is far right. Deck is left of green. Key is right of deck and outside azure. Azure is immediately left of the lens. Amber and azure are never adjacent. Green holds neither lens nor wire.',
       answer: 'green',
       hints: [
-        'Four drawers, four colors, four objects — none repeated. The wire is fixed in the far-right spot. Start from position 4 and work inward, testing each rule one constraint at a time.',
-        'Wire is position 4. Blue must be left of lens — test positions (1,2) or (2,3). Deck is left of green. Key is right of deck and not blue. Green holds neither lens nor wire. Only blue at 1 and lens at 2 works, giving deck at 1, key at 3, green at 3.',
-        'Blue is first, lens second, deck first, key third, and wire fourth. Green cannot be first, second, or fourth, so it is third and holds the key. The answer is GREEN.'
+        'Sketch four drawers. Put the wire at the far right and mark every place the lens could still go.',
+        'Azure and the lens must occupy positions 1–2 or 2–3. Try 2–3 first. With wire fourth and the deck before the key, which item would land in azure?',
+        'Left to right, the drawers hold azure deck, ivory lens, green key and amber wire. Enter GREEN.'
       ],
       children: ['workshop-drawer-gear']
     },
@@ -300,7 +373,8 @@ const data: EscapeRoomData = {
       parentId: 'workshop-brass-drawers',
       type: 'item',
       label: 'Brass Drawer Gear',
-      narrative: 'The correct drawer opens. Inside is a toothed brass gear, its edges polished from use. It\'s the exact size of the slot in the automaton\'s chest — the missing piece that brings it to life.',
+      narrative: 'The green drawer opens. Its key turns a tiny catch beside the automaton’s empty gear slot. A toothed brass gear drops into your palm.',
+      shortNarrative: 'The green drawer holds a key. You turn it in the catch beside the automaton’s chest slot. A brass gear drops into your palm.',
       rewardItem: 'drawer-gear'
     },
     {
@@ -310,7 +384,8 @@ const data: EscapeRoomData = {
       type: 'locked',
       label: 'Wire Automaton',
       narrative: 'The gear clicks into the automaton\'s chest. Copper teeth begin to turn, and a strip of paper feeds through the automaton\'s jaw — an old inspection log, calm in tone and wrong in places. Silas\'s warning returns: do not trust any sentence that looks too clean. The type bars seem to have struck some letters twice.',
-      lockedNarrative: 'A life-sized wire automaton stands motionless in the center of the workshop. A slot in its chest is shaped like a missing gear — the mechanism is incomplete. The brass drawers might hold what it needs.',
+      shortNarrative: 'The gear turns. An inspection log feeds out between the wire jaws. The type bars stutter.',
+      lockedNarrative: 'A gear is missing from the figure’s chest. Try the brass drawers.',
       lockedByItem: 'drawer-gear',
       children: ['workshop-inspection-log']
     },
@@ -320,7 +395,8 @@ const data: EscapeRoomData = {
       parentId: 'workshop-wire-automaton',
       type: 'dialogue',
       label: 'Inspection Log',
-      narrative: 'The log reads:\n\nAt second bell, the guaard remained at the north gate.\nThe inner door was cllosed before the rain.\nA brass lens lay insiide the glove box.\nThe warden\'s report was befobre the judge.\nNo one saw the torch beyond the stiair.\n\nFive words are counterfeit. Silas wrote underneath: \'Find the intruder and listen to what they whisper together.\'',
+      narrative: 'The guaard took his post.\nThe gate cllosed at dusk.\nA lens lay insiide a case.\nI stood befobre the judge.\nFootsteps shook the stiair.\n\nIn violet ink at the foot of the log, Silas has written “Find the intruders.”',
+      propStyle: 'paper',
       children: ['workshop-stuttering-typewriter']
     },
     {
@@ -330,11 +406,14 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Stuttering Typewriter',
       narrative: 'The automaton\'s jaw clacks as the log scrolls past. Each counterfeit word hides an extra keystroke — a letter that snuck in where it doesn\'t belong. A panel on the automaton\'s chest trembles, ready to spring open.',
-      question: 'The log reads:\n\nAt second bell, the guaard remained at the north gate.\nThe inner door was cllosed before the rain.\nA brass lens lay insiide the glove box.\nThe warden\'s report was befobre the judge.\nNo one saw the torch beyond the stiair.\n\nFive words are counterfeit. Silas wrote underneath: \'Find the intruder and listen to what they whisper together.\' What word do they spell?',
+      shortNarrative: 'The guaard took his post.\nThe gate cllosed at dusk.\nA lens lay insiide a case.\nI stood befobre the judge.\nFootsteps shook the stiair.\n\nRead one extra keystroke per line, in order.',
+      propStyle: 'paper',
+      widget: { type: 'dial', mode: 'letters', length: 5, style: 'steel' },
+      question: 'The guaard took his post.\nThe gate cllosed at dusk.\nA lens lay insiide a case.\nI stood befobre the judge.\nFootsteps shook the stiair.\n\nWhich word do the five extra keystrokes spell?',
       answer: 'alibi',
       hints: [
-        'The inspection log has five counterfeit words. Read each sentence aloud and find the extra letter that doesn\'t belong — the typewriter stammered the same way five times.',
-        'Correct each word: guaard → guard (extra A), cllosed → closed (extra L), insiide → inside (extra I), befobre → before (extra B), stiair → stair (extra I).',
+        'Look for a single typing error on each line of the inspection log.',
+        'Correct guaard to guard and keep the extra A. Do the same down the page. Some stray letters landed away from their twins.',
         'The extra letters in order spell A-L-I-B-I. The word is ALIBI.'
       ],
       children: ['workshop-threaded-strip']
@@ -346,6 +425,8 @@ const data: EscapeRoomData = {
       type: 'item',
       label: 'Threaded Paper Strip',
       narrative: 'The automaton\'s chest panel springs open. Inside is a paper strip creased into three long channels, as if it was threaded through a stage prop. Seven letters — LNRTAEN — are printed across it. An arrow descends beside the channels and then climbs back. A hidden flame catches a draft and ignites sconces beyond a crack in the wall — the service door to the chapel.',
+      shortNarrative: 'LNRTAEN\n\nThree creases run along the strip. An arrow dips and climbs between them, like the slots on the chapel door.',
+      propStyle: 'paper',
       rewardItem: 'threaded-strip'
     },
     {
@@ -355,7 +436,8 @@ const data: EscapeRoomData = {
       type: 'locked',
       label: 'Chapel Service Door',
       narrative: 'You thread the paper strip through the three slots — top, middle, and bottom. The channel mechanism aligns, and the door\'s latch releases with a soft click. Now you must read what the channels reveal.',
-      lockedNarrative: 'A narrow service door at the end of the workshop has three vertical slots — top, middle, and bottom — as if a paper strip was meant to be threaded through them. A faded sign reads \'CHAPEL ACCESS.\' The automaton may have fed out something that fits.',
+      shortNarrative: 'The paper catches in the three slots. A latch clicks.',
+      lockedNarrative: 'Three slots on the chapel door look just wide enough for a strip of paper. Check the automaton.',
       lockedByItem: 'threaded-strip',
       children: ['workshop-channel-zigzag']
     },
@@ -366,6 +448,7 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Channel Zigzag',
       narrative: 'The paper strip is threaded: top slot, middle slot, bottom slot. An arrow traces a zigzag path across the three channels, dipping and climbing. The door waits for the word the channels spell.',
+      shortNarrative: 'The arrow dips from the top channel to the bottom, then climbs again.',
       question: 'The surviving letters are:\n\nLNRTAEN\n\nThe strip has three creased channels with an arrow tracing a path that drops down one channel at a time and climbs back. Place each letter along the arrow\'s path, then read the channels in order from top to bottom.\n\nSilas has scrawled beneath: \'The light reveals what the arrow hides.\'',
       answer: 'lantern',
       hints: [
@@ -382,6 +465,7 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Sconce Passage',
       narrative: 'The door swings open and wall sconces flare to life in sequence, illuminating a narrow stone passage. A third bell tolls through the stone — fainter now, swallowed by the foundations. The air grows heavy with ash and incense as you step toward the prison chapel.',
+      shortNarrative: 'Sconces flare one by one. The third bell sounds through the stone. You breathe in ash and incense.',
       children: []
     },
     {
@@ -391,6 +475,7 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Scattered Workbench',
       narrative: 'A long workbench is strewn with confiscated stage props — trick mirrors, collapsible canes, silk flowers. A wooden crate at the far end contains heavier mechanical pieces, including brass pipe fittings stamped with the prison chapel\'s seal.',
+      shortNarrative: 'Silk flowers spill over trick mirrors and folding canes. A crate at the end holds brass fittings from the chapel.',
       children: ['workshop-props-crate']
     },
     {
@@ -400,6 +485,8 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Props Crate',
       narrative: 'Among the gears and clockwork birds, a brass organ stop catches your eye. A tag wired to it reads \'CHAPEL ORGAN — REGISTER IV — CONFISCATED BY ORDER OF THE WARDEN.\' It looks like it was pried from the chapel organ long ago.',
+      shortNarrative: 'A tag hangs from a brass stop among the clockwork birds.\n“CHAPEL ORGAN — REGISTER IV — CONFISCATED BY ORDER OF THE WARDEN.”',
+      propStyle: 'paper',
       children: ['workshop-organ-stop']
     },
     {
@@ -409,6 +496,7 @@ const data: EscapeRoomData = {
       type: 'item',
       label: 'Brass Organ Stop',
       narrative: 'You pocket the brass organ stop. The chapel\'s organ has been silent since the warden stripped it — this might restore something that was meant to stay hidden.',
+      shortNarrative: 'You pocket the brass stop. The warden went to some trouble to silence that organ.',
       rewardItem: 'organ-stop'
     },
     {
@@ -418,7 +506,8 @@ const data: EscapeRoomData = {
       type: 'locked',
       label: 'Magician\'s Card Lock',
       narrative: 'The playing card slides into the recess. The panel opens to reveal Silas\'s handwritten cipher notes — a table of letter shifts and the magician\'s private shorthand for the Vigenère method. It confirms the technique you used on the cipher in the cell.',
-      lockedNarrative: 'A brass panel on the automaton\'s worktable bears a card-shaped recess. A faint violet inscription reads: \'Only the marked card opens the performer\'s notes.\' The card from your cell may have this exact shape.',
+      shortNarrative: 'The card fits. Behind the panel, Silas has drawn a spiral of letters around four card suits.',
+      lockedNarrative: 'A violet spade marks the brass panel. “Only the marked card opens the performer’s notes.”',
       lockedByItem: 'silas-card',
       children: ['workshop-cipher-notes']
     },
@@ -429,6 +518,8 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Silas\'s Cipher Notes',
       narrative: 'Silas\'s notes show a Vigenère table with the alphabet spiraling around the card suits. His annotations are playful: \'The key is always a name. The name is always the one who signs the trick. The trick is always the same — turn every letter backward by the one beneath it.\' One marginal note reads: \'Every answer I leave you has a position. The number the floor gives you is the position the cabinet\'s word needs.\' The cipher you solved in the cell was his signature move.',
+      shortNarrative: '“The key is always the name that signs the trick. Turn each letter backward by the one beneath it.”\n\nIn the margin, a fresh note.\n“The number the floor gives you is the position the cabinet’s word needs.”',
+      propStyle: 'tome',
       children: []
     },
 
@@ -440,7 +531,8 @@ const data: EscapeRoomData = {
       type: 'locked',
       label: 'Organ Bench',
       narrative: 'The brass organ stop slides home. Pipes hum faintly as the organ bench\'s concealed compartment springs open. Inside rests a priest\'s torn card, five rotating letter shutters, and a small wooden mallet bearing the magistrate\'s seal.',
-      lockedNarrative: 'The chapel organ\'s pipe-chest has an empty slot where a brass stop should be. A small plaque reads \'REGISTER IV — REMOVED BY ORDER OF THE WARDEN.\' Without it, the bench compartment won\'t open. The workshop\'s confiscated props might hold what was taken.',
+      shortNarrative: 'The pipes hum as the stop slides home. The bench opens on a torn card and five shutters. A wooden mallet lies trapped beneath them.',
+      lockedNarrative: 'Register IV is missing its brass stop. The warden sent confiscated parts to the workshop.',
       lockedByItem: 'organ-stop',
       children: ['chapel-priest-card']
     },
@@ -451,6 +543,8 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Priest\'s Torn Card',
       narrative: 'The card shows five rotating letter shutters spelling:\n\nG R A V E\n\nThe second shutter is marked with a red false-witness seal. A brass letter tile marked L lies outside the shutters, and a violet arrow points to the open end. A note reads: \'Remove the false witness. Let the brass tile enter. Keep the surviving testimony in order.\'',
+      shortNarrative: 'G R A V E\n\nA red seal marks the second shutter. A violet arrow points from a loose brass L to the right end.\n“Remove the false witness. Let the brass tile enter. Keep the surviving testimony in order.”',
+      propStyle: 'paper',
       children: ['chapel-letter-shutters']
     },
     {
@@ -460,11 +554,14 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Letter Shutters',
       narrative: 'Five shutters stand in a row. One bears the red seal of a false witness — its testimony must be struck. A loose brass tile marked L waits to enter where the arrow points. The compartment beneath the shutters holds a wooden mallet, but it won\'t release until the shutters spell the mallet\'s name.',
+      shortNarrative: 'G R A V E\n\nA red seal marks R. A loose brass L rests beside an arrow pointing to the right end.',
+      propStyle: 'plaque',
+      widget: { type: 'dial', mode: 'letters', length: 5, style: 'brass' },
       question: 'The card shows five shutters spelling:\n\nG R A V E\n\nThe second shutter is marked with a red false-witness seal. A brass letter tile marked L lies outside the shutters, and a violet arrow points to the open end. A note reads: \'Remove the false witness. Let the brass tile enter. Keep the surviving testimony in order.\' What five-letter word opens the organ compartment?',
       answer: 'gavel',
       hints: [
-        'The concealed compartment contains five letter shutters showing GRAVE, a loose brass L tile, and a red seal. The seal marks one shutter as false — remove it and read what remains, then let the loose tile enter where the arrow points.',
-        'Remove the second shutter marked R. The remaining shutters read GAVE. The violet arrow points to the end — place the loose L tile there.',
+        'Read the priest’s torn card again. Which mark identifies the false witness?',
+        'Remove only the sealed shutter. Close the gap without shuffling the others, then follow the arrow with the loose tile.',
         'GRAVE minus R is GAVE. Add L at the open end to make GAVEL, the word for the sealed mallet.'
       ],
       children: ['chapel-magistrate-mallet']
@@ -476,6 +573,7 @@ const data: EscapeRoomData = {
       type: 'item',
       label: 'Magistrate\'s Mallet',
       narrative: 'The shutters click into place and the compartment releases. You lift out a small wooden mallet bearing the magistrate\'s personal seal — the same seal that condemned you. The trapdoor in the chapel floor has an outline that matches this exactly.',
+      shortNarrative: 'The mallet bears the seal that condemned you. Its shape matches the hollow in the floor hatch.',
       rewardItem: 'magistrate-mallet'
     },
     {
@@ -485,7 +583,8 @@ const data: EscapeRoomData = {
       type: 'locked',
       label: 'Trapdoor',
       narrative: 'The magistrate\'s mallet fits the outline perfectly. The trapdoor groans open, and a cold draft rises from below — the smell of dust, ozone, and old velvet. Steps spiral down into darkness.',
-      lockedNarrative: 'A heavy trapdoor is set into the chapel floor, its surface coated in ash. A recessed outline matches a judge\'s mallet exactly — something ceremonial must press into it. The organ bench holds something of the magistrate\'s.',
+      shortNarrative: 'The mallet sinks into the hollow. The hatch lifts. A draft carries the smell of old velvet up the spiral stairs.',
+      lockedNarrative: 'A hollow in the hatch takes the shape of a judge’s mallet. Try the organ bench.',
       lockedByItem: 'magistrate-mallet',
       children: ['chapel-to-understage']
     },
@@ -496,6 +595,7 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Enter the Understage',
       narrative: 'A fourth bell — its toll swallowed by stone before it reaches the street — follows you down the spiral stairs into the old Blackthorn Playhouse beneath the chapel. A low stage faces empty velvet seats. The air is thick with dust and ozone. A bolted trapdoor is set into the stage floor, its surface marked with a grid. An antique telegraph key is wired to the far wall, and a black iron exit door looms at the back of the stage.',
+      shortNarrative: 'The fourth bell fades as you descend into Blackthorn Playhouse. A wire runs from a telegraph key to the stage floor.',
       children: []
     },
     {
@@ -505,6 +605,7 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Stained Glass Window',
       narrative: 'Cracked stained glass filters violet light across the ash-covered pews. Among the religious motifs, small card suits — hearts, diamonds, clubs, spades — are worked into the glass, barely visible in the colored panes. Silas left his signature even here — a flourish, not a cipher.',
+      shortNarrative: 'The spade in the glass matches the ace that slipped under your cell door. Silas signed his work here too.',
       children: []
     },
     {
@@ -514,6 +615,7 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Confessional Booth',
       narrative: 'The confessional booth is empty, its wooden screen warped by age and ash. A faint smell of violet smoke lingers inside the penitent\'s side, as if someone sat here not long ago — listening, waiting, leaving no confession behind.',
+      shortNarrative: 'The booth is empty. A trace of violet smoke still hangs behind the screen.',
       children: []
     },
 
@@ -525,6 +627,8 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Telegraph Codebook',
       narrative: 'A faded telegraph operator\'s codebook is pinned to the wall beside the key. Each letter of the alphabet is assigned a pattern of short taps (dots) and long taps (dashes):\n\nA .-    B -...  C -.-.  D -..   E .\nF ..-.  G --.   H ....  I ..    J .---\nK -.-   L .-..  M --    N -.    O ---\nP .--.  Q --.-  R .-.   S ...   T -\nU ..-   V ...-  W .--   X -..-  Y -.--  Z --..\n\nSilas has underlined the word MORSE in violet ink, but the codebook gives no hint about which message the key has tapped out.',
+      shortNarrative: 'MORSE • short tap (.) / long tap (-)\n\nA .-    B -...  C -.-.\nD -..   E .     F ..-.\nG --.   H ....  I ..\nJ .---  K -.-   L .-..\nM --    N -.    O ---\nP .--.  Q --.-  R .-.\nS ...   T -     U ..-\nV ...-  W .--   X -..-\nY -.--  Z --..',
+      propStyle: 'paper',
       children: []
     },
     {
@@ -534,12 +638,15 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Telegraph Key',
       narrative: 'The antique telegraph key is wired directly to the stage floor. Its paper tape survives, though one cluster is water-damaged and barely legible. Each cluster of taps is separated by a deliberate pause. The word it spells should be clear to anyone standing before a locked door.',
+      shortNarrative: '. / ... / -.-. / .- / [~~] / .\n\nEach slash marks a pause. Water washed out one group of taps. The codebook hangs nearby.\n“The dead telegraph still knows the way.”',
+      propStyle: 'paper',
+      widget: { type: 'dial', mode: 'letters', length: 6, style: 'steel' },
       question: 'The key has left this rhythm, with each slash marking a pause:\n\n./.../-.-./.-/[~~]/.\n\nSilas wrote beside it: Short breath. Long breath. The dead telegraph still knows the way. One cluster is water-stained — but the word it spells is not hard to guess from where you\'re standing.\n\nWhat word is tapped out?',
       answer: 'escape',
       hints: [
-        'The telegraph key\'s tape shows dots and dashes separated by slashes. Each cluster between pauses is one Morse character — short taps are dots, long taps are dashes.',
-        'Decode each cluster: . = E, ... = S, -.-. = C, .- = A, .--. = P, . = E.',
-        'The clusters decode as E, S, C, A, P, E. Together they spell ESCAPE.'
+        'The codebook by the key translates each group between slashes. Leave a gap for the water stain.',
+        'The surviving taps give ESCA_E. What are you trying to do before dawn?',
+        'The missing P would read .--. on the tape. Enter ESCAPE.'
       ],
       children: ['understage-stage-controls']
     },
@@ -549,7 +656,8 @@ const data: EscapeRoomData = {
       parentId: 'understage-telegraph-key',
       type: 'dialogue',
       label: 'Stage Controls',
-      narrative: 'The telegraph signal triggers a mechanism beneath the stage. Bolts retract and the trapdoor yawns open, revealing a pit where floor tiles form a damaged four-by-four square. Three tiles are missing, and a small star marks the one connected to the exit mechanism. The magician\'s mark says that every completed row, column, and long diagonal balances to the same total.',
+      narrative: 'The telegraph releases the stage bolts. The cover slides back, exposing a second grid with three missing tiles and a keypad.',
+      shortNarrative: 'The bolts slide back. Under the cover lies a second grid. A wire runs from its star to the exit.',
       children: ['understage-floor-tile-square']
     },
     {
@@ -559,12 +667,15 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Floor Tile Square',
       narrative: 'The tile square gleams in the pit. Two rows are intact, two are damaged, and a star marks the tile wired to the exit mechanism. Every row, column, and long diagonal must balance to the same total. A keypad beside the pit waits for the starred tile\'s number.',
+      shortNarrative: '16 |  3 |  2 | 13\n ★ | 10 |  □ |  8\n 9 |  6 |  7 | 12\n 4 | 15 |  □ |  1\n\nEvery row, column and long diagonal adds to the same total. Enter the number at ★.',
+      propStyle: 'plaque',
+      widget: { type: 'keypad', maxLength: 1, style: 'steel', displayLabel: 'STAR TILE' },
       question: 'The floor bears:\n\n16  3  2 13\n ★ 10  □  8\n 9  6  7 12\n 4 15  □  1\n\nThe star marks the tile to enter. Every row, column, and long diagonal must have the same total. What number belongs at ★?',
       answer: '5',
       hints: [
-        'The floor tiles form a damaged four-by-four square. Two complete rows give you the magic sum: Row 1 (16+3+2+13=34) and Row 3 (9+6+7+12=34). The magic constant is 34.',
-        'Row 4: 4+15+□+1=34 → the missing tile is 14. Column 3: 2+□+7+14=34 → the upper missing tile is 11. Row 2: ★+10+11+8=34.',
-        '★ = 34 - 10 - 11 - 8 = 5. The starred tile is 5.'
+        'Find a row with every tile intact. Its total is the target for every column too.',
+        'Look straight down the first column. Subtract its three visible numbers from the total of the top row.',
+        'The first column must total 34. Subtract 16, 9 and 4. Enter 5.'
       ],
       children: ['understage-exit-token']
     },
@@ -575,6 +686,7 @@ const data: EscapeRoomData = {
       type: 'item',
       label: 'Exit Token',
       narrative: 'The correct number sinks the tile square into the floor. A circular brass token rises from the mechanism — stamped with a five-letter slot pattern. The black iron door at the back of the stage has a matching receiver.',
+      shortNarrative: 'The tiles sink. A brass token rises in their place. Five slots match the lock on the iron door.',
       rewardItem: 'exit-token'
     },
     {
@@ -584,7 +696,8 @@ const data: EscapeRoomData = {
       type: 'locked',
       label: 'Black Iron Door',
       narrative: 'The exit token clicks into the receiver. The five letter slots above the door\'s handle flare violet, and Silas\'s final card materializes in the lock — its paper warm as if someone has just held it.',
-      lockedNarrative: 'A black iron door bars the far end of the understage. Five narrow letter slots glow above its handle, and a circular token receiver is set beside them. The floor tile mechanism beneath the stage may hold what fits this slot.',
+      shortNarrative: 'The token clicks into place. A warm playing card slips out beneath five violet lights.',
+      lockedNarrative: 'A round token fits beneath the five letters. A wire leads back to the stage floor.',
       lockedByItem: 'exit-token',
       children: ['understage-final-card']
     },
@@ -595,32 +708,18 @@ const data: EscapeRoomData = {
       type: 'puzzle',
       label: 'Silas\'s Final Card',
       narrative: 'The final card shimmers into view inside the lock. Five cryptic lines are written in violet ink, each pointing backward — to locks you\'ve already turned and words you\'ve already spoken. The five letter slots glow, waiting.',
+      shortNarrative: 'The reflection leads.\nThe word you first whispered lends its second breath.\nThe judge’s hammer speaks first.\nThe square’s number points into the cabinet’s word.\nThe escape leaves its third mark.\n\n— Silas Vane',
+      propStyle: 'paper',
+      widget: { type: 'dial', mode: 'letters', length: 5, style: 'steel' },
       question: 'Silas\'s final card reads:\n\nThe reflection leads.\nThe word you first whispered lends its second breath.\nThe judge\'s hammer speaks first.\nThe square\'s number points into the cabinet\'s word.\nThe escape leaves its third mark.\n\nThe iron lock has five letter slots. What word belongs in them?',
       answer: 'magic',
       hints: [
-        'Silas\'s final card lists five clues, each pointing to an answer from a previous puzzle. The reflection (the cipher solved in the cell), the confession (the cell\'s first word spoken), the hammer (the chapel\'s word), the cabinet\'s word (from the office), and the escape (the telegraph\'s word) — each holds one letter.',
-        'MIRROR → first letter M. VANISH → second letter A. GAVEL → first letter G. JUSTICE → fifth letter I (the square\'s number was 5). ESCAPE → third letter C.',
-        'M + A + G + I + C = MAGIC.'
+        'Each line borrows a letter from a word you solved. Start at the iron bars, then recall the word you whispered into the brass latch.',
+        'The reflection leads, so take M from the start of MIRROR. Follow the position in each line. For the cabinet, count from one using the starred tile as your position.',
+        'Take MIRROR (1), VANISH (2), GAVEL (1), JUSTICE (5) and ESCAPE (3). Enter MAGIC.'
       ],
       isMeta: true,
-      children: ['understage-escape-ending']
-    },
-    {
-      id: 'understage-escape-ending',
-      locationId: 'understage',
-      parentId: 'understage-final-card',
-      type: 'dialogue',
-      label: 'The Door Opens',
-      narrative: 'The five letters settle. The iron door shudders — and swings open.\n\nCold night air floods the understage. Somewhere above the stone, a bell begins to count: dawn. The execution bell — and it is the last one.\n\nOn the threshold, held down by a brass organ stop, is a single sheet of paper in the warden\'s hand. It is Magistrate Vale\'s missing testimony — the page that should have been read aloud at trial. Your name appears in the margin, followed by two words: wrongly held.\n\nA playing card is propped against the door frame, its face scraped clean except for a single line in violet ink:\n\nI was in the audience the night the magistrate died. So was the warden. One of us came to watch. The other came to ensure the wrong man hanged. The door is open now. Walk through it.\n\n— Silas Vane',
-      children: []
-    },
-    {
-      id: 'understage-tile-pit',
-      locationId: 'understage',
-      parentId: null,
-      type: 'dialogue',
-      label: 'Stage Trap Pit',
-      narrative: 'A metal trapdoor is cut into the stage floor, its surface bearing a four-by-four grid of recessed panels. A small star marks one of them, and a wire runs from the trapdoor\'s edge to a control panel on the far wall. The bolts are set — something elsewhere in the theater must release the mechanism beneath.',
+      epilogue: 'The iron door swings open on the first stroke of dawn. A sheet of paper flutters against your boot. Its torn edge still holds a loop of red thread.\n\n“From the stage I saw the warden drive a knife into Magistrate Vale in the wings. At that instant the prisoner was in the front row, both hands raised to catch my falling cards. I wrested the knife from the warden myself.”\n\n— Silas Vane, sworn witness\n\nIn the warden’s hand, across the court seal, someone has written “Strike this witness from the record.”\n\nA violet line curls along the margin. “One last trick. Make me reappear in court. — Silas”\n\nYou fold the page around the ace of spades and step into the street. The bell is still ringing when you reach the courthouse.',
       children: []
     },
     {
@@ -630,6 +729,7 @@ const data: EscapeRoomData = {
       type: 'dialogue',
       label: 'Velvet Curtains',
       narrative: 'Heavy velvet curtains frame the stage, moth-eaten and stiff with age. Among the props stacked in the wings, a polished mirror panel catches a stray reflection — something the magician left to remind you where this began. The word you solved in the cell stares back from the glass.',
+      shortNarrative: 'A trick mirror glints behind the moth-eaten velvet. In the glass you see the word you found at the bars.',
       children: []
     }
   ]

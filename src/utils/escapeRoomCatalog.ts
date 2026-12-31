@@ -92,6 +92,7 @@ export const ESCAPE_ROOM_CATALOG: EscapeRoomCatalogEntry[] = [
     description: 'Backstage after a deadly illusion. Piece together ciphers, ledgers, and hidden compartments to prove what really happened.',
     difficulty: 'hard',
     puzzleCount: 12,
+    hasScenes: true,
   },
   {
     id: 'the-meridian-engine',

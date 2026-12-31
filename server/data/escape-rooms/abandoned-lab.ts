@@ -406,6 +406,7 @@ const data: EscapeRoomData = {
         'The exit code is 8644 — enter 8-6-4-4.'
       ],
       isMeta: true,
+      epilogue: 'The hatch opens onto a concrete stairwell. At the top, you shoulder a rusted door into the wet grass. The bolts slide home behind you.\n\nA green light comes on beside the door. CONTAINMENT HOLDING.\n\nYou sit there with Harrison’s journal on your knees until the shaking stops. Then the intercom crackles.\n\n“Please,” a voice says. “I’m still inside.”\n\nIt takes you a moment to recognize your own voice.\n\nYou leave the bolts alone.',
       children: []
     }
   ]

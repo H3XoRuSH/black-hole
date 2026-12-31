@@ -635,6 +635,7 @@ const data: EscapeRoomData = {
         'B-E-Y-O-N-D — the word is BEYOND. The house has finally named its outside.',
       ],
       isMeta: true,
+      epilogue: 'A pencil line runs out from the last letter of BEYOND, slips under the door marked DUST and winds away through wet grass.\n\nYou follow it barefoot into the garden.\n\nA child sits on the front step with the toy house in her lap. You know the gap between her front teeth. You lost that tooth on your sixth birthday.\n\n“I got as far as four,” she says. “Will you do the rest?”\n\nYou take her hand. Together you count to five.\n\nThe house stays still.',
       children: [],
     },
   ],

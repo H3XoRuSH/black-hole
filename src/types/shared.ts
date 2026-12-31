@@ -293,6 +293,7 @@ export interface EscapeRoomHotspot {
   h: number;
   leadsToLocationId?: string;
   leadsToLabel?: string;
+  requiresSolvedPuzzleId?: string;
 }
 
 export type EscapeRoomWidgetConfig
