@@ -16,7 +16,7 @@
     <span class="play">
       <template v-if="isHosting"><WaitingIndicator /></template>
       <template v-else>
-        <span :class="{ 'sr-only': variant === 'grid' }">{{ isDirectPlay ? 'Play solo' : 'Host game' }}</span>
+        <span :class="{ 'sr-only': variant === 'grid' }">Play</span>
         <svg width="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1v14l12-7z"/></svg>
       </template>
     </span>
@@ -50,9 +50,6 @@ export default defineComponent({
   },
   emits: ['select-game'],
   computed: {
-    isDirectPlay(): boolean {
-      return this.game.id === 'escape-room';
-    },
     isHosting(): boolean {
       return this.getHostingGameId() === this.game.id;
     },
