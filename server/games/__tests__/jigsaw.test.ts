@@ -4,6 +4,7 @@ import {
   resetState,
   onGameStart,
   setGridSize,
+  releasePlayerLocks,
   makeMove,
 } from '../jigsaw.js';
 import type { JigsawGameState } from '../../../src/types/shared.js';
@@ -175,5 +176,78 @@ describe('makeMove', () => {
     const room = createRoom('jigsaw', state);
     const socket = mkSocket('p1');
     expect(makeMove(room, socket, { action: 'pickup', pieceId: 0 })).toBe(false);
+  });
+
+  it('allows only one client to pick up the same piece', () => {
+    const state = withPieces();
+    const room = createRoom('jigsaw', state);
+    const p1 = mkSocket('p1');
+    const p2 = mkSocket('p2');
+    expect(makeMove(room, p1, { action: 'pickup', pieceId: 3 })).toBe(true);
+    expect(makeMove(room, p2, { action: 'pickup', pieceId: 3 })).toBe(false);
+    expect(state.pieces[3].lockedBy).toBe('p1');
+  });
+
+  it('auto-releases a previous lock when the same socket picks up another piece', () => {
+    const state = withPieces();
+    const room = createRoom('jigsaw', state);
+    const p1 = mkSocket('p1');
+    expect(makeMove(room, p1, { action: 'pickup', pieceId: 0 })).toBe(true);
+    expect(makeMove(room, p1, { action: 'pickup', pieceId: 1 })).toBe(true);
+    expect(state.pieces[0].lockedBy).toBeNull();
+    expect(state.pieces[1].lockedBy).toBe('p1');
+  });
+
+  it('returns a piece to the tray when dropped on an occupied cell', () => {
+    const state = withPieces();
+    const room = createRoom('jigsaw', state);
+    const p1 = mkSocket('p1');
+    makeMove(room, p1, { action: 'pickup', pieceId: 0 });
+    makeMove(room, p1, { action: 'drop', pieceId: 0, row: 0, col: 0 });
+    expect(state.pieces[0].placed).toBe(true);
+
+    makeMove(room, p1, { action: 'pickup', pieceId: 1 });
+    expect(makeMove(room, p1, { action: 'drop', pieceId: 1, row: 0, col: 0 })).toBe(true);
+    expect(state.pieces[1].lockedBy).toBeNull();
+    expect(state.pieces[1].boardRow).toBeNull();
+    expect(state.pieces[1].boardCol).toBeNull();
+    expect(state.pieces[1].placed).toBe(false);
+  });
+
+  it('allows moving a misplaced piece again while keeping solved pieces fixed', () => {
+    const state = withPieces();
+    const room = createRoom('jigsaw', state);
+    const p1 = mkSocket('p1');
+    makeMove(room, p1, { action: 'pickup', pieceId: 0 });
+    makeMove(room, p1, { action: 'drop', pieceId: 0, row: 2, col: 2 });
+    expect(state.pieces[0].placed).toBe(false);
+    expect(state.pieces[0].boardRow).toBe(2);
+
+    // Pick up misplaced piece and move to its correct cell
+    expect(makeMove(room, p1, { action: 'pickup', pieceId: 0 })).toBe(true);
+    expect(state.pieces[0].boardRow).toBeNull();
+    expect(makeMove(room, p1, { action: 'drop', pieceId: 0, row: 0, col: 0 })).toBe(true);
+    expect(state.pieces[0].placed).toBe(true);
+
+    // Solved piece cannot be picked up again
+    expect(makeMove(room, p1, { action: 'pickup', pieceId: 0 })).toBe(false);
+  });
+
+  it('releasePlayerLocks returns only that socket’s held pieces to the tray', () => {
+    const state = withPieces();
+    state.pieces[0].placed = true;
+    state.pieces[0].boardRow = 0;
+    state.pieces[0].boardCol = 0;
+    state.pieces[1].lockedBy = 'p1';
+    state.pieces[2].lockedBy = 'p2';
+    const room = createRoom('jigsaw', state);
+
+    expect(releasePlayerLocks(room, 'p1')).toBe(true);
+    expect(state.pieces[1].lockedBy).toBeNull();
+    expect(state.pieces[1].boardRow).toBeNull();
+    expect(state.pieces[1].boardCol).toBeNull();
+    expect(state.pieces[2].lockedBy).toBe('p2');
+    expect(state.pieces[0].placed).toBe(true);
+    expect(releasePlayerLocks(room, 'p1')).toBe(false);
   });
 });

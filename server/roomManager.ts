@@ -702,6 +702,9 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         const playerIndex = room.gameState.players.findIndex((p: any) => p.id === socket.id);
         if (playerIndex !== -1) {
           const leavingPlayer = room.gameState.players[playerIndex];
+          if (room.gameId === 'jigsaw') {
+            (gamesRegistry['jigsaw'] as any)?.releasePlayerLocks?.(room, socket.id);
+          }
           if (room.gameStarted) {
             socket.to(roomKey).emit('player-disconnected', {
               message: 'A player has left the game. Returning to lobby.',
@@ -760,6 +763,9 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       cancelDisconnect(player.id);
       if (player.id && player.id !== socket.id) {
         socketRooms.delete(player.id);
+        if (room.gameId === 'jigsaw') {
+          (gamesRegistry['jigsaw'] as any)?.releasePlayerLocks?.(room, player.id);
+        }
         if (room.gameId === 'escape-room') {
           for (const records of [room.gameState.playerNodePaths, room.gameState.playerInventories]) {
             if (records[player.id]) {
@@ -803,6 +809,12 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       const room = rooms.get(roomKey)!;
 
       if (room.gameStarted && gamesConfig.some((g) => g.id === room.gameId && g.status === 'active')) {
+        if (room.gameId === 'jigsaw') {
+          const released = (gamesRegistry['jigsaw'] as any)?.releasePlayerLocks?.(room, socketId);
+          if (released) {
+            broadcastGameState(roomKey, room, io);
+          }
+        }
         // Round clocks keep running while a seat is away.
         disconnectTimers.set(socketId, setTimeout(() => {
           if (rooms.get(roomKey) !== room) return;

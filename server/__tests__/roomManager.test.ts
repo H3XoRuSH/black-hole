@@ -525,4 +525,98 @@ describe('roomManager.makeMove turn checking', () => {
     expect(rematchState.p2Shots).toEqual([]);
     expect(rematchState.lastShotResult).toBeNull();
   });
+
+  it('releases Jigsaw locks on disconnect, ignores stale drops, and shares completion time', async () => {
+    vi.useFakeTimers();
+    const rm = createRoomManager({ jigsaw: jigsaw as any });
+    const broadcasts: any[] = [];
+    const io: any = {
+      to: vi.fn(() => ({
+        emit: vi.fn((event: string, payload: any) => {
+          if (event === 'game-state') broadcasts.push(structuredClone(payload));
+        }),
+      })),
+      in: vi.fn(() => ({ emit: vi.fn() })),
+    };
+
+    const p1 = createMockSocket('jig-p1');
+    const p2 = createMockSocket('jig-p2');
+    const roomKey = rm.createRoom('jigsaw', p1);
+    const p1Token = p1.emit.mock.calls.find((c: any[]) => c[0] === 'waiting-for-player')?.[1].sessionToken;
+    rm.joinRoom(roomKey, 'jigsaw', p2, io);
+    rm.setJigsawOptions(roomKey, p1, { gridSize: 6 }, io);
+    rm.toggleReady(roomKey, p1, io);
+    rm.toggleReady(roomKey, p2, io);
+    rm.startGame(roomKey, p1, io);
+
+    // Two clients pick up the same piece; only P1 succeeds
+    await rm.makeMove({ roomKey, action: 'pickup', pieceId: 0 }, p1, io);
+    await rm.makeMove({ roomKey, action: 'pickup', pieceId: 0 }, p2, io);
+    let latest = broadcasts.at(-1);
+    expect(latest.pieces[0].lockedBy).toBe('jig-p1');
+
+    // P1 disconnects -> lock released and broadcast immediately
+    rm.handleDisconnect('jig-p1', io);
+    latest = broadcasts.at(-1);
+    expect(latest.pieces[0].lockedBy).toBeNull();
+    expect(latest.pieces[0].boardRow).toBeNull();
+
+    // P2 reclaims piece 0
+    await rm.makeMove({ roomKey, action: 'pickup', pieceId: 0 }, p2, io);
+    latest = broadcasts.at(-1);
+    expect(latest.pieces[0].lockedBy).toBe('jig-p2');
+
+    // Stale delayed drop from disconnected P1 cannot move piece 0
+    await rm.makeMove({ roomKey, action: 'drop', pieceId: 0, row: 0, col: 0 }, p1, io);
+    latest = broadcasts.at(-1);
+    expect(latest.pieces[0].lockedBy).toBe('jig-p2');
+    expect(latest.pieces[0].placed).toBe(false);
+
+    // P2 places piece 0 correctly, then drops piece 1 on occupied (0,0) -> returns to tray
+    await rm.makeMove({ roomKey, action: 'drop', pieceId: 0, row: 0, col: 0 }, p2, io);
+    await rm.makeMove({ roomKey, action: 'pickup', pieceId: 1 }, p2, io);
+    await rm.makeMove({ roomKey, action: 'drop', pieceId: 1, row: 0, col: 0 }, p2, io);
+    latest = broadcasts.at(-1);
+    expect(latest.pieces[0].placed).toBe(true);
+    expect(latest.pieces[1].boardRow).toBeNull();
+    expect(latest.pieces[1].boardCol).toBeNull();
+    expect(latest.pieces[1].lockedBy).toBeNull();
+
+    // P1 reconnects cleanly
+    const p1Re = createMockSocket('jig-p1-re');
+    rm.reconnectRoom(roomKey, 1, p1Re, io, p1Token);
+    const reconnectPayload = p1Re.emit.mock.calls.find((c: any[]) => c[0] === 'reconnect-success')?.[1];
+    expect(reconnectPayload.gameState.gridSize).toBe(6);
+    expect(reconnectPayload.gameState.pieces[0].placed).toBe(true);
+
+    // Finish remaining pieces together (P2 places second-to-last, P1 places last)
+    for (let i = 1; i < 34; i++) {
+      const p = latest.pieces[i];
+      await rm.makeMove({ roomKey, action: 'pickup', pieceId: p.id }, p2, io);
+      await rm.makeMove({ roomKey, action: 'drop', pieceId: p.id, row: p.row, col: p.col }, p2, io);
+    }
+    const penult = latest.pieces[34];
+    const last = latest.pieces[35];
+    await rm.makeMove({ roomKey, action: 'pickup', pieceId: penult.id }, p2, io);
+    await rm.makeMove({ roomKey, action: 'drop', pieceId: penult.id, row: penult.row, col: penult.col }, p2, io);
+    await rm.makeMove({ roomKey, action: 'pickup', pieceId: last.id }, p1Re, io);
+    await rm.makeMove({ roomKey, action: 'drop', pieceId: last.id, row: last.row, col: last.col }, p1Re, io);
+
+    latest = broadcasts.at(-1);
+    expect(latest.status).toBe('finished');
+    expect(latest.winner).toBe('cooperative');
+    expect(latest.startTime).not.toBeNull();
+    expect(latest.endTime).not.toBeNull();
+
+    // Rematch preserves 6x6 gridSize and resets cleanly
+    await rm.newGame(roomKey, p1Re, io);
+    await rm.newGame(roomKey, p2, io);
+    latest = broadcasts.at(-1);
+    expect(latest.status).toBe('playing');
+    expect(latest.gridSize).toBe(6);
+    expect(latest.totalMoves).toBe(0);
+    expect(latest.pieces.every((p: any) => !p.placed && p.lockedBy === null)).toBe(true);
+
+    vi.useRealTimers();
+  });
 });

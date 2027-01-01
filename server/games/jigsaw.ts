@@ -74,8 +74,11 @@ function generatePieces(gridSize: number): JigsawPiece[] {
   return pieces;
 }
 
-function pickRandomImage(): string {
-  return CURATED_IMAGES[Math.floor(Math.random() * CURATED_IMAGES.length)];
+function pickRandomImage(excludeKey?: string): string {
+  const pool = excludeKey && CURATED_IMAGES.length > 1
+    ? CURATED_IMAGES.filter((k) => k !== excludeKey)
+    : CURATED_IMAGES;
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 export const createInitialState = (playerId: string): JigsawGameState => ({
@@ -114,7 +117,22 @@ export const setGridSize = (room: Room, gridSize: 4 | 6 | 8): void => {
   const state: JigsawGameState = room.gameState;
   state.gridSize = gridSize;
   state.pieces = generatePieces(gridSize);
-  state.imageKey = pickRandomImage();
+  state.imageKey = pickRandomImage(state.imageKey);
+};
+
+export const releasePlayerLocks = (room: Room, socketId: string): boolean => {
+  const state: JigsawGameState = room.gameState;
+  if (!state?.pieces || !socketId) return false;
+  let released = false;
+  for (const piece of state.pieces) {
+    if (piece.lockedBy === socketId) {
+      piece.lockedBy = null;
+      piece.boardRow = null;
+      piece.boardCol = null;
+      released = true;
+    }
+  }
+  return released;
 };
 
 export const makeMove = (room: Room, socket: Socket, data: any): boolean => {
@@ -127,6 +145,14 @@ export const makeMove = (room: Room, socket: Socket, data: any): boolean => {
 
   if (action === 'pickup') {
     if (piece.lockedBy || piece.placed) return false;
+    // Release any other lock held by this socket so one seat only holds one piece
+    for (const other of state.pieces) {
+      if (other.id !== piece.id && other.lockedBy === socket.id) {
+        other.lockedBy = null;
+        other.boardRow = null;
+        other.boardCol = null;
+      }
+    }
     piece.lockedBy = socket.id;
     // When picked up, it is temporarily lifted off the board
     piece.boardRow = null;
@@ -148,7 +174,7 @@ export const makeMove = (room: Room, socket: Socket, data: any): boolean => {
     piece.lockedBy = null;
 
     // Check if dropping on the grid
-    if (row != null && col != null) {
+    if (typeof row === 'number' && typeof col === 'number' && Number.isInteger(row) && Number.isInteger(col)) {
       // Validate grid bounds
       if (row >= 0 && row < state.gridSize && col >= 0 && col < state.gridSize) {
         // Check if target slot is already occupied by a placed piece

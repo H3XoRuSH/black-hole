@@ -397,31 +397,31 @@
     "tags": [
       "multiplayer"
     ],
-    "description": "A real-time cooperative jigsaw puzzle for 2-8 players! Race together to assemble the image — drag pieces from the tray onto the board and snap them into place. Finish as fast as you can!",
+    "description": "A real-time cooperative jigsaw puzzle for 2-8 players! Drag or tap pieces from the tray onto the board together and finish as fast as you can.",
     "route": "/jigsaw/lobby",
-    "status": "hidden",
-    "color": "#894d70",
-    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z\"/><line x1=\"7\" y1=\"7\" x2=\"7.01\" y2=\"7\"/></svg>",
+    "status": "active",
+    "color": "#7c6ef6",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 7h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4h-4a2 2 0 1 0-4 0H5v-4a2 2 0 1 0 0-4V7z\"/></svg>",
     "rules": [
       {
         "title": "Cooperative Goal",
-        "desc": "2 to 8 players work together to assemble a jigsaw puzzle as fast as possible. There are no turns — everyone grabs and places pieces simultaneously!"
+        "desc": "2 to 8 players work together to assemble a 4×4, 6×6, or 8×8 jigsaw puzzle as fast as possible. There are no turns — everyone grabs and places pieces simultaneously."
       },
       {
-        "title": "Piece Tray",
-        "desc": "All shuffled pieces appear in the tray on the right. Drag any piece onto the puzzle board to place it."
+        "title": "Drag or Tap to Place",
+        "desc": "Scroll the piece tray independently, then drag any piece onto the board or tap a piece to pick it up and tap a board cell to place it."
       },
       {
-        "title": "Snap to Place",
-        "desc": "Drop a piece near its correct position and it will snap in automatically. Correctly placed pieces are locked and can't be moved."
+        "title": "Solved vs. Movable Pieces",
+        "desc": "Drop a piece in its exact cell to lock it permanently. Pieces placed in the wrong cell stay on the board with a dashed outline so anyone can pick them up and move them again."
       },
       {
-        "title": "Piece Locking",
-        "desc": "When you pick up a piece, it's temporarily locked so no one else can grab it. If you drop it in the wrong place, it returns to the tray."
+        "title": "Piece Ownership",
+        "desc": "When a player picks up a piece, a seat badge shows who holds it so others cannot grab it. Dropping on an occupied cell, cancelling, or disconnecting returns the piece to the tray."
       },
       {
-        "title": "Winning",
-        "desc": "Complete the puzzle to win! Your team's total time is shown — try to beat your record!"
+        "title": "Shared Completion Time",
+        "desc": "When the final piece snaps in, the tray hides, the full picture appears, and everyone sees the same frozen completion time."
       }
     ]
   },

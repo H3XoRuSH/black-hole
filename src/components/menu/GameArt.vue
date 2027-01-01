@@ -61,6 +61,12 @@
         <path fill="currentColor" d="M0 136V62l18 25Q9 54 38 11q-4 36 19 52L62 42l22 94zm240 0V39l-21 41Q203 60 218 8q-41 47-31 84l-24 44z"/>
         <path fill="white" d="M0 136V99l28 22-1-22 11 9q-4-19 7-37l32 65zm240 0V88l-28 27-7-31-25 52z"/>
       </g>
+      <g v-else-if="id === 'jigsaw'" transform="rotate(-10 120 68)" stroke-width="5">
+        <path fill="white" stroke="none" d="M-8 14h46v46H-8zM198 64h46v46h-46zM86-22h46v46H86z"/>
+        <path d="M-20 22h44c-2-12 18-12 16 0h44c-2 12 18 12 16 0h44c-2-12 18-12 16 0h44c-2 12 18 12 16 0h40"/>
+        <path stroke="white" d="M-20 74h44c-2 12 18 12 16 0h44c-2-12 18-12 16 0h44c-2 12 18 12 16 0h44c-2-12 18-12 16 0h40"/>
+        <path d="M40-24v38c12-2 12 18 0 16v36c-12-2-12 18 0 16v60M116-24v38c-12-2-12 18 0 16v36c12-2 12 18 0 16v60M192-24v38c12-2 12 18 0 16v36c-12-2-12 18 0 16v60"/>
+      </g>
       <path v-else fill="currentColor" stroke="none" d="M0 0l77 45-12-42 50 58 112-61-30 46 43-6-51 32 51 37-67-13 26 40H49l21-32-70 16 45-41-45-9 35-14z"/>
     </svg>
     <svg viewBox="0 0 240 136" fill="#fffcef" stroke="#191529" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
@@ -150,6 +156,16 @@
             <text x="137" y="91" font-size="68">8</text>
           </g>
         </g>
+        <g v-else-if="id === 'jigsaw'">
+          <g transform="rotate(-8 96 76)">
+            <path fill="#ffdc42" d="M68 50h17c-2-14 22-14 20 0h17v17c14-2 14 22 0 20v17H68V87c14 2 14-22 0-20Z"/>
+            <path stroke="white" fill="none" stroke-width="3.5" d="M77 61h11"/>
+          </g>
+          <g transform="translate(8 -10) rotate(11 146 72)">
+            <path fill="#ff5e6c" d="M118 46h17c-2-14 22-14 20 0h17v17c14-2 14 22 0 20v17h-17c2-14-22-14-20 0h-17V83c14 2 14-22 0-20Z"/>
+            <path stroke="white" fill="none" stroke-width="3.5" d="M132 57h12"/>
+          </g>
+        </g>
         <g v-else>
           <path d="M124 54q6-48 36-26" fill="none"/>
           <path fill="#ffdb33" d="m158 24 4-15 6 11 15-2-10 11 8 12-15-4-9 10 1-14-11-6z"/>
@@ -168,7 +184,7 @@ const colors: Record<string, string> = {
   'battleship': '#ff927c', 'checkers': '#ffc55d', 'trivia': '#ff90cf',
   'infinite-word-chain': '#79e0dc', 'pictionary': '#b598ff', 'bingo': '#83baff',
   'escape-room': '#fd936a', 'snakes-ladders': '#ffda71', 'spot-it': '#ff9cc5',
-  'blazing-eights': '#68e4b5', 'word-bomb': '#ff967a',
+  'blazing-eights': '#68e4b5', 'word-bomb': '#ff967a', 'jigsaw': '#9c94ff',
 };
 </script>
 
