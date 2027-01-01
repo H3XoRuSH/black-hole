@@ -1,4 +1,4 @@
-import type { Player, Room, SpotItCard, SpotItGameState } from '../../src/types/shared.js';
+import type { Player, Room, SpotItClaim, SpotItPenalty, SpotItCard, SpotItGameState } from '../../src/types/shared.js';
 
 export const noTurns = true;
 
@@ -77,6 +77,7 @@ const createPlayingState = (players: Player[]): SpotItGameState => {
 
   return {
     phase: 'playing',
+    countdownUntil: Date.now() + 3000,
     activeCards,
     centerCard,
     drawPile,
@@ -142,16 +143,16 @@ const endGame = (gameState: SpotItGameState): void => {
 export const makeMove = (
   room: Room,
   socket: any,
-  data: {
-    action?: string;
-    imageId?: string;
-    centerCardId?: string;
-    activeCardId?: string;
-  },
+  data: Partial<SpotItClaim>,
 ): boolean => {
   const gameState = room.gameState as SpotItGameState;
   const player = gameState.players.find((entry) => entry.id === socket.id);
   if (!player) return emitInvalidMove(socket, 'You are not in this game.');
+  const last = gameState.lastClaim;
+  if (data.action === 'claim' && last && last.player !== player.player
+    && last.cardId === data.centerCardId && data.activeCardId === gameState.activeCards[player.player]?.id) {
+    return emitInvalidMove(socket, 'Another player just claimed that card.');
+  }
   if (gameState.phase !== 'playing') {
     return emitInvalidMove(socket, gameState.phase === 'game-over' ? 'Game is already over.' : 'The game has not started.');
   }
@@ -161,9 +162,10 @@ export const makeMove = (
   const centerCard = gameState.centerCard;
   if (!activeCard || !centerCard) return emitInvalidMove(socket, 'The game has no active cards.');
   if (data.activeCardId !== activeCard.id || data.centerCardId !== centerCard.id) {
-    return emitInvalidMove(socket, 'That card is no longer current.');
+    return emitInvalidMove(socket, 'Cards changed. Try the current pair.');
   }
   const now = Date.now();
+  if (now < (gameState.countdownUntil ?? 0)) return emitInvalidMove(socket, 'Wait for the countdown.');
   const penaltyUntil = gameState.penaltyUntil[player.player] || 0;
   if (penaltyUntil > now) {
     const seconds = Math.ceil((penaltyUntil - now) / 1000);
@@ -179,8 +181,8 @@ export const makeMove = (
       return emitInvalidMove(socket, 'Another player just claimed that card.');
     }
     gameState.penaltyUntil[player.player] = now + WRONG_CLAIM_PENALTY_MS;
-    socket.emit('penalty-applied', { durationMs: WRONG_CLAIM_PENALTY_MS });
-    return emitInvalidMove(socket, 'That image is not the match.');
+    socket.emit('penalty-applied', { penaltyUntil: gameState.penaltyUntil[player.player], serverNow: now } satisfies SpotItPenalty);
+    return emitInvalidMove(socket, 'Wrong match. Wait three seconds.');
   }
 
   gameState.activeCards[player.player] = centerCard;
@@ -190,7 +192,7 @@ export const makeMove = (
     player: player.player,
     imageId: data.imageId,
     cardId: centerCard.id,
-    timestamp: Date.now(),
+    timestamp: now,
   };
 
   const nextCenterCard = gameState.drawPile.shift() || null;

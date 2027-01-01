@@ -128,7 +128,22 @@ export interface SpotItCard {
   imageIds: string[];
 }
 
+export interface SpotItClaim {
+  action: 'claim';
+  activeCardId: string;
+  centerCardId: string;
+  imageId: string;
+}
+
+export interface SpotItPenalty {
+  penaltyUntil: number;
+  serverNow: number;
+}
+
 export interface SpotItGameState {
+  countdownUntil?: number;
+  serverNow?: number;
+  receivedAt?: number;
   phase: 'lobby' | 'playing' | 'game-over';
   activeCards: Record<number, SpotItCard>;
   centerCard: SpotItCard | null;

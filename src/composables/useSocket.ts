@@ -33,6 +33,12 @@ export function useSocket(router: any) {
     winner: '',
   });
 
+  function receiveGameState(state: GameState & { serverNow?: number; receivedAt?: number }) {
+    // Lazy loading the game after reconnect can consume part of a running deadline.
+    if (state?.serverNow !== undefined) state.receivedAt = Date.now();
+    gameState.value = state;
+  }
+
   function saveRoomData(key: string, p: number, gId: string, token?: string) {
     const existing = sessionStorage.getItem('roomData');
     let sessionToken = token;
@@ -153,7 +159,7 @@ export function useSocket(router: any) {
       gameId.value = gId || 'black-hole';
       connectionStatus.value = '';
       if (gs) {
-        gameState.value = gs;
+        receiveGameState(gs);
       }
       saveRoomData(rk, p, gameId.value, sessionToken);
       router.isLeavingDueToDisconnect = true;
@@ -166,7 +172,7 @@ export function useSocket(router: any) {
       roomKey.value = rk;
       player.value = p;
       gameId.value = gId || 'black-hole';
-      gameState.value = gs;
+      receiveGameState(gs);
       connectionStatus.value = '';
       saveRoomData(rk, p, gameId.value, sessionToken);
       router.push(`/${gameId.value}/game/${rk}`);
@@ -177,7 +183,7 @@ export function useSocket(router: any) {
       roomKey.value = rk;
       player.value = p;
       gameId.value = gId || 'black-hole';
-      gameState.value = gs;
+      receiveGameState(gs);
       connectionStatus.value = waitingForPlayers ? 'Waiting for a player to reconnect...' : '';
       saveRoomData(rk, p, gameId.value, sessionToken);
       const route = gameStarted ? `/${gameId.value}/game/${rk}` : `/${gameId.value}/lobby`;
@@ -228,7 +234,7 @@ export function useSocket(router: any) {
     });
 
     socket.value.on('game-state', (gs: any) => {
-      gameState.value = gs;
+      receiveGameState(gs);
       if (gs && gs.players) {
         const me = gs.players.find((p: any) => p.id === socket.value?.id);
         if (me && me.player !== player.value) {

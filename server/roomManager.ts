@@ -337,6 +337,9 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     }
     if (room.gameId === 'spot-it') {
       delete gs.drawPile;
+      gs.serverNow = Date.now();
+      gs.activeCards = gs.activeCards[playerNum] ? { [playerNum]: gs.activeCards[playerNum] } : {};
+      gs.penaltyUntil = { [playerNum]: gs.penaltyUntil[playerNum] || 0 };
     }
     if (room.gameId === 'blazing-eights') {
       const be = gamesRegistry['blazing-eights'] as any;
@@ -346,7 +349,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
   }
 
   function broadcastGameState(roomKey: string, room: Room, io: SocketIOServer) {
-    if (['battleship', 'bingo', 'pictionary', 'blazing-eights'].includes(room.gameId)) {
+    if (['battleship', 'bingo', 'pictionary', 'blazing-eights', 'spot-it'].includes(room.gameId)) {
       room.gameState.players.forEach((p: any) => {
         io.to(p.id).emit('game-state', getFilteredState(room, p.player));
       });
@@ -1047,7 +1050,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         return;
       }
       const trivia = room.gameId === 'trivia' ? room.gameState as TGS : undefined;
-      if (['word-bomb', 'pictionary', 'bingo'].includes(room.gameId) && !room.gameState.winner) return;
+      if (['word-bomb', 'pictionary', 'bingo', 'spot-it'].includes(room.gameId) && !room.gameState.winner) return;
       if (trivia && (trivia.phase !== 'game-over' || trivia.triviaOptions.isGeneratingAi)) return;
       player.ready = true;
       io.to(roomKey).emit('player-ready', { player: player.player });

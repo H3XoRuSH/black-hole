@@ -21,6 +21,7 @@ const players = [
 const claimState = (overrides: Partial<SpotItGameState> = {}): SpotItGameState => ({
   ...resetState(players),
   phase: 'playing',
+  countdownUntil: 0,
   activeCards: {
     1: { id: 'active-1', imageIds: ['image-a', 'image-b'] },
     2: { id: 'active-2', imageIds: ['image-c', 'image-d'] },
@@ -84,6 +85,28 @@ describe('Spot It state lifecycle', () => {
 });
 
 describe('Spot It claims', () => {
+  it('opens the first claim at the countdown deadline', () => {
+    vi.useFakeTimers();
+    try {
+      const state = resetState(players);
+      const room = createRoom('spot-it', state);
+      const card = state.activeCards[1];
+      const socket = createSocketMock('p1');
+      const claim = {
+        action: 'claim' as const,
+        activeCardId: card.id,
+        centerCardId: state.centerCard!.id,
+        imageId: card.imageIds.find((id) => state.centerCard!.imageIds.includes(id)),
+      };
+      vi.advanceTimersByTime(2999);
+      expect(makeMove(room, socket, claim)).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(makeMove(room, socket, claim)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('accepts a valid claim and deals the next center card', () => {
     const state = claimState();
     const socket = createSocketMock('p1');
@@ -152,8 +175,8 @@ describe('Spot It claims', () => {
     }
   });
 
-  it('rejects a stale claim after another player takes the center card', () => {
-    const state = claimState({ drawPile: [{ id: 'center-2', imageIds: ['image-f', 'image-g'] }] });
+  it('awards only one of two valid claims and distinguishes an older card', () => {
+    const state = claimState({ centerCard: { id: 'center-1', imageIds: ['image-b', 'image-c'] } });
     const firstSocket = createSocketMock('p1');
     const secondSocket = createSocketMock('p2');
     const room = createRoom('spot-it', state);
@@ -171,6 +194,13 @@ describe('Spot It claims', () => {
       centerCardId: 'center-1',
     })).toBe(false);
 
+    expect(secondSocket.emitted.at(-1)?.payload).toEqual({ message: 'Another player just claimed that card.' });
+    expect(makeMove(room, secondSocket, {
+      action: 'claim', activeCardId: 'active-2', centerCardId: 'older', imageId: 'image-c',
+    })).toBe(false);
+    expect(secondSocket.emitted.at(-1)?.payload).toEqual({ message: 'Cards changed. Try the current pair.' });
+    expect(state.penaltyUntil[2]).toBe(0);
+    expect(state.totalMoves).toBe(1);
     expect(state.scores).toEqual({ 1: 1, 2: 0 });
     expect(state.centerCard?.id).toBe('center-2');
   });

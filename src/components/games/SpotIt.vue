@@ -1,6 +1,6 @@
 <template>
   <div class="pattern-hunt-page flex flex-col select-none bg-transparent text-neo-text">
-    <header class="pattern-header">
+    <header :inert="showResults" class="pattern-header">
       <div class="pattern-topbar w-full flex items-center justify-between mb-2">
         <button
           type="button"
@@ -15,7 +15,7 @@
         </button>
 
         <div class="pattern-title-wrap flex items-center justify-center flex-grow space-x-2.5">
-          <img src="/icons/pattern-hunt.svg" alt="" class="pattern-title-icon w-7 h-7 sm:w-8 sm:h-8 flex-shrink-0" />
+          <img src="/icons/pattern-hunt.svg" alt="" class="dark:invert pattern-title-icon w-7 h-7 sm:w-8 sm:h-8 flex-shrink-0" />
           <h1 class="pattern-title text-2xl sm:text-3xl font-black uppercase text-neo-text tracking-tight text-center">
             Pattern Hunt
           </h1>
@@ -36,10 +36,10 @@
       <div class="scoreboard" aria-label="Player scores">
         <div class="score-list">
           <div
-            v-for="(entry, index) in leaderboard"
+            v-for="entry in leaderboard"
             :key="entry.player"
             class="score-card"
-            :class="entry.player === player ? 'score-card-me' : index === 0 ? 'score-card-leading' : ''"
+            :class="entry.player === player ? 'score-card-me' : entry.score === leaderboard[0].score ? 'score-card-leading' : ''"
           >
             <span class="player-dot" :class="playerDotClass(entry.player)"></span>
             <span class="score-name">{{ entry.name }}</span>
@@ -53,115 +53,64 @@
       </div>
     </header>
 
+    <div class="point-strip" role="status">
+      <template v-if="lastPoint">
+        <span class="point-icon"><PatternSymbol :image="lastPoint.image" /></span>
+        <span class="truncate">{{ lastPoint.name }}</span>
+        <strong>+1</strong>
+        <span class="sr-only">{{ lastPoint.image.label }}</span>
+      </template>
+      <span v-else>Find the match on either card</span>
+    </div>
+
     <main class="pattern-main">
-      <div class="game-panel card-stage flex flex-col p-3 sm:p-5">
-          <div class="mb-3 flex items-end justify-between gap-3 sm:mb-4">
-            <div>
-              <p class="eyebrow text-neo-accent">Shared target</p>
-              <h2 class="panel-title">Global Card</h2>
-            </div>
+      <section v-for="stage in stages" :key="stage.side" class="card-stage" :aria-label="stage.label">
+        <h2 class="panel-title">
+          <template v-if="stage.side === 'mine' && penaltySeconds">Wrong match &middot; Wait {{ penaltySeconds }}s</template>
+          <template v-else>{{ stage.label }}</template>
+        </h2>
+        <div v-if="stage.card" class="pattern-card" :class="stage.side === 'mine' ? 'player-card' : 'center-card'">
+          <div v-if="countdown && stage.side === 'center'" class="absolute inset-0 grid place-items-center text-6xl font-black">
+            {{ countdown }}
           </div>
-
-          <div v-if="centerCard" class="pattern-card center-card relative">
-            <transition name="fade">
-              <div
-                v-if="countdown > 0"
-                class="absolute inset-0 z-30 flex items-center justify-center rounded-full bg-black/85 text-white backdrop-blur-sm p-4 text-center select-none"
-              >
-                <div class="text-6xl sm:text-8xl font-black text-neo-accent animate-pulse drop-shadow-md">
-                  {{ countdown }}
-                </div>
-              </div>
-            </transition>
-
-            <transition name="fade">
-              <div
-                v-if="penaltySeconds > 0 && countdown <= 0"
-                class="absolute inset-0 z-20 flex items-center justify-center rounded-full bg-black/45 p-3 text-center select-none pointer-events-none"
-                aria-live="polite"
-              >
-                <span class="bg-neo-accent text-white border-2 border-black px-3 py-1.5 text-xs sm:text-sm font-black uppercase tracking-wider shadow-[3px_3px_0_0_#000]">
-                  Wrong! Wait {{ penaltySeconds }}s
-                </span>
-              </div>
-            </transition>
-
-            <div class="image-orbit" :class="countdown > 0 ? 'opacity-0' : 'opacity-100 transition-opacity duration-300'">
-              <button
-                v-for="(imageId, index) in centerCard.imageIds"
-                :key="`center-${imageId}`"
-                type="button"
-                class="image-button"
-                :class="symbolButtonClass()"
-                :style="symbolSlotStyle(index)"
-                :disabled="!canClaim || countdown > 0"
-                :aria-label="`Select ${imageFor(imageId).label} on the center card`"
-                @click="claimImage(imageId)"
-              >
-                <PatternSymbol
-                  :image="imageFor(imageId)"
-                  :scale="symbolVariation(imageId, centerCard.id).scale"
-                  :rotation-offset="symbolVariation(imageId, centerCard.id).rotationOffset"
-                />
-                <span class="sr-only">{{ imageFor(imageId).label }}</span>
-              </button>
-            </div>
-          </div>
-          <div v-else class="empty-card">
-            <span class="text-4xl font-black text-neo-accent">+</span>
-            <span class="mt-2 text-sm font-black uppercase tracking-wider">Stack empty</span>
-            <span class="text-xs font-bold text-neo-text/55">The match is complete.</span>
+          <div class="image-orbit" :class="{ invisible: countdown && stage.side === 'center' }">
+            <button
+              v-for="(imageId, index) in stage.card.imageIds"
+              :key="index"
+              type="button"
+              class="image-button"
+              :style="symbolSlotStyle(index)"
+              :disabled="!canClaim"
+              :aria-label="`Select ${imageFor(imageId).label} on ${stage.label}`"
+              @pointerdown="selectImage(imageId)"
+              @pointercancel="selection = null"
+              @keydown.enter="$event.repeat ? $event.preventDefault() : selectImage(imageId)"
+              @keydown.space="!$event.repeat && selectImage(imageId)"
+              @click="claimImage(imageId)"
+            >
+              <PatternSymbol :key="imageId" :image="imageFor(imageId)" v-bind="symbolVariation(imageId, stage.card.id)" />
+            </button>
           </div>
         </div>
-
-        <div class="game-panel card-stage flex flex-col p-3 sm:p-5">
-          <div class="mb-3 flex items-end justify-between gap-3 sm:mb-4">
-            <div>
-              <p class="eyebrow text-neo-secondary">Current personal card</p>
-              <h2 class="panel-title">{{ currentPlayerName }}</h2>
-            </div>
-          </div>
-
-          <div v-if="myCard" class="pattern-card player-card">
-            <div class="image-orbit">
-              <button
-                v-for="(imageId, index) in myCard.imageIds"
-                :key="`mine-${imageId}`"
-                type="button"
-                class="image-button"
-                :class="symbolButtonClass()"
-                :style="symbolSlotStyle(index)"
-                :disabled="!canClaim || countdown > 0"
-                :aria-label="`Select ${imageFor(imageId).label} on your card`"
-                @click="claimImage(imageId)"
-              >
-                <PatternSymbol
-                  :image="imageFor(imageId)"
-                  :scale="symbolVariation(imageId, myCard.id).scale"
-                  :rotation-offset="symbolVariation(imageId, myCard.id).rotationOffset"
-                />
-                <span class="sr-only">{{ imageFor(imageId).label }}</span>
-              </button>
-            </div>
-          </div>
-          <div v-else class="empty-card">
-            <span class="text-sm font-black uppercase tracking-wider">Waiting for cards</span>
-            <span class="text-xs font-bold text-neo-text/55">Your next round will appear here.</span>
-          </div>
-        </div>
+        <div v-else class="empty-card">{{ gameOver ? 'Stack empty' : 'Waiting for cards' }}</div>
+      </section>
     </main>
 
     <transition name="fade">
-      <div v-if="gameOver" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]">
-        <div class="game-over-card w-full max-w-md p-5 text-center sm:p-8">
-          <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center border-4 border-black bg-neo-secondary text-4xl font-black text-black shadow-[5px_5px_0_0_var(--neo-shadow)]">!</div>
+      <div v-if="showResults" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]">
+        <div role="dialog" aria-label="Final standings" tabindex="-1" ref="results" class="game-over-card w-full max-w-md p-5 text-center sm:p-8">
+          <div v-if="lastPoint" class="point-strip mb-3">
+            <span class="point-icon"><PatternSymbol :image="lastPoint.image" /></span>
+            <span class="truncate">Last point &middot; {{ lastPoint.name }}</span>
+            <strong>+1</strong>
+          </div>
           <p class="eyebrow text-neo-accent">Match complete</p>
           <h2 class="mt-1 text-2xl font-black uppercase tracking-tight sm:text-3xl">Final Standings</h2>
           <p class="mt-3 text-sm font-bold leading-relaxed text-neo-text/70">{{ gameState.winner }}</p>
 
           <div class="mt-5 space-y-2 text-left">
-            <div v-for="(entry, index) in leaderboard" :key="`final-${entry.player}`" class="leader-row" :class="entry.player === player ? 'leader-row-me' : ''">
-              <span class="rank-number">{{ String(index + 1).padStart(2, '0') }}</span>
+            <div v-for="entry in leaderboard" :key="`final-${entry.player}`" class="leader-row" :class="entry.player === player ? 'leader-row-me' : ''">
+              <span class="rank-number">{{ String(leaderboard.findIndex(row => row.score === entry.score) + 1).padStart(2, '0') }}</span>
               <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-black">{{ entry.name }}</p>
               </div>
@@ -209,7 +158,7 @@ import { computed, defineComponent, onBeforeUnmount, PropType, ref, watch } from
 import { Socket } from 'socket.io-client';
 import { useGame } from '../../composables/useGame.js';
 import { useConfetti } from '../../composables/useConfetti.js';
-import type { SpotItCard, SpotItGameState, SpotItImage } from '../../types/shared.js';
+import type { SpotItCard, SpotItClaim, SpotItPenalty, SpotItGameState, SpotItImage } from '../../types/shared.js';
 import { SPOT_IT_IMAGE_BY_ID } from '../../assets/spotItImages.js';
 import HowToPlayModal from '../modals/HowToPlayModal.vue';
 import PatternSymbol from './PatternSymbol.vue';
@@ -243,57 +192,41 @@ export default defineComponent({
   setup(props) {
     const gameState = ref<SpotItGameState>(props.initialGameState || createEmptyState());
     const isHowToPlayOpen = ref(false);
-    const penaltyRemainingMs = ref(0);
+    const selection = ref<SpotItClaim | null>(null);
     const countdown = ref(0);
-    let penaltyTimer: ReturnType<typeof setInterval> | null = null;
-    let countdownTimer: ReturnType<typeof setInterval> | null = null;
-    let hasTriggeredInitialCountdown = false;
+    const penaltySeconds = ref(0);
+    const results = ref<HTMLElement | null>(null);
+    watch(results, (panel) => panel?.focus(), { flush: 'post' });
+    const showResults = ref(gameState.value.phase === 'game-over');
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let resultTimer: ReturnType<typeof setTimeout> | undefined;
 
-    function triggerCountdown(): void {
-      if (countdownTimer) clearInterval(countdownTimer);
-      countdown.value = 3;
-      countdownTimer = setInterval(() => {
-        countdown.value--;
-        if (countdown.value <= 0) {
-          if (countdownTimer) clearInterval(countdownTimer);
-          countdownTimer = null;
-        }
-      }, 1000);
-    }
-
-    if (gameState.value.phase === 'playing' && (gameState.value.totalMoves ?? 0) === 0 && !hasTriggeredInitialCountdown) {
-      hasTriggeredInitialCountdown = true;
-      triggerCountdown();
-    }
-
-    function clearPenalty(): void {
-      if (penaltyTimer) {
-        clearInterval(penaltyTimer);
-        penaltyTimer = null;
+    function syncClock({ serverNow, penaltyUntil }: SpotItPenalty, countdownUntil = 0, receivedAt = Date.now()) {
+      clearInterval(timer);
+      const offset = serverNow - receivedAt;
+      function tick() {
+        const now = Date.now() + offset;
+        countdown.value = Math.max(0, Math.ceil((countdownUntil - now) / 1000));
+        penaltySeconds.value = Math.max(0, Math.ceil((penaltyUntil - now) / 1000));
+        if (!countdown.value && !penaltySeconds.value) clearInterval(timer);
       }
-      penaltyRemainingMs.value = 0;
+      tick();
+      if (countdown.value || penaltySeconds.value) timer = setInterval(tick, 50);
     }
 
-    function startPenalty(durationMs: number): void {
-      clearPenalty();
-      const penaltyEndsAt = Date.now() + Math.max(0, durationMs);
-      const updatePenalty = () => {
-        penaltyRemainingMs.value = Math.max(0, penaltyEndsAt - Date.now());
-        if (penaltyRemainingMs.value === 0) clearPenalty();
-      };
-      updatePenalty();
-      if (penaltyRemainingMs.value > 0) {
-        penaltyTimer = setInterval(updatePenalty, 100);
-      }
-    }
+    watch(gameState, (state) => {
+      const playing = state.phase === 'playing';
+      syncClock({
+        serverNow: state.serverNow ?? Date.now(),
+        penaltyUntil: playing ? state.penaltyUntil?.[props.player] || 0 : 0,
+      }, playing && !state.totalMoves ? state.countdownUntil : 0, state.receivedAt);
+    }, { immediate: true });
 
-    function handlePenaltyApplied({ durationMs }: { durationMs?: number }): void {
-      startPenalty(durationMs || 3000);
+    props.socket.on('penalty-applied', syncClock);
+    function clearSelection() {
+      selection.value = null;
     }
-
-    props.socket.on('penalty-applied', handlePenaltyApplied);
-    const initialPenaltyUntil = gameState.value.penaltyUntil?.[props.player] || 0;
-    if (initialPenaltyUntil > Date.now()) startPenalty(initialPenaltyUntil - Date.now());
+    props.socket.on('disconnect', clearSelection);
 
     const confetti = useConfetti();
     const game = useGame({
@@ -305,32 +238,27 @@ export default defineComponent({
       lobbyRoute: '/spot-it/lobby',
       onGameState: (newState: SpotItGameState, helpers) => {
         gameState.value = newState;
-        if (newState.phase === 'playing' && newState.totalMoves === 0) {
-          clearPenalty();
+        if (newState.phase === 'playing' && !newState.totalMoves) {
           helpers.setReady(false);
           helpers.setOtherReady(false);
-          if (!hasTriggeredInitialCountdown) {
-            hasTriggeredInitialCountdown = true;
-            triggerCountdown();
-          }
-        } else if (newState.phase !== 'playing') {
-          clearPenalty();
-          hasTriggeredInitialCountdown = false;
-        } else {
-          const penaltyUntil = newState.penaltyUntil?.[props.player] || 0;
-          if (penaltyUntil > Date.now()) startPenalty(penaltyUntil - Date.now());
+          clearSelection();
         }
       },
     });
 
     const myCard = computed<SpotItCard | null>(() => gameState.value.activeCards?.[props.player] || null);
     const centerCard = computed<SpotItCard | null>(() => gameState.value.centerCard || null);
-    const penaltySeconds = computed(() => Math.ceil(penaltyRemainingMs.value / 1000));
-    const canClaim = computed(() => gameState.value.phase === 'playing' && penaltyRemainingMs.value === 0 && !!myCard.value && !!centerCard.value);
+    const canClaim = computed(() => gameState.value.phase === 'playing' && !countdown.value && !penaltySeconds.value && !!myCard.value && !!centerCard.value);
     const gameOver = computed(() => gameState.value.phase === 'game-over' || !!gameState.value.winner);
-    const currentPlayerName = computed(() => {
-      const player = gameState.value.players.find((entry) => entry.player === props.player);
-      return player?.name || `Player ${props.player}`;
+    const stages = computed(() => [
+      { side: 'center', label: 'Center card', card: centerCard.value },
+      { side: 'mine', label: 'Your card', card: myCard.value },
+    ]);
+    const lastPoint = computed(() => {
+      const claim = gameState.value.lastClaim;
+      if (!claim) return null;
+      const scorer = leaderboard.value.find((entry) => entry.player === claim.player);
+      return { name: scorer?.name || `Player ${claim.player}`, image: imageFor(claim.imageId) };
     });
     const leaderboard = computed(() => {
       return [...(gameState.value.players || [])]
@@ -381,63 +309,68 @@ export default defineComponent({
       };
     }
 
-    function symbolButtonClass(): string {
-      if (!canClaim.value) return 'image-button-disabled';
-      return 'image-button-ready';
-    }
-
     function playerDotClass(playerNumber: number): string {
       const classes = ['dot-coral', 'dot-yellow', 'dot-green', 'dot-blue', 'dot-purple', 'dot-pink', 'dot-orange', 'dot-teal'];
       return classes[(playerNumber - 1) % classes.length];
     }
 
-    let lastClaimTime = 0;
-
-    function claimImage(imageId: string): void {
-      const now = Date.now();
-      if (now - lastClaimTime < 250) return;
-      if (!canClaim.value || !props.socket || !myCard.value || !centerCard.value) return;
-      lastClaimTime = now;
-      props.socket.emit('make-move', {
-        roomKey: props.roomKey,
-        action: 'claim',
-        imageId,
+    function selectImage(imageId: string) {
+      if (!canClaim.value || !myCard.value || !centerCard.value) return;
+      selection.value = {
+        action: 'claim', imageId,
         activeCardId: myCard.value.id,
         centerCardId: centerCard.value.id,
-      });
+      };
     }
 
-    watch(
-      () => gameState.value.phase,
-      (phase, previousPhase) => {
-        if (phase === 'game-over' && previousPhase !== 'game-over') {
-          confetti.fire();
-        }
-      },
-    );
+    let lastClaimTime = 0;
+    function claimImage(imageId: string) {
+      if (!selection.value) selectImage(imageId);
+      const claim = selection.value;
+      clearSelection();
+      if (!canClaim.value || !props.socket.connected || !claim) return;
+      const now = Date.now();
+      if (now - lastClaimTime < 250) return;
+      lastClaimTime = now;
+      props.socket.emit('make-move', { roomKey: props.roomKey, ...claim });
+    }
+
+    watch(gameOver, (finished) => {
+      clearTimeout(resultTimer);
+      clearSelection();
+      showResults.value = false;
+      if (!finished) return;
+      resultTimer = setTimeout(() => {
+        showResults.value = true;
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) confetti.fire();
+      }, 1200);
+    });
 
     onBeforeUnmount(() => {
-      if (countdownTimer) clearInterval(countdownTimer);
-      clearPenalty();
-      props.socket.off('penalty-applied', handlePenaltyApplied);
+      clearInterval(timer);
+      clearTimeout(resultTimer);
+      props.socket.off('disconnect', clearSelection);
+      props.socket.off('penalty-applied', syncClock);
     });
 
     return {
       ...game,
       gameState,
       isHowToPlayOpen,
-      myCard,
-      centerCard,
+      stages,
+      lastPoint,
+      showResults,
+      results,
       canClaim,
       penaltySeconds,
       countdown,
       gameOver,
-      currentPlayerName,
+      selection,
+      selectImage,
       leaderboard,
       imageFor,
       symbolSlotStyle,
       symbolVariation,
-      symbolButtonClass,
       playerDotClass,
       claimImage,
     };
@@ -446,14 +379,10 @@ export default defineComponent({
 </script>
 
 <style scoped>
-.game-panel,
 .game-over-card {
   border: 4px solid var(--neo-border);
   background: var(--neo-card-bg);
   box-shadow: 7px 7px 0 var(--neo-shadow);
-}
-
-.game-over-card {
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
 }
@@ -531,8 +460,8 @@ export default defineComponent({
 .image-button {
   position: absolute;
   display: flex;
-  width: 24%;
-  height: 24%;
+  width: 27%;
+  height: 27%;
   aspect-ratio: 1;
   min-height: 0;
   align-items: center;
@@ -545,7 +474,7 @@ export default defineComponent({
   overflow: visible;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), filter 0.15s ease;
+  transition: background-color 0.15s ease;
 }
 
 .dark .image-button {
@@ -553,31 +482,43 @@ export default defineComponent({
   border: none;
 }
 
+.image-button:focus-visible {
+  outline: 3px solid var(--neo-text);
+  outline-offset: 1px;
+}
+
 @media (hover: hover) and (pointer: fine) {
-  .image-button-ready:hover {
-    background: transparent;
-    box-shadow: none;
-    transform: translate(-50%, -50%) scale(1.15);
-    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--neo-accent) 80%, white));
-  }
-
-  .dark .image-button-ready:hover {
-    background: transparent;
-    box-shadow: none;
-    transform: translate(-50%, -50%) scale(1.15);
-    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--neo-accent) 80%, white));
+  .image-button:enabled:hover {
+    background: color-mix(in srgb, var(--neo-accent) 18%, transparent);
   }
 }
 
-.image-button-ready:active {
-  box-shadow: none;
-  transform: translate(-50%, -50%) scale(0.92);
-}
-
-.image-button-disabled {
+.image-button:disabled {
   cursor: default;
-  opacity: 0.45;
-  filter: grayscale(0.4);
+}
+
+.point-strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  height: 2.25rem;
+  font-size: 0.875rem;
+  font-weight: 800;
+}
+
+.point-icon {
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+}
+
+.point-strip strong {
+  background: #ffda71;
+  color: #111;
+  padding: 0 0.3rem;
+  border: 2px solid #111;
 }
 
 .empty-card {
@@ -644,7 +585,7 @@ export default defineComponent({
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .image-button {
+  .pattern-card, .image-button, .fade-enter-active, .fade-leave-active {
     transition: none;
   }
 }
@@ -697,20 +638,6 @@ export default defineComponent({
   overflow: hidden;
   font-size: clamp(1rem, 3.6vw, 1.65rem);
   font-weight: 900;
-  line-height: 1;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.pattern-subtitle {
-  overflow: hidden;
-  max-width: 12rem;
-  margin-top: 0.18rem;
-  color: color-mix(in srgb, var(--neo-text) 55%, transparent);
-  font-size: 0.55rem;
-  font-weight: 900;
-  letter-spacing: 0.1em;
   line-height: 1;
   text-overflow: ellipsis;
   text-transform: uppercase;
@@ -808,53 +735,35 @@ export default defineComponent({
   padding-block: 0.5dvh 1dvh;
 }
 
-.pattern-main .card-stage {
+.card-stage {
   display: flex;
-  width: 100%;
-  min-height: 0;
+  min-height: 12rem;
+  min-width: 0;
   flex: 1 1 0;
+  flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  gap: 0.3rem;
+  justify-content: center;
   container-type: size;
-  overflow: hidden;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  box-shadow: none;
-}
-
-.card-stage > div:first-child {
-  display: flex;
-  width: 100%;
-  max-width: min(100cqw - 0.5rem, 32rem);
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.15rem;
 }
 
 .card-stage .panel-title {
-  margin-top: 0.2rem;
-  font-size: clamp(0.9rem, 2.6vw, 1.35rem);
+  margin: 0;
+  line-height: 1.5rem;
+  font-size: clamp(0.85rem, 2.5vw, 1.1rem);
 }
 
 .card-stage > .pattern-card,
 .card-stage > .empty-card {
-  width: min(37dvh, calc(100cqh - 3.5rem), calc(100cqw - 1rem), 42rem);
-  height: min(37dvh, calc(100cqh - 3.5rem), calc(100cqw - 1rem), 42rem);
-  max-width: 100%;
-  max-height: 100%;
-  min-height: 0;
-  flex: 0 0 auto;
+  width: min(calc(100cqh - 1.5rem), 98cqw, 30rem);
+  flex: none;
 }
 
-.card-stage > p {
-  min-height: 1rem;
-  margin: 0;
-  font-size: 0.58rem;
-  line-height: 1;
+@media (min-width: 720px), (orientation: landscape) {
+  .pattern-main {
+    max-width: 64rem;
+    flex-direction: row;
+    gap: 1rem;
+  }
 }
 
 @media (max-width: 480px) {
@@ -908,16 +817,7 @@ export default defineComponent({
   }
 
   .pattern-main {
-    max-width: 100%;
-    flex-direction: row;
-    gap: 0.75rem;
-    padding-block: 0.25rem;
-  }
-
-  .card-stage > .pattern-card,
-  .card-stage > .empty-card {
-    width: min(calc(100cqh - 2.5rem), calc(100cqw - 0.75rem), 22rem);
-    height: min(calc(100cqh - 2.5rem), calc(100cqw - 0.75rem), 22rem);
+    padding-block: 0;
   }
 }
 </style>

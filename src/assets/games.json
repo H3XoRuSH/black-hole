@@ -445,11 +445,15 @@
       },
       {
         "title": "Find the Match",
-        "desc": "Compare your active card with the center card and select the single image they have in common."
+        "desc": "Compare your active card with the center card and select the shared image on either card."
       },
       {
         "title": "Race Together",
         "desc": "Everyone can claim at the same time. The first valid claim takes the center card and reveals the next one."
+      },
+      {
+        "title": "Missed Matches",
+        "desc": "A wrong match locks your controls for three seconds. Late claims on old cards and misses within 1.2 seconds of another player scoring carry no penalty."
       },
       {
         "title": "Build Your Score",
@@ -457,7 +461,7 @@
       },
       {
         "title": "Winning",
-        "desc": "When the center stack is empty, the player with the most claimed cards wins. Equal scores create a tie."
+        "desc": "When the center stack is empty, the player with the most claimed cards wins. All players tied for the highest score share the win."
       }
     ]
   },

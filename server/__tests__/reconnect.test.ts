@@ -89,6 +89,44 @@ describe('started room reconnect window', () => {
     vi.useRealTimers();
   });
 
+  it('restores only the personal Pattern Hunt card and the remaining lockout before the first point', async () => {
+    const { manager, roomKey, seats, io, emit, drop, reconnect } = start('spot-it');
+    const starts = emit.mock.calls.filter(([event]) => event === 'room-started');
+    expect(starts).toHaveLength(2);
+    for (const [, { player, gameState }] of starts) {
+      expect(Object.keys(gameState.activeCards)).toEqual([String(player)]);
+      expect(gameState.drawPile).toBeUndefined();
+    }
+    const state = starts[0][1].gameState;
+    const card = state.activeCards[1];
+    const claim = (imageId: string) => manager.makeMove({
+      roomKey, action: 'claim', imageId, activeCardId: card.id, centerCardId: state.centerCard.id,
+    }, seats[0], io);
+    const matches = (id: string) => state.centerCard.imageIds.includes(id);
+    vi.advanceTimersByTime(4000);
+    await claim(card.imageIds.find((id: string) => !matches(id)));
+    const expiry = Date.now() + 3000;
+    expect(seats[0].emit).toHaveBeenCalledWith('penalty-applied', { penaltyUntil: expiry, serverNow: Date.now() });
+    drop(0);
+    vi.advanceTimersByTime(1500);
+    const restored = reconnect(0).gameState;
+    expect(restored.penaltyUntil[1] - restored.serverNow).toBe(1500);
+    expect(restored.activeCards).toEqual({ 1: card });
+    expect(restored.drawPile).toBeUndefined();
+    vi.advanceTimersByTime(1499);
+    await claim(card.imageIds.find(matches));
+    expect(seats[0].emit).toHaveBeenCalledWith('invalid-move', { message: 'Penalty active. Wait 1 second.' });
+    vi.advanceTimersByTime(1);
+    await claim(card.imageIds.find(matches));
+    const broadcasts = emit.mock.calls.filter(([event]) => event === 'game-state').slice(-2);
+    expect(broadcasts).toHaveLength(2);
+    broadcasts.forEach(([, view], index) => {
+      expect(view.totalMoves).toBe(1);
+      expect(Object.keys(view.activeCards)).toEqual([String(index + 1)]);
+      expect(view.drawPile).toBeUndefined();
+    });
+  });
+
   it('sends only masked clues and completed links through start, moves and reconnect', async () => {
     const { manager, roomKey, seats, io, emit, drop, reconnect, leave } = start('infinite-word-chain');
     const submit = (guess: string) => manager.makeMove({ roomKey, action: 'submit-guess', guess }, seats[0], io);
