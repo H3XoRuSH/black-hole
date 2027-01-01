@@ -52,8 +52,8 @@ describe('AI trivia deck size', () => {
     manager.toggleReady(roomKey, socket, io);
     manager.startGame(roomKey, socket, io);
     await vi.advanceTimersByTimeAsync(0);
-    for (const q of first) {
-      await manager.makeMove({ roomKey, action: 'submit-answer', answer: q.correctAnswer }, socket, io);
+    for (const [questionIndex, q] of first.entries()) {
+      await manager.makeMove({ roomKey, action: 'submit-answer', questionIndex, answer: q.correctAnswer }, socket, io);
       await vi.advanceTimersByTimeAsync(3000);
     }
     await manager.newGame(roomKey, socket, io);
@@ -65,8 +65,10 @@ describe('AI trivia deck size', () => {
     vi.mocked(callDeepSeek).mockResolvedValue(JSON.stringify([...first, ...second]));
     await manager.newGame(roomKey, socket, io);
     expect(state().phase).toBe('question-intro');
-    expect(state().questions.map((q: { question: string }) => q.question)).toEqual(second.map((q) => q.question));
-    expect(state().questions[0]).not.toHaveProperty('correctAnswer');
+    expect(state().currentQuestion.question).toBe(second[0].question);
+    expect(state()).not.toHaveProperty('questions');
+    expect(vi.getTimerCount()).toBe(1);
+    expect(state().currentQuestion).not.toHaveProperty('correctAnswer');
     expect(state().triviaOptions).not.toHaveProperty('aiQuestions');
     expect(state().scores[1]).toBe(0);
     manager.leaveRoom(roomKey, socket, io);

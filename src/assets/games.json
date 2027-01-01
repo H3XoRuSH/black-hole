@@ -185,27 +185,31 @@
       "single",
       "multiplayer"
     ],
-    "description": "A real-time multiplayer trivia game! Race to buzz in first and answer questions from various categories. Test your knowledge against friends or play solo to beat your high score!",
+    "description": "Race to type the answer as letters appear, or play solo and see how many of the ten questions you can solve.",
     "route": "/trivia/lobby",
     "status": "active",
     "color": "#39c680",
     "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/></svg>",
     "rules": [
       {
-        "title": "How It Works",
-        "desc": "Questions are sourced from The Trivia API across various categories and difficulties, with a curated fallback pool. Each game has 10 questions."
+        "title": "Guess together",
+        "desc": "Everyone can type as soon as the question appears. Press Enter or Submit to guess. If you miss, try again right away."
       },
       {
-        "title": "Buzzing In",
-        "desc": "When a question appears, wait for the buzzer to open. The first player to buzz gets to answer. If no one buzzes in time, the question is skipped."
+        "title": "Watch the blanks",
+        "desc": "A random letter or digit appears every three seconds. The first correct guess earns one point. When the last blank fills in, guessing closes and nobody scores."
       },
       {
-        "title": "Answering",
-        "desc": "The player who buzzed in has 10 seconds to select an answer. Choose wisely — only one chance!"
+        "title": "Spelling",
+        "desc": "Capitalization, punctuation and leading articles like “the” are ignored. Short answers need exact spelling. Longer answers allow small typos if the first letter is right."
       },
       {
-        "title": "Scoring",
-        "desc": "Each correct answer earns 1 point. The player with the most points after 10 questions wins. In solo mode, try to beat your personal best!"
+        "title": "Example round",
+        "desc": "Which planet is known as the Red Planet? You see _ _ _ _, then _ A _ _. Sam tries Venus. You type Mars first and earn one point."
+      },
+      {
+        "title": "After ten questions",
+        "desc": "The highest score wins. Players who share the lead tie. In solo play, try to beat your last score out of ten."
       }
     ]
   },

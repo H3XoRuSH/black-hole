@@ -1,9 +1,27 @@
-import type { Player, Room, TriviaGameState, TriviaQuestion } from '../../src/types/shared.js';
+import type { Player, Room, TriviaGameState, TriviaQuestion, TriviaSubmission, TriviaPublicState } from '../../src/types/shared.js';
 import { fetchQuestions } from '../services/triviaService.js';
 
 export type { TriviaGameState };
 
 export const noTurns = true;
+export const hintInterval = 3000;
+
+export function publicTriviaState(state: TriviaGameState): TriviaPublicState {
+  const {
+    questions, triviaOptions, currentQuestionIndex, phase, scores, winner, players,
+    currentPlayer, totalMoves, answerDisplay, totalLetters, revealIndex, solvedBy,
+    minPlayers, maxPlayers,
+  } = state;
+  const { aiQuestions, ...options } = triviaOptions;
+  const q = questions[state.currentQuestionIndex];
+  return {
+    currentQuestionIndex, phase, scores, winner, players, currentPlayer, totalMoves,
+    answerDisplay, totalLetters, revealIndex, solvedBy, minPlayers, maxPlayers,
+    currentQuestion: q ? { category: q.category, difficulty: q.difficulty, question: q.question } : null,
+    totalQuestions: questions.length,
+    triviaOptions: { ...options, aiQuestionCount: aiQuestions?.length },
+  };
+}
 
 function isHiddenChar(ch: string): boolean {
   return /[a-zA-Z0-9]/.test(ch);
@@ -20,6 +38,7 @@ function countHiddenChars(answer: string): number {
 export const createInitialState = (playerId: string): TriviaGameState => {
   return {
     questions: [],
+    answerDeadline: 0,
     currentQuestionIndex: 0,
     phase: 'lobby',
     scores: {},
@@ -38,6 +57,7 @@ export const createInitialState = (playerId: string): TriviaGameState => {
 export const resetState = (players: Player[]): TriviaGameState => {
   return {
     questions: [],
+    answerDeadline: 0,
     currentQuestionIndex: 0,
     phase: 'lobby',
     scores: {},
@@ -68,25 +88,42 @@ export const onGameStart = async (room: Room): Promise<void> => {
   gameState.players.forEach((p: any) => {
     gameState.scores[p.player] = 0;
   });
-  const answer = questions[0].correctAnswer;
-  gameState.answerDisplay = generateInitialAnswerDisplay(answer);
-  gameState.totalLetters = countHiddenChars(answer);
-  gameState.revealIndex = 0;
-  gameState.solvedBy = null;
-  gameState.phase = 'question-intro';
+  beginQuestion(gameState);
 };
 
 export const prepareNextQuestion = (room: Room): void => {
   const gameState = room.gameState as TriviaGameState;
   gameState.currentQuestionIndex++;
   if (gameState.currentQuestionIndex >= gameState.questions.length) return;
+  beginQuestion(gameState);
+};
+
+function beginQuestion(gameState: TriviaGameState) {
   const answer = gameState.questions[gameState.currentQuestionIndex].correctAnswer;
   gameState.answerDisplay = generateInitialAnswerDisplay(answer);
   gameState.totalLetters = countHiddenChars(answer);
   gameState.revealIndex = 0;
   gameState.solvedBy = null;
   gameState.phase = 'question-intro';
-};
+  gameState.answerDeadline = Date.now() + hintInterval * Math.max(1, gameState.totalLetters);
+}
+
+export function revealHint(state: TriviaGameState) {
+  const answer = state.questions[state.currentQuestionIndex].correctAnswer;
+  const chars = state.answerDisplay.split('');
+  const hidden = chars.flatMap((ch, i) => ch === '_' && isHiddenChar(answer[i]) ? [i] : []);
+  if (hidden.length > 1 && Date.now() < state.answerDeadline) {
+    const index = hidden[Math.floor(Math.random() * hidden.length)];
+    chars[index] = answer[index];
+    state.answerDisplay = chars.join('');
+    state.revealIndex++;
+    state.phase = 'revealing';
+  } else {
+    state.answerDisplay = answer;
+    state.revealIndex = state.totalLetters;
+    state.phase = 'solved';
+  }
+}
 
 export function normalizeAnswer(text: string): string {
   return (text || '')
@@ -175,6 +212,7 @@ export function isAnswerMatch(submittedText: string, targetAnswer: string): bool
   if (normSubmitted[0] !== normTarget[0]) return false;
 
   const lenDiff = Math.abs(normSubmitted.length - normTarget.length);
+  if (lenDiff > 2) return false;
   const dist = levenshteinDistance(normSubmitted, normTarget);
 
   // Length 5-7: Allow 1 typo (missing/extra letter, adjacent swap, or substitution)
@@ -204,7 +242,7 @@ export function checkTriviaAnswer(submitted: string, question: TriviaQuestion): 
 export const makeMove = (
   room: Room,
   socket: any,
-  data: { action: string; answer?: string }
+  data: TriviaSubmission
 ): boolean => {
   const gameState = room.gameState as TriviaGameState;
   const player = gameState.players.find((p: any) => p.id === socket.id);
@@ -223,6 +261,10 @@ export const makeMove = (
       socket.emit('invalid-move', { message: 'Not accepting answers right now.' });
       return false;
     }
+    if (data.questionIndex !== gameState.currentQuestionIndex || Date.now() >= gameState.answerDeadline) {
+      socket.emit('invalid-move', { message: 'That question has closed.' });
+      return false;
+    }
     if (gameState.solvedBy !== null) {
       socket.emit('invalid-move', { message: 'Already answered!' });
       return false;
@@ -232,7 +274,7 @@ export const makeMove = (
       socket.emit('invalid-move', { message: 'No active question.' });
       return false;
     }
-    const submitted = data.answer || '';
+    const submitted = typeof data.answer === 'string' ? data.answer.trim() : '';
     if (checkTriviaAnswer(submitted, currentQ)) {
       gameState.solvedBy = player.player;
       gameState.scores[player.player] = (gameState.scores[player.player] || 0) + 1;

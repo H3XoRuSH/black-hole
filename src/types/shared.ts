@@ -248,7 +248,22 @@ export interface TriviaOptions {
   aiGenerationError?: string;
 }
 
+export interface TriviaSubmission {
+  action: 'submit-answer';
+  questionIndex: number;
+  answer: string;
+}
+
+export interface TriviaPublicState extends Omit<TriviaGameState, 'questions' | 'triviaOptions' | 'moveHistory' | 'answerDeadline'> {
+  currentQuestion: Pick<TriviaQuestion, 'category' | 'difficulty' | 'question'> | null;
+  totalQuestions: number;
+  triviaOptions: Omit<TriviaOptions, 'aiQuestions'>;
+}
+
 export interface TriviaGameState {
+  minPlayers?: number;
+  maxPlayers?: number;
+  answerDeadline: number;
   questions: TriviaQuestion[];
   currentQuestionIndex: number;
   phase: 'lobby' | 'question-intro' | 'revealing' | 'solved' | 'game-over';

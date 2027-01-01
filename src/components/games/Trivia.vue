@@ -1,10 +1,11 @@
 <template>
   <div v-if="isValidGame"
-    class="flex-grow flex flex-col items-center h-full p-2 sm:p-4 md:p-6 select-none overflow-hidden"
+    :style="viewportStyle"
+    class="trivia fixed inset-x-0 top-0 flex flex-col items-center h-dvh p-2 sm:p-4 md:p-6 select-none overflow-hidden"
   >
     <!-- Top Bar -->
     <div class="w-full max-w-lg flex items-center justify-between mb-2 flex-shrink-0">
-      <div class="text-xs text-gray-500 font-mono">
+      <div class="text-xs text-neo-text/80 font-mono">
         <template v-if="!gameOver">
           Question {{ Math.min(currentQuestionIndex + 1, totalQuestions) }}/{{ totalQuestions }}
           <span v-if="isSolo" class="ml-2 text-violet-400 font-semibold">(Solo Mode)</span>
@@ -34,7 +35,7 @@
     </div>
 
     <!-- Scoreboard -->
-    <div class="w-full max-w-lg flex flex-nowrap sm:flex-wrap items-center justify-start sm:justify-center gap-1.5 sm:gap-2 mb-2 sm:mb-3 flex-shrink-0 overflow-x-auto pb-1 sm:pb-0">
+    <div class="scores w-full max-w-lg flex flex-nowrap sm:flex-wrap items-center justify-start sm:justify-center gap-1.5 sm:gap-2 mb-2 sm:mb-3 flex-shrink-0 overflow-x-auto pb-1 sm:pb-0">
       <div
         v-for="p in players"
         :key="p.player"
@@ -48,7 +49,8 @@
     </div>
 
     <!-- Main Content -->
-    <div class="flex-grow min-h-0 flex flex-col items-center justify-start w-full max-w-lg overflow-y-auto py-2 pb-16 sm:pb-4 pb-safe">
+    <div class="flex-grow min-h-0 flex flex-col items-center justify-start w-full max-w-lg px-2 pt-1 pb-2"
+      :class="[gameOver ? 'overflow-y-auto' : 'overflow-hidden', !isSolo && 'chat-space']">
       <!-- Game Over Summary Card -->
       <div v-if="gameOver" class="w-full bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm sm:neo-shadow p-5 sm:p-6 text-center space-y-6 flex flex-col items-center justify-center rounded-none my-auto animate-slide-up">
         <!-- Animated Trophy Icon -->
@@ -60,28 +62,28 @@
 
         <div>
           <h2 class="text-2xl font-black text-neo-text tracking-wide uppercase">Game Over</h2>
-          <p class="text-sm text-neo-text/75 font-bold mt-1">Final Standings &amp; Scores</p>
+          <p class="text-sm text-neo-text/75 font-bold mt-1">{{ gameState.winner }}</p>
         </div>
 
         <!-- Leaderboard -->
         <div class="w-full space-y-2.5 max-w-xs">
           <div
-            v-for="(p, idx) in sortedPlayers"
+            v-for="p in sortedPlayers"
             :key="p.player"
             class="flex items-center justify-between px-4 py-3 rounded-none border-2 border-black font-bold uppercase tracking-wide transition-all duration-100"
-            :class="idx === 0 ? 'bg-neo-secondary text-black neo-shadow-sm' : 'bg-white dark:bg-neo-card-bg text-neo-text opacity-85'"
+            :class="gameState.scores[p.player] === gameState.scores[sortedPlayers[0].player] ? 'bg-neo-secondary text-black neo-shadow-sm' : 'bg-white dark:bg-neo-card-bg text-neo-text opacity-85'"
           >
             <div class="flex items-center space-x-2.5 min-w-0 flex-1">
-              <span class="font-mono text-sm font-black w-4 text-neo-text/50 shrink-0">#{{ idx + 1 }}</span>
+              <span class="font-mono text-sm font-black w-4 opacity-75 shrink-0">#{{ rank(p.player) }}</span>
               <span class="w-2.5 h-2.5 rounded-full border border-black shrink-0" :class="getDotClass(p.player)"></span>
-              <span class="font-bold text-sm text-neo-text truncate">{{ p.name || playerLabel(p.player) }}</span>
+              <span class="font-bold text-sm truncate">{{ p.name || playerLabel(p.player) }}</span>
             </div>
-            <span class="font-mono font-black text-sm text-neo-text shrink-0 whitespace-nowrap">{{ gameState.scores?.[p.player] || 0 }} pts</span>
+            <span class="font-mono font-black text-sm shrink-0 whitespace-nowrap">{{ gameState.scores?.[p.player] || 0 }} pts</span>
           </div>
         </div>
 
-        <div v-if="gameState.triviaOptions?.customTopic" class="space-y-2">
-          <p class="text-sm font-bold">{{ gameState.triviaOptions.customTopic }}</p>
+        <div class="space-y-2 w-full">
+          <p v-if="gameState.triviaOptions.customTopic" class="text-sm font-bold">{{ gameState.triviaOptions.customTopic }}</p>
           <p v-if="gameState.triviaOptions.aiGenerationError" role="alert" class="text-sm font-bold text-red-600 dark:text-red-300">
             {{ gameState.triviaOptions.aiGenerationError }}
           </p>
@@ -93,13 +95,13 @@
           >
             <template v-if="gameState.triviaOptions.isGeneratingAi">Generating 10 questions…</template>
             <template v-else-if="ready">Waiting for other players…</template>
-            <template v-else>Next 10 questions</template>
+            <template v-else>{{ gameState.triviaOptions.customTopic ? 'Next 10 questions' : 'Play again' }}</template>
           </button>
         </div>
 
         <router-link
           to="/menu"
-          class="bg-neo-accent text-white font-black py-2.5 px-8 rounded-none transition-all duration-100 cursor-pointer neo-btn uppercase tracking-wider w-full block text-center"
+          class="bg-neo-accent text-black font-black py-2.5 px-8 rounded-none transition-all duration-100 cursor-pointer neo-btn uppercase tracking-wider w-full block text-center"
         >
           Main Menu
         </router-link>
@@ -112,28 +114,30 @@
       </div>
 
       <!-- Question Card -->
-      <div v-else class="w-full bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm sm:neo-shadow p-4 sm:p-6 rounded-none my-auto">
-        <!-- Category & Difficulty -->
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <span class="text-[10px] font-black uppercase tracking-wider text-neo-text bg-neo-muted/30 border-2 border-black px-2.5 py-1 rounded-none">
-            {{ currentQuestion.category }}
-          </span>
-          <span
-            class="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 border-2 border-black rounded-none shrink-0"
-            :class="difficultyClass"
-          >
-            {{ currentQuestion.difficulty }}
-          </span>
-        </div>
+      <div v-else class="question-card w-full min-h-0 flex flex-col bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm sm:neo-shadow p-3 sm:p-5 my-auto">
+        <div :key="currentQuestionIndex" class="prompt min-h-0 overflow-y-auto overscroll-contain [overflow-wrap:anywhere]" tabindex="0" aria-label="Question">
+          <!-- Category & Difficulty -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span class="text-[10px] font-black uppercase tracking-wider text-neo-text bg-neo-muted/30 border-2 border-black px-2.5 py-1 rounded-none">
+              {{ currentQuestion.category }}
+            </span>
+            <span
+              class="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 border-2 border-black rounded-none shrink-0"
+              :class="difficultyClass"
+            >
+              {{ currentQuestion.difficulty }}
+            </span>
+          </div>
 
-        <!-- Question Text -->
-        <p class="text-base sm:text-lg font-black text-neo-text leading-relaxed mb-4">
-          {{ currentQuestion.question }}
-        </p>
+          <!-- Question Text -->
+          <p class="text-base sm:text-lg font-black text-neo-text leading-snug pb-2">
+            {{ currentQuestion.question }}
+          </p>
+        </div>
 
         <!-- Answer Display (Blanks) -->
         <div v-if="phase === 'question-intro' || phase === 'revealing' || phase === 'solved'"
-          class="mb-4 text-center"
+          class="blanks shrink-0 overflow-y-auto text-center border-t-2 border-neo-text/15 py-2"
         >
           <div class="inline-flex flex-wrap items-center justify-center gap-y-1 max-w-full">
             <template v-for="(group, gIdx) in wordGroups" :key="gIdx">
@@ -150,18 +154,14 @@
           </div>
         </div>
 
-        <!-- Phase-specific UI -->
-        <!-- Answer Input (visible during intro and revealing) -->
-        <div v-if="phase === 'question-intro' || phase === 'revealing'" class="space-y-3 py-2">
-          <div v-if="phase === 'question-intro'" class="text-center text-xs text-neo-accent font-black animate-pulse uppercase">
-            Letters Revealing Soon...
-          </div>
-          <div v-if="phase === 'revealing'" class="flex items-center justify-between text-xs text-neo-text/60 font-bold uppercase">
-            <span>Revealed: {{ gameState.revealIndex }}/{{ gameState.totalLetters }}</span>
+        <div v-if="phase === 'question-intro' || phase === 'revealing'" class="shrink-0">
+          <div class="text-center text-xs text-neo-text/75 font-bold mb-2">
+            {{ phase === 'question-intro' ? 'Guess now · Hints every 3 seconds' : gameState.revealIndex + ' of ' + gameState.totalLetters + ' revealed' }}
           </div>
           <form @submit.prevent="submitAnswer" class="flex items-center gap-2">
             <input
               v-model="userAnswer"
+              aria-label="Your answer"
               type="text"
               placeholder="Type your answer..."
               enterkeyhint="send"
@@ -169,25 +169,22 @@
               autocorrect="off"
               autocapitalize="off"
               spellcheck="false"
-              class="flex-grow min-w-0 w-full px-3.5 sm:px-4 py-2.5 text-base sm:text-sm placeholder:text-neo-text/50 neo-input"
+              class="flex-grow min-w-0 w-full px-3.5 sm:px-4 py-2.5 text-base placeholder:text-neo-text/50 neo-input"
               :disabled="gameState.solvedBy !== null"
               ref="answerInput"
             />
             <button
               type="submit"
               :disabled="gameState.solvedBy !== null || !userAnswer.trim()"
-              class="bg-neo-accent text-white font-black px-3.5 sm:px-5 py-2.5 min-h-11 shrink-0 rounded-none transition-all duration-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0 cursor-pointer neo-btn uppercase tracking-wider text-sm flex items-center justify-center border-2 border-black touch-manipulation"
+              class="bg-neo-accent text-black font-black px-3.5 sm:px-5 py-2.5 min-h-11 shrink-0 rounded-none transition-all duration-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0 cursor-pointer neo-btn uppercase tracking-wider text-sm flex items-center justify-center border-2 border-black touch-manipulation"
             >
               Submit
             </button>
           </form>
-          <div v-if="gameState.solvedBy !== null && gameState.solvedBy !== player" class="text-center text-sm text-neo-text/70 font-medium">
-            <span class="text-emerald-600 dark:text-emerald-400 font-bold">{{ solverName }}</span> got it first!
-          </div>
         </div>
 
         <template v-if="phase === 'solved'">
-          <div class="py-4 text-center">
+          <div role="status" class="shrink-0 py-2 text-center [overflow-wrap:anywhere]">
             <div v-if="gameState.solvedBy === player" class="text-emerald-600 dark:text-emerald-400 font-bold text-base">
               Correct! +1 point
             </div>
@@ -195,7 +192,7 @@
               {{ solverName }} answered correctly!
             </div>
             <div v-else class="text-neo-text/70 font-semibold text-base">
-              No one got it — the answer is above
+              Time’s up! No point this round.
             </div>
           </div>
         </template>
@@ -214,11 +211,11 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, PropType, ref, watch, nextTick, onBeforeUnmount } from 'vue';
+import { defineComponent, PropType, ref, watch, onBeforeUnmount } from 'vue';
 import { Socket } from 'socket.io-client';
 import { useGame } from '../../composables/useGame.js';
 import { useConfetti } from '../../composables/useConfetti.js';
-import type { TriviaGameState as GameState } from '../../types/shared.js';
+import type { TriviaPublicState as GameState, TriviaSubmission } from '../../types/shared.js';
 import HowToPlayModal from '../modals/HowToPlayModal.vue';
 
 export default defineComponent({
@@ -233,24 +230,7 @@ export default defineComponent({
     connectionStatus: String,
   },
   setup(props) {
-    const gameState = ref<GameState>(
-      props.initialGameState || {
-        questions: [],
-        currentQuestionIndex: 0,
-        phase: 'lobby',
-        scores: {},
-        winner: '',
-        players: [],
-        currentPlayer: 1,
-        totalMoves: 0,
-        answerDisplay: '',
-        totalLetters: 0,
-        revealIndex: 0,
-        solvedBy: null,
-        triviaOptions: {},
-      }
-    );
-
+    const gameState = ref<GameState>(props.initialGameState);
     const isHowToPlayOpen = ref(false);
     const openHowToPlay = () => {
       isHowToPlayOpen.value = true;
@@ -261,38 +241,44 @@ export default defineComponent({
     const userAnswer = ref('');
     const answerInput = ref<HTMLInputElement | null>(null);
 
-    watch(() => gameState.value.phase, (newPhase) => {
-      if (newPhase === 'question-intro' || newPhase === 'revealing') {
-        const isCoarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
-        if (!isCoarsePointer) {
-          nextTick(() => {
-            answerInput.value?.focus();
-          });
-        }
-      }
-      if (newPhase === 'question-intro') {
-        userAnswer.value = '';
-      }
-    });
+    const viewport = window.visualViewport;
+    const viewportStyle = ref({});
+    // Some phones pan the visual viewport while others resize the whole page.
+    function fitViewport() {
+      if (!viewport || viewport.scale !== 1) return;
+      const coveredBottom = window.innerHeight - viewport.height - viewport.offsetTop;
+      viewportStyle.value = {
+        'height': viewport.height + 'px',
+        'top': viewport.offsetTop + 'px',
+        '--covered-bottom': Math.max(0, coveredBottom) + 'px',
+      };
+    }
+    fitViewport();
+    viewport?.addEventListener('resize', fitViewport);
+    viewport?.addEventListener('scroll', fitViewport);
 
-    const handleInvalidMove = () => {
+    watch(() => gameState.value.currentQuestionIndex, () => {
       userAnswer.value = '';
-    };
-    props.socket?.on('invalid-move', handleInvalidMove);
+    });
+    watch(answerInput, (input) => {
+      if (!input || window.matchMedia('(pointer: coarse)').matches || isHowToPlayOpen.value) return;
+      if (document.activeElement === document.body) input.focus({ preventScroll: true });
+    }, { flush: 'post' });
 
     const confetti = useConfetti();
 
     watch(
       () => gameState.value?.winner,
       (winner) => {
-        if (winner) {
+        if (winner && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           confetti.fire();
         }
       }
     );
 
     onBeforeUnmount(() => {
-      props.socket?.off('invalid-move', handleInvalidMove);
+      viewport?.removeEventListener('resize', fitViewport);
+      viewport?.removeEventListener('scroll', fitViewport);
     });
 
     const game = useGame({
@@ -314,6 +300,7 @@ export default defineComponent({
       isHowToPlayOpen,
       openHowToPlay,
       closeHowToPlay,
+      viewportStyle,
       userAnswer,
       answerInput,
       confetti,
@@ -336,10 +323,10 @@ export default defineComponent({
       return this.gameState.currentQuestionIndex || 0;
     },
     totalQuestions() {
-      return this.gameState.questions?.length || 0;
+      return this.gameState.totalQuestions;
     },
-    currentQuestion(): any {
-      return this.gameState.questions?.[this.currentQuestionIndex] || null;
+    currentQuestion() {
+      return this.gameState.currentQuestion;
     },
     isSolo(): boolean {
       return this.players.length <= 1;
@@ -376,18 +363,6 @@ export default defineComponent({
       if (d === 'hard') return 'text-rose-600 dark:text-rose-400 bg-rose-500/20';
       return 'text-neo-text/75 bg-slate-100 dark:bg-slate-800';
     },
-    winnerTextClass(): string {
-      if (!this.gameState.winner) return '';
-      if (this.gameState.winner.includes('Score')) return 'text-violet-400';
-      const w = this.gameState.winner.toLowerCase();
-      if (w.includes('tie')) return 'text-gray-400';
-      const me = this.players.find((p: any) => p.player === this.player);
-      if (me && me.name && w.includes(me.name.toLowerCase())) {
-        return 'text-emerald-400';
-      }
-      if (w.includes(`player ${this.player}`)) return 'text-emerald-400';
-      return 'text-rose-400';
-    },
     sortedPlayers(): any[] {
       const list = [...this.players];
       return list.sort((a, b) => {
@@ -398,6 +373,9 @@ export default defineComponent({
     },
   },
   methods: {
+    rank(num: number) {
+      return 1 + this.players.filter((p) => this.gameState.scores[p.player] > this.gameState.scores[num]).length;
+    },
     playerLabel(num: number) {
       return `Player ${num}`;
     },
@@ -415,7 +393,7 @@ export default defineComponent({
       return 'bg-white dark:bg-neo-card-bg text-neo-text border-2 border-black opacity-70 font-black';
     },
     displayCharClass(ch: string, _idx: number) {
-      if (ch === '_') return 'text-slate-400 dark:text-slate-500 font-black opacity-80';
+      if (ch === '_') return 'text-neo-text/80 font-black';
       if (this.phase === 'solved') {
         if (this.gameState.solvedBy === this.player) return 'text-emerald-600 dark:text-emerald-400 font-black';
         return 'text-amber-600 dark:text-amber-400 font-black';
@@ -426,12 +404,35 @@ export default defineComponent({
       const answer = (this.userAnswer || '').trim();
       if (!answer || this.gameOver || !this.socket || this.gameState.solvedBy !== null) return;
       if (this.phase !== 'revealing' && this.phase !== 'question-intro') return;
-      this.socket.emit('make-move', {
-        roomKey: this.roomKey,
+      const submission: TriviaSubmission = {
+        questionIndex: this.currentQuestionIndex,
         action: 'submit-answer',
         answer,
-      });
+      };
+      this.socket.emit('make-move', { roomKey: this.roomKey, ...submission });
+      this.userAnswer = '';
+      this.answerInput?.focus({ preventScroll: true });
     },
   },
 });
 </script>
+
+<style scoped>
+.blanks { max-height: min(8rem, 25dvh); }
+.trivia { container-type: size; }
+@media (pointer: coarse), (max-width: 767px) {
+  /* Centering moves the entire question when the keyboard changes the height. */
+  .question-card { margin-block: 0; }
+}
+@media (max-width: 767px) {
+  .chat-space { padding-bottom: max(0.5rem, 5rem - var(--covered-bottom, 0px)); }
+}
+@container (max-height: 460px) {
+  .scores { display: none; }
+  .question-card { padding: 0.5rem; }
+  .blanks { max-height: 3rem; padding-block: 0.25rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trivia * { animation: none !important; transition: none !important; }
+}
+</style>

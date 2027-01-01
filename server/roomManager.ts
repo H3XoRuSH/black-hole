@@ -1,3 +1,4 @@
+import { hintInterval, prepareNextQuestion, publicTriviaState, revealHint } from './games/trivia.js';
 import { explode, warningWindow } from './games/word-bomb.js';
 import { Socket, Server as SocketIOServer } from 'socket.io';
 import { randomInt, randomUUID } from 'crypto';
@@ -50,7 +51,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
   const disconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const aiTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const bingoIntervals = new Map<string, ReturnType<typeof setInterval>>();
-  const triviaTimers = new Map<string, ReturnType<typeof setTimeout>[]>();
+  const triviaTimers = new Map<string, ReturnType<typeof setTimeout>>();
   // Keep history across rooms created by the same host without broadcasting it.
   const triviaHistories = new WeakMap<Socket, NonNullable<Room['triviaHistory']>>();
   const pictionaryTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -155,18 +156,9 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     }
   }
 
-  function addTriviaTimer(roomKey: string, timer: ReturnType<typeof setTimeout>) {
-    const existing = triviaTimers.get(roomKey) || [];
-    existing.push(timer);
-    triviaTimers.set(roomKey, existing);
-  }
-
   function stopTriviaTimers(roomKey: string) {
-    const timers = triviaTimers.get(roomKey);
-    if (timers) {
-      timers.forEach(clearTimeout);
-      triviaTimers.delete(roomKey);
-    }
+    clearTimeout(triviaTimers.get(roomKey));
+    triviaTimers.delete(roomKey);
   }
 
   function startPictionaryTimer(roomKey: string, room: Room, io: SocketIOServer) {
@@ -224,23 +216,11 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     }
   }
 
-  function isHiddenChar(ch: string): boolean {
-    return /[a-zA-Z0-9]/.test(ch);
-  }
-
-  function generateBlankDisplay(answer: string): string {
-    return answer.split('').map((ch) => (isHiddenChar(ch) ? '_' : ch)).join('');
-  }
-
-  function countHiddenChars(answer: string): number {
-    return answer.split('').filter((ch) => isHiddenChar(ch)).length;
-  }
-
   function advanceTriviaToNextOrEnd(roomKey: string, io: SocketIOServer) {
     const r = rooms.get(roomKey);
     if (!r) return;
     const s = r.gameState as TGS;
-    s.currentQuestionIndex++;
+    prepareNextQuestion(r);
     if (s.currentQuestionIndex >= s.questions.length) {
       const maxScore = Math.max(...Object.values(s.scores));
       const winners = Object.entries(s.scores)
@@ -259,12 +239,6 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       s.players.forEach((p: any) => (p.ready = false));
       broadcastGameState(roomKey, r, io);
     } else {
-      const answer = s.questions[s.currentQuestionIndex].correctAnswer;
-      s.answerDisplay = generateBlankDisplay(answer);
-      s.totalLetters = countHiddenChars(answer);
-      s.revealIndex = 0;
-      s.solvedBy = null;
-      s.phase = 'question-intro';
       broadcastGameState(roomKey, r, io);
       scheduleTriviaNextPhase(roomKey, io);
     }
@@ -274,55 +248,29 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     const room = rooms.get(roomKey);
     if (!room || room.gameId !== 'trivia') return;
     const gs = room.gameState as TGS;
-    if (gs.phase === 'game-over') return;
-
     stopTriviaTimers(roomKey);
+    if (gs.phase === 'game-over' || gs.phase === 'lobby') return;
 
-    if (gs.phase === 'question-intro') {
-      addTriviaTimer(roomKey, setTimeout(() => {
-        const r = rooms.get(roomKey);
-        if (!r || (r.gameState as TGS).phase === 'game-over') return;
-        const s = r.gameState as TGS;
-        s.phase = 'revealing';
-        broadcastGameState(roomKey, r, io);
-        scheduleTriviaNextPhase(roomKey, io);
-      }, 3000));
-    } else if (gs.phase === 'revealing') {
-      const s = gs;
-      const q = s.questions[s.currentQuestionIndex];
-      if (!q) {
-        s.phase = 'game-over';
-        broadcastGameState(roomKey, room, io);
+    const showingResult = gs.phase === 'solved';
+    const nextHint = gs.answerDeadline - Math.max(0, gs.totalLetters - gs.revealIndex - 1) * hintInterval;
+    const delay = showingResult ? (gs.solvedBy === null ? 4000 : 3000) : nextHint - Date.now();
+    const timer = setTimeout(() => {
+      if (triviaTimers.get(roomKey) !== timer || room.gameState !== gs) return;
+      triviaTimers.delete(roomKey);
+      if (showingResult) {
+        advanceTriviaToNextOrEnd(roomKey, io);
         return;
       }
-      const positions: number[] = [];
-      for (let i = 0; i < s.answerDisplay.length; i++) {
-        if (s.answerDisplay[i] === '_') positions.push(i);
+      // A timer can wake just before its scheduled millisecond.
+      if (Date.now() < nextHint) {
+        scheduleTriviaNextPhase(roomKey, io);
+        return;
       }
-      if (positions.length === 0) {
-        addTriviaTimer(roomKey, setTimeout(() => {
-          advanceTriviaToNextOrEnd(roomKey, io);
-        }, 4000));
-      } else {
-        const randIdx = positions[Math.floor(Math.random() * positions.length)];
-        s.answerDisplay = s.answerDisplay.substring(0, randIdx) + q.correctAnswer[randIdx] + s.answerDisplay.substring(randIdx + 1);
-        s.revealIndex++;
-        broadcastGameState(roomKey, room, io);
-        if (s.revealIndex >= s.totalLetters) {
-          addTriviaTimer(roomKey, setTimeout(() => {
-            advanceTriviaToNextOrEnd(roomKey, io);
-          }, 4000));
-        } else {
-          addTriviaTimer(roomKey, setTimeout(() => {
-            scheduleTriviaNextPhase(roomKey, io);
-          }, 3000));
-        }
-      }
-    } else if (gs.phase === 'solved') {
-      addTriviaTimer(roomKey, setTimeout(() => {
-        advanceTriviaToNextOrEnd(roomKey, io);
-      }, 3000));
-    }
+      revealHint(gs);
+      broadcastGameState(roomKey, room, io);
+      scheduleTriviaNextPhase(roomKey, io);
+    }, delay);
+    triviaTimers.set(roomKey, timer);
   }
 
   function getFilteredState(room: Room, playerNum: number) {
@@ -337,13 +285,6 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       gs.pairs = gs.pairs.slice(0, gs.currentPairIndex);
       delete gs.answerWord;
     }
-    if (room.gameId === 'trivia') {
-      gs.questions = gs.questions.map(({ category, difficulty, question }: TGS['questions'][number]) =>
-        ({ category, difficulty, question })
-      );
-      gs.triviaOptions = { ...gs.triviaOptions, aiQuestionCount: gs.triviaOptions?.aiQuestions?.length };
-      delete gs.triviaOptions.aiQuestions;
-    }
 
     if (Array.isArray(gs.players)) {
       gs.players = gs.players.map((p: any) => {
@@ -354,6 +295,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       });
     }
 
+    if (room.gameId === 'trivia') return publicTriviaState(gs);
     if (room.gameId === 'battleship') {
       const bs = gamesRegistry['battleship'] as any;
       return bs.getFilteredState(gs, playerNum);
@@ -953,10 +895,6 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
             stopBingoTimer(roomKey);
           }
 
-          if (room.gameId === 'trivia') {
-            stopTriviaTimers(roomKey);
-          }
-
           if (room.gameId === 'pictionary') {
             if (room.gameState.phase === 'choosing') room.drawing = undefined;
             if (room.gameState.phase !== 'drawing') {
@@ -1166,6 +1104,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
           room.gameState = room.gameId === 'blazing-eights'
             ? (game.resetState as any)(room.gameState.players, prevBlazingTimer ?? 0)
             : game.resetState(room.gameState.players);
+          if (trivia && !customTopic) room.gameState.triviaOptions = trivia.triviaOptions;
           if (nextDeck) room.gameState.triviaOptions = { customTopic, aiQuestions: nextDeck };
           if (prevGridSize !== undefined) {
             const jigsawMod = gamesRegistry['jigsaw'] as any;

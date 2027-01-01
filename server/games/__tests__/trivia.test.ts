@@ -28,6 +28,7 @@ const stateWithPlayers = (overrides: Partial<TriviaGameState> = {}): TriviaGameS
   ] as TriviaQuestion[],
   currentQuestionIndex: 0,
   phase: 'question-intro',
+  answerDeadline: Date.now() + 15000,
   scores: { 1: 0, 2: 0 },
   winner: '',
   players: [
@@ -116,18 +117,25 @@ describe('makeMove - submit-answer', () => {
     const state = stateWithPlayers();
     const room = createRoom('trivia', state);
     const socket = createSocketMock('p1');
-    expect(makeMove(room, socket, { action: 'submit-answer', answer: 'APPLE' })).toBe(true);
+    expect(makeMove(room, socket, { action: 'submit-answer', questionIndex: 0, answer: 'APPLE' })).toBe(true);
     expect(state.solvedBy).toBe(1);
     expect(state.scores[1]).toBe(1);
     expect(state.phase).toBe('solved');
     expect(state.answerDisplay).toBe('apple');
   });
 
+  it('rejects guesses at the deadline even before a delayed timer fires', () => {
+    const state = stateWithPlayers({ answerDeadline: Date.now() });
+    const room = createRoom('trivia', state);
+    expect(makeMove(room, createSocketMock('p1'), { action: 'submit-answer', questionIndex: 0, answer: 'apple' })).toBe(false);
+    expect(state.scores[1]).toBe(0);
+  });
+
   it('rejects a wrong answer', () => {
     const state = stateWithPlayers();
     const room = createRoom('trivia', state);
     const socket = createSocketMock('p1');
-    expect(makeMove(room, socket, { action: 'submit-answer', answer: 'pear' })).toBe(false);
+    expect(makeMove(room, socket, { action: 'submit-answer', questionIndex: 0, answer: 'pear' })).toBe(false);
     expect(socket.emitted).toContainEqual(expect.objectContaining({ event: 'invalid-move' }));
   });
 
@@ -135,14 +143,14 @@ describe('makeMove - submit-answer', () => {
     const state = stateWithPlayers({ solvedBy: 1, phase: 'solved' });
     const room = createRoom('trivia', state);
     const socket = createSocketMock('p2');
-    expect(makeMove(room, socket, { action: 'submit-answer', answer: 'apple' })).toBe(false);
+    expect(makeMove(room, socket, { action: 'submit-answer', questionIndex: 0, answer: 'apple' })).toBe(false);
   });
 
   it('rejects answers outside the answering phases', () => {
     const state = stateWithPlayers({ phase: 'lobby' });
     const room = createRoom('trivia', state);
     const socket = createSocketMock('p1');
-    expect(makeMove(room, socket, { action: 'submit-answer', answer: 'apple' })).toBe(false);
+    expect(makeMove(room, socket, { action: 'submit-answer', questionIndex: 0, answer: 'apple' })).toBe(false);
   });
 
   it('accepts answers with leading articles and punctuation stripped', () => {
@@ -153,7 +161,7 @@ describe('makeMove - submit-answer', () => {
     });
     const room = createRoom('trivia', state);
     const socket = createSocketMock('p1');
-    expect(makeMove(room, socket, { action: 'submit-answer', answer: 'beatles!' })).toBe(true);
+    expect(makeMove(room, socket, { action: 'submit-answer', questionIndex: 0, answer: 'beatles!' })).toBe(true);
     expect(state.solvedBy).toBe(1);
     expect(state.answerDisplay).toBe('The Beatles');
   });
@@ -172,7 +180,7 @@ describe('makeMove - submit-answer', () => {
     });
     const room = createRoom('trivia', state);
     const socket = createSocketMock('p1');
-    expect(makeMove(room, socket, { action: 'submit-answer', answer: 'da vinci' })).toBe(true);
+    expect(makeMove(room, socket, { action: 'submit-answer', questionIndex: 0, answer: 'da vinci' })).toBe(true);
     expect(state.solvedBy).toBe(1);
     expect(state.answerDisplay).toBe('Leonardo da Vinci');
   });
@@ -186,7 +194,7 @@ describe('makeMove - submit-answer', () => {
     const room = createRoom('trivia', state);
     const socket = createSocketMock('p1');
     // "Mitochondra" has distance 1 from "Mitochondria"
-    expect(makeMove(room, socket, { action: 'submit-answer', answer: 'mitochondra' })).toBe(true);
+    expect(makeMove(room, socket, { action: 'submit-answer', questionIndex: 0, answer: 'mitochondra' })).toBe(true);
     expect(state.solvedBy).toBe(1);
   });
 
@@ -198,7 +206,7 @@ describe('makeMove - submit-answer', () => {
     });
     const room = createRoom('trivia', state);
     const socket = createSocketMock('p1');
-    expect(makeMove(room, socket, { action: 'submit-answer', answer: 'fallback' })).toBe(false);
+    expect(makeMove(room, socket, { action: 'submit-answer', questionIndex: 0, answer: 'fallback' })).toBe(false);
     expect(state.solvedBy).toBeNull();
   });
 
@@ -210,7 +218,7 @@ describe('makeMove - submit-answer', () => {
     });
     const room = createRoom('trivia', state);
     const socket = createSocketMock('p1');
-    expect(makeMove(room, socket, { action: 'submit-answer', answer: 'fat' })).toBe(false);
+    expect(makeMove(room, socket, { action: 'submit-answer', questionIndex: 0, answer: 'fat' })).toBe(false);
     expect(state.solvedBy).toBeNull();
   });
 });

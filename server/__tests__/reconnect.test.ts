@@ -25,7 +25,10 @@ const games = {
   'trivia': {
     ...trivia,
     onGameStart(room: Room) {
-      room.gameState.triviaOptions.aiQuestions = Array(10).fill({ question: 'Animal?', correctAnswer: 'Salamander' });
+      room.gameState.triviaOptions.aiQuestions = Array.from({ length: 10 }, (_, i) => ({
+        category: 'Nature', difficulty: 'easy', question: i ? 'Future prompt' : 'Animal?',
+        correctAnswer: i ? 'Secret' : 'Salamander', acceptableAnswers: ['Hidden alias'],
+      }));
       return trivia.onGameStart(room);
     },
   },
@@ -84,6 +87,39 @@ describe('started room reconnect window', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it.each([29999, 30000])('closes Trivia once when two players guess at %i ms', async (elapsed) => {
+    const { manager, roomKey, seats, io, emit, drop, reconnect } = start('trivia', 8);
+    const latest = () => emit.mock.calls.filter(([event]) => event === 'game-state').at(-1)![1];
+    for (const seat of seats) {
+      expect(seat.emit.mock.calls[0][1].gameState).toMatchObject({ minPlayers: 1, maxPlayers: 8, currentQuestion: null });
+    }
+    const starts = emit.mock.calls.filter(([event]) => event === 'room-started');
+    expect(starts).toHaveLength(8);
+    for (const [, { gameState }] of starts) {
+      expect(gameState).toMatchObject({ totalQuestions: 10, currentQuestion: { question: 'Animal?' } });
+      expect(JSON.stringify(gameState)).not.toMatch(/questions|aiQuestions|Future prompt|Hidden alias|Secret|Salamander/);
+    }
+    await vi.advanceTimersByTimeAsync(27000);
+    drop(7);
+    const snapshot = reconnect(7).gameState;
+    expect(snapshot.revealIndex).toBe(9);
+    for (const state of [latest(), snapshot]) {
+      expect(JSON.stringify(state)).not.toMatch(/questions|aiQuestions|Future prompt|Hidden alias|Secret|Salamander/);
+    }
+    await vi.advanceTimersByTimeAsync(elapsed - 27000);
+    const guess = { roomKey, action: 'submit-answer', questionIndex: 0, answer: 'Salamander' };
+    await Promise.all([seats[7], seats[0]].map((seat) => manager.makeMove(guess, seat, io)));
+    const won = elapsed < 30000;
+    expect(latest()).toMatchObject({ phase: 'solved', answerDisplay: 'Salamander', solvedBy: won ? 8 : null });
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(won ? 3000 : 4000);
+    expect(latest()).toMatchObject({ currentQuestionIndex: 1, phase: 'question-intro' });
+    await manager.makeMove({ ...guess, answer: 'Secret' }, seats[0], io);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(latest()).toMatchObject({ currentQuestionIndex: 1, revealIndex: 1, phase: 'revealing' });
+    expect(Object.values(latest().scores).filter(Boolean)).toEqual(won ? [1] : []);
   });
 
   it.each(Object.keys(games) as (keyof typeof games)[])('restores %s and releases all timers on departure', async (gameId) => {
