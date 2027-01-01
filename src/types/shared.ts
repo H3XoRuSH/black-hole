@@ -27,7 +27,10 @@ export interface BlackHoleGameState {
   lastMove?: { row: number; col: number };
 }
 
+export interface ConnectFourCell { row: number; col: number }
+
 export interface ConnectFourGameState {
+  winningLines: ConnectFourCell[][];
   board: (number | null)[][];
   currentPlayer: number;
   totalMoves: number;
@@ -36,7 +39,7 @@ export interface ConnectFourGameState {
   moveHistory?: any[];
   recap?: string;
   recapLoading?: boolean;
-  lastMove?: { row: number; col: number };
+  lastMove?: ConnectFourCell;
 }
 
 export interface DotsAndBoxesGameState {
@@ -196,7 +199,12 @@ export interface ChatMessage {
   timestamp: number;
 }
 
+export type DrawingStroke
+  = { action: 'fill'; image: string }
+    | { points: { x: number; y: number }[]; color: string; width: number };
+
 export interface Room {
+  drawing?: { strokes: DrawingStroke[]; bytes: number };
   triviaHistory?: Map<string, TriviaQuestion[]>;
   gameId: string;
   gameState: any;
@@ -233,6 +241,7 @@ export interface TriviaOptions {
   difficulty?: string;
   customTopic?: string;
   aiQuestions?: TriviaQuestion[];
+  aiQuestionCount?: number;
   isGeneratingAi?: boolean;
   aiGenerationError?: string;
 }

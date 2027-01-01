@@ -1,0 +1,242 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Room } from '../../src/types/shared.js';
+import { createRoomManager } from '../roomManager.js';
+import * as blackHole from '../games/blackHole.js';
+import * as connectFour from '../games/connectFour.js';
+import * as dots from '../games/dotsAndBoxes.js';
+import * as battleship from '../games/battleship.js';
+import * as checkers from '../games/checkers.js';
+import * as trivia from '../games/trivia.js';
+import * as chain from '../games/infinite-word-chain.js';
+import * as pictionary from '../games/pictionary.js';
+import * as bingo from '../games/bingo.js';
+import * as escape from '../games/escapeRoom.js';
+import * as snakes from '../games/snakesLadders.js';
+import * as spotIt from '../games/spotIt.js';
+import * as blazing from '../games/blazingEights.js';
+import * as bomb from '../games/word-bomb.js';
+
+const games = {
+  'black-hole': blackHole,
+  'connect-four': connectFour,
+  'dots-and-boxes': dots,
+  battleship,
+  checkers,
+  'trivia': {
+    ...trivia,
+    onGameStart(room: Room) {
+      room.gameState.triviaOptions.aiQuestions = Array(10).fill({ question: 'Animal?', correctAnswer: 'Salamander' });
+      return trivia.onGameStart(room);
+    },
+  },
+  'infinite-word-chain': {
+    ...chain,
+    onGameStart(room: Room) {
+      Object.assign(room.gameState, { pairs: [['sun', 'flower']], currentWord: 'sun', answerWord: 'flower' });
+    },
+  },
+  pictionary,
+  bingo,
+  'escape-room': {
+    ...escape,
+    onGameStart(room: Room) {
+      room.gameState.playerInventories.p1 = ['key'];
+      room.gameState.playerNodePaths.p1 = ['desk'];
+    },
+  },
+  'snakes-ladders': snakes,
+  'spot-it': spotIt,
+  'blazing-eights': blazing,
+  'word-bomb': bomb,
+};
+
+function socket(id: string) {
+  return { id, emit: vi.fn(), join: vi.fn(), leave: vi.fn(), to: () => ({ emit: vi.fn() }) } as any;
+}
+
+function start(gameId: keyof typeof games, count = ['escape-room', 'infinite-word-chain', 'trivia'].includes(gameId) ? 1 : 2) {
+  const manager = createRoomManager(games as any);
+  const seats = Array.from({ length: count }, (_, i) => socket('p' + (i + 1)));
+  const emit = vi.fn();
+  const io = { in: () => ({ emit }), to: () => ({ emit }) } as any;
+  const roomKey = manager.createRoom(gameId, seats[0]);
+  for (const seat of seats.slice(1)) manager.joinRoom(roomKey, gameId, seat, io);
+  if (gameId === 'blazing-eights') manager.setBlazingEightsOptions(roomKey, seats[0], { turnTimerSeconds: 15 }, io);
+  const tokens = seats.map((seat) => seat.emit.mock.calls[0][1].sessionToken);
+  for (const seat of seats) manager.toggleReady(roomKey, seat, io);
+  manager.startGame(roomKey, seats[0], io);
+
+  function reconnect(index: number) {
+    const next = socket(seats[index].id + '-back');
+    manager.reconnectRoom(roomKey, index + 1, next, io, tokens[index]);
+    seats[index] = next;
+    expect(next.emit.mock.calls[0][0]).toBe('reconnect-success');
+    return next.emit.mock.calls[0][1];
+  }
+  const drop = (index: number) => manager.handleDisconnect(seats[index].id, io);
+  const leave = (index: number) => manager.leaveRoom(roomKey, seats[index], io);
+  return { manager, roomKey, seats, emit, io, drop, leave, reconnect };
+}
+
+describe('started room reconnect window', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each(Object.keys(games) as (keyof typeof games)[])('restores %s and releases all timers on departure', async (gameId) => {
+    const { manager, roomKey, drop, reconnect, leave, seats } = start(gameId);
+    drop(0);
+    await vi.advanceTimersByTimeAsync(29999);
+    const snapshot = reconnect(0);
+    expect(snapshot).toMatchObject({ gameId, gameStarted: true, player: 1, waitingForPlayers: false });
+    expect(snapshot.gameState.players[0].id).toBe(seats[0].id);
+    expect(snapshot.gameState.players.every((p: any) => !p.sessionToken)).toBe(true);
+    expect(manager.getSocketRoom('p1')).toBeUndefined();
+    expect(manager.getSocketRoom(seats[0].id)?.roomKey).toBe(roomKey);
+    const state = snapshot.gameState;
+    if (gameId === 'bingo') {
+      expect(state.drawnNumbers).toHaveLength(5);
+      expect(Object.keys(state.cards)).toEqual(['1']);
+    }
+    if (gameId === 'word-bomb') {
+      expect(state.lives[1]).toBe(2);
+      expect(state.fuseEndsAt).toBeUndefined();
+    }
+    if (gameId === 'trivia') {
+      expect(state.revealIndex).toBeGreaterThan(0);
+      expect(JSON.stringify(state)).not.toContain('Salamander');
+    }
+    if (gameId === 'infinite-word-chain') expect(JSON.stringify(state)).not.toContain('flower');
+    if (gameId === 'escape-room') {
+      expect(state.playerInventories).toEqual({ 'p1-back': ['key'] });
+      expect(state.playerNodePaths).toEqual({ 'p1-back': ['desk'] });
+    }
+    leave(0);
+    expect(vi.getTimerCount()).toBe(0);
+    for (const seat of seats) expect(manager.getSocketRoom(seat.id)).toBeUndefined();
+  });
+
+  it('returns a player to the new seat when a rematch starts while they are away', async () => {
+    const { manager, seats, roomKey, io, drop, reconnect } = start('connect-four');
+    for (const col of [0, 6, 1, 6, 2, 6, 3]) {
+      await manager.makeMove({ roomKey, col }, seats[col === 6 ? 1 : 0], io);
+    }
+    await manager.newGame(roomKey, seats[0], io);
+    drop(0);
+    await manager.newGame(roomKey, seats[1], io);
+    expect(manager.getSocketRoom('p1')).toBeUndefined();
+    expect(reconnect(0)).toMatchObject({ player: 2, gameState: { currentPlayer: 1, totalMoves: 0 } });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('keeps one AI response in flight during a disconnect and cancels it on leave', async () => {
+    const manager = createRoomManager({ 'connect-four': connectFour });
+    const host = socket('host');
+    const io = { to: () => ({ emit: vi.fn() }) } as any;
+    const roomKey = manager.createRoom('connect-four', host);
+    const token = host.emit.mock.calls[0][1].sessionToken;
+    manager.addAI(roomKey, 'easy', host, io);
+    manager.toggleReady(roomKey, host, io);
+    manager.startGame(roomKey, host, io);
+    await manager.makeMove({ roomKey, col: 3 }, host, io);
+    manager.handleDisconnect(host.id, io);
+    await vi.advanceTimersByTimeAsync(700);
+    const next = socket('next');
+    manager.reconnectRoom(roomKey, 1, next, io, token);
+    expect(next.emit.mock.calls[0][1].gameState.totalMoves).toBe(2);
+    await manager.makeMove({ roomKey, col: 3 }, next, io);
+    manager.leaveRoom(roomKey, next, io);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('keeps separate deadlines and clears the room on the first missed deadline', () => {
+    const { drop, reconnect, manager, roomKey, seats, io, emit } = start('bingo', 3);
+    drop(0);
+    vi.advanceTimersByTime(12000);
+    drop(1);
+    manager.reconnectRoom(roomKey, 2, socket('invalid'), io, 'invalid');
+    vi.advanceTimersByTime(17000);
+    expect(reconnect(0).waitingForPlayers).toBe(true);
+    vi.advanceTimersByTime(12999);
+    expect(manager.getSocketRoom(seats[2].id)).toBeDefined();
+    vi.advanceTimersByTime(1);
+    expect(emit).toHaveBeenLastCalledWith('player-disconnected', expect.objectContaining({ gameId: 'bingo' }));
+    expect(manager.getSocketRoom(seats[2].id)).toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('cancels pending disconnects immediately on explicit leave', () => {
+    const { drop, leave, manager, seats } = start('word-bomb', 3);
+    drop(0);
+    drop(1);
+    leave(2);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(manager.getSocketRoom(seats[2].id)).toBeUndefined();
+  });
+
+  it('restores only the right hand and keeps the original turn deadline', () => {
+    const { drop, reconnect } = start('blazing-eights');
+    const deadline = Date.now() + 15000;
+    drop(0);
+    drop(1);
+    vi.advanceTimersByTime(14999);
+    const a = reconnect(0).gameState;
+    const b = reconnect(1).gameState;
+    expect(a.turnDeadline).toBe(deadline);
+    expect(a.myHand.length).toBeGreaterThan(0);
+    expect(a.myHand).not.toEqual(b.myHand);
+    for (const state of [a, b]) {
+      expect(state.hands).toBeUndefined();
+      expect(state.drawPile).toBeUndefined();
+    }
+    vi.advanceTimersByTime(1);
+    drop(0);
+    const next = reconnect(0).gameState;
+    expect(next.currentPlayer).toBe(2);
+    expect(next.myHand).toHaveLength(a.myHand.length + 1);
+  });
+
+  it('keeps unrevealed ship coordinates private', async () => {
+    const { manager, roomKey, seats, io, drop, reconnect } = start('battleship');
+    const ships = ['Cruiser', 'Destroyer', 'Patrol Boat'].map((name, row) => ({
+      name, size: row ? 2 : 3, coordinates: row ? [[row, 0], [row, 1]] : [[0, 0], [0, 1], [0, 2]],
+    }));
+    for (const seat of seats) await manager.makeMove({ roomKey, action: 'place-ships', ships }, seat, io);
+    drop(0);
+    drop(1);
+    const a = reconnect(0).gameState;
+    const b = reconnect(1).gameState;
+    expect(a.p1Ships).toEqual(ships);
+    expect(b.p2Ships).toEqual(ships);
+    for (const ship of [...a.p2Ships, ...b.p1Ships]) expect(ship.coordinates).toEqual([]);
+  });
+
+  it('restores drawing strokes and elapsed time, hiding the answer from guessers', async () => {
+    const { manager, roomKey, seats, io, drop, reconnect } = start('pictionary');
+    await manager.makeMove({ roomKey, action: 'choose-word', wordIndex: 0 }, seats[0], io);
+    const stroke = { color: '#000000', width: 4, points: [{ x: 1, y: 2 }, { x: 5, y: 5 }] };
+    manager.updateDrawing(roomKey, seats[0], stroke);
+    drop(0);
+    drop(1);
+    vi.advanceTimersByTime(2000);
+    const drawer = reconnect(0).gameState;
+    const guesser = reconnect(1).gameState;
+    expect(drawer.currentWord).toBeTruthy();
+    expect(guesser.currentWord).not.toBe(drawer.currentWord);
+    expect(guesser.wordChoices).toEqual([]);
+    expect(guesser.wordHistory).toBeUndefined();
+    expect(drawer.timeRemaining).toBe(drawer.timerDuration - 2);
+    manager.restoreDrawing(roomKey, seats[1]);
+    expect(seats[1].emit).toHaveBeenCalledWith('draw-stroke', { stroke });
+    manager.updateDrawing(roomKey, seats[0], null);
+    seats[1].emit.mockClear();
+    manager.restoreDrawing(roomKey, seats[1]);
+    expect(seats[1].emit).not.toHaveBeenCalled();
+    drop(0);
+    vi.advanceTimersByTime(30000);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

@@ -687,7 +687,7 @@ export default defineComponent({
       return !!this.triviaOptions.isGeneratingAi;
     },
     hasAiTriviaQuestions(): boolean {
-      return this.triviaOptions.aiQuestions?.length === 10;
+      return this.triviaOptions.aiQuestionCount === 10;
     },
     isAiQuestionsGeneratedForCurrentTopic(): boolean {
       if (!this.hasAiTriviaQuestions) return false;
@@ -998,7 +998,7 @@ export default defineComponent({
   beforeRouteLeave(to: any, from: any, next: any) {
     // Only tell the server to clear the room if we are NOT navigating to the game itself
     const gamePathPrefix = `/${this.gameId}/game`;
-    if (this.roomKey && !to.path.startsWith(gamePathPrefix)) {
+    if (this.roomKey && to.path !== '/offline' && !to.path.startsWith(gamePathPrefix)) {
       this.socket.emit('leave-room', { roomKey: this.roomKey });
     }
     next();

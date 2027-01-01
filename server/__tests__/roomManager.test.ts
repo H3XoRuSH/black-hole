@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createRoomManager } from '../roomManager.js';
 import * as jigsaw from '../games/jigsaw.js';
 import * as spotIt from '../games/spotIt.js';
+import * as connectFour from '../games/connectFour.js';
 import * as blackHole from '../games/blackHole.js';
 
 describe('roomManager.makeMove turn checking', () => {
@@ -244,6 +245,37 @@ describe('roomManager.makeMove turn checking', () => {
     });
   });
 
+  it('restores the winning Connect Four line and cancels room expiry', async (context) => {
+    vi.useFakeTimers();
+    context.onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const rm = createRoomManager({ 'connect-four': connectFour as any });
+    const host = createMockSocket('host');
+    const guest = createMockSocket('guest');
+    const roomKey = rm.createRoom('connect-four', host);
+    const token = host.emit.mock.calls[0][1].sessionToken;
+    rm.joinRoom(roomKey, 'connect-four', guest, mockIo);
+    rm.toggleReady(roomKey, host, mockIo);
+    rm.toggleReady(roomKey, guest, mockIo);
+    rm.startGame(roomKey, host, mockIo);
+    for (const col of [0, 6, 1, 6, 2, 6, 3]) {
+      await rm.makeMove({ roomKey, col }, col === 6 ? guest : host, mockIo);
+    }
+    rm.handleDisconnect('host', mockIo);
+    vi.advanceTimersByTime(29_999);
+    const returned = createMockSocket('returned');
+    rm.reconnectRoom(roomKey, 1, returned, mockIo, token);
+    expect(returned.emit).toHaveBeenCalledWith('reconnect-success', expect.objectContaining({
+      gameState: expect.objectContaining({
+        lastMove: { row: 5, col: 3 },
+        winningLines: [[0, 1, 2, 3].map((col) => ({ row: 5, col }))],
+      }),
+    }));
+    vi.advanceTimersByTime(30_000);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('restores Black Hole after disconnect and expires an abandoned room', async (context) => {
     vi.useFakeTimers();
     context.onTestFinished(() => {
@@ -265,6 +297,7 @@ describe('roomManager.makeMove turn checking', () => {
     await rm.makeMove({ roomKey, row: 1, col: 1 }, socketP1, mockIo);
     const token = socketP1.emit.mock.calls[0][1].sessionToken;
     const mockIoCustom = {
+      to: mockIo.to,
       in: vi.fn((_room: string) => ({
         emit: vi.fn(),
       })),

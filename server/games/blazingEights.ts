@@ -468,6 +468,7 @@ export const getFilteredState = (
 
   return {
     ...publicState,
+    pendingDrawnCardId: playerNum === gameState.currentPlayer ? gameState.pendingDrawnCardId : null,
     discardPile: recentDiscards,
     myHand: hands?.[playerNum] ? [...hands[playerNum]] : [],
     drawPileCount: drawPile ? drawPile.length : gameState.drawPileCount,

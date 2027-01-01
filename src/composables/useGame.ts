@@ -18,7 +18,7 @@ interface UseGameOptions {
 }
 
 export function useGame(options: UseGameOptions) {
-  const ready = ref(false);
+  const ready = ref(!!options.gameState.value?.players?.find((p: any) => p.player === options.player)?.ready);
   const otherPlayerReady = ref(false);
   const isLeavingDueToDisconnect = ref(false);
   const router = useRouter() as any;
@@ -118,6 +118,7 @@ export function useGame(options: UseGameOptions) {
     });
 
     onBeforeRouteLeave((to: any, from: any, next: any) => {
+      if (to.path === '/offline') isLeavingDueToDisconnect.value = true;
       if (isLeavingDueToDisconnect.value || router.isLeavingDueToDisconnect) {
         next();
         return;

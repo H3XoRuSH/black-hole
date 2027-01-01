@@ -415,6 +415,7 @@ export default defineComponent({
     }
   },
   beforeRouteLeave(to: any, from: any, next: any) {
+    if (to.path === '/offline') this.isLeavingDueToDisconnect = true;
     if (this.isLeavingDueToDisconnect || this.router.isLeavingDueToDisconnect) {
       next();
       return;

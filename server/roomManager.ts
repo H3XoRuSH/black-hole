@@ -1,7 +1,7 @@
 import { explode, warningWindow } from './games/word-bomb.js';
 import { Socket, Server as SocketIOServer } from 'socket.io';
 import { randomUUID } from 'crypto';
-import type { Player, Room, TriviaGameState as TGS, ChatMessage } from '../src/types/shared.js';
+import type { DrawingStroke, Player, Room, TriviaGameState as TGS, ChatMessage } from '../src/types/shared.js';
 import { readFileSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -40,7 +40,9 @@ const generateRoomKey = (): string => {
 export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
   const rooms = new Map<string, Room>();
   const socketRooms = new Map<string, { roomKey: string; playerNumber: number }>();
+  // Key each grace period by the disconnected socket, even if seats swap on replay.
   const disconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const aiTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const bingoIntervals = new Map<string, ReturnType<typeof setInterval>>();
   const triviaTimers = new Map<string, ReturnType<typeof setTimeout>[]>();
   // Keep history across rooms created by the same host without broadcasting it.
@@ -159,7 +161,6 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       timers.forEach(clearTimeout);
       triviaTimers.delete(roomKey);
     }
-    stopPictionaryTimer(roomKey);
   }
 
   function startPictionaryTimer(roomKey: string, room: Room, io: SocketIOServer) {
@@ -175,8 +176,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     const interval = setInterval(() => {
       const currentRoom = rooms.get(roomKey);
       if (!currentRoom || !currentRoom.gameStarted || currentRoom.gameState.winner || currentRoom.gameState.phase !== 'drawing') {
-        clearInterval(interval);
-        pictionaryTimers.delete(roomKey);
+        stopPictionaryTimer(roomKey);
         return;
       }
       const gs = currentRoom.gameState as any;
@@ -189,8 +189,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       broadcastGameState(roomKey, currentRoom, io);
     }, 1000);
     const timer = setTimeout(() => {
-      clearInterval(interval);
-      pictionaryTimers.delete(roomKey);
+      stopPictionaryTimer(roomKey);
       const currentRoom = rooms.get(roomKey);
       if (!currentRoom || !currentRoom.gameStarted) return;
       const gs = currentRoom.gameState as any;
@@ -324,6 +323,21 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     const gs = { ...room.gameState };
     delete gs.moveHistory;
     if (room.gameId === 'word-bomb') delete gs.fuseEndsAt;
+    if (room.gameId === 'bingo') {
+      gs.cards = gs.cards[playerNum] ? { [playerNum]: gs.cards[playerNum] } : {};
+      gs.daubed = gs.daubed[playerNum] ? { [playerNum]: gs.daubed[playerNum] } : {};
+    }
+    if (room.gameId === 'infinite-word-chain') {
+      gs.pairs = gs.pairs.slice(0, gs.currentPairIndex);
+      delete gs.answerWord;
+    }
+    if (room.gameId === 'trivia') {
+      gs.questions = gs.questions.map(({ category, difficulty, question }: TGS['questions'][number]) =>
+        ({ category, difficulty, question })
+      );
+      gs.triviaOptions = { ...gs.triviaOptions, aiQuestionCount: gs.triviaOptions?.aiQuestions?.length };
+      delete gs.triviaOptions.aiQuestions;
+    }
 
     if (Array.isArray(gs.players)) {
       gs.players = gs.players.map((p: any) => {
@@ -339,6 +353,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       return bs.getFilteredState(gs, playerNum);
     }
     if (room.gameId === 'pictionary') {
+      delete gs.wordHistory;
       const isDrawer = gs.currentDrawer === playerNum;
       const isOver = gs.phase === 'reveal' || gs.phase === 'game-over';
       if (!isDrawer && !isOver) {
@@ -379,7 +394,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
   }
 
   function broadcastGameState(roomKey: string, room: Room, io: SocketIOServer) {
-    if (room.gameId === 'battleship' || room.gameId === 'pictionary' || room.gameId === 'blazing-eights') {
+    if (['battleship', 'bingo', 'pictionary', 'blazing-eights'].includes(room.gameId)) {
       room.gameState.players.forEach((p: any) => {
         io.to(p.id).emit('game-state', getFilteredState(room, p.player));
       });
@@ -414,9 +429,12 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     })();
 
     if (isAITurn) {
-      setTimeout(() => {
+      if (aiTimers.has(roomKey)) return;
+      const state = room.gameState;
+      aiTimers.set(roomKey, setTimeout(() => {
+        aiTimers.delete(roomKey);
         const currentRoom = rooms.get(roomKey);
-        if (!currentRoom || !currentRoom.gameStarted || currentRoom.gameState.winner) return;
+        if (currentRoom !== room || currentRoom.gameState !== state || state.winner) return;
 
         const currentAI = currentRoom.gameState.players.find((p: any) => p.isAI);
         if (!currentAI) return;
@@ -444,6 +462,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
 
         gameModule.getAIMove(currentRoom.gameState)
           .then((moveData) => {
+            if (rooms.get(roomKey)?.gameState !== state) return;
             const data = {
               roomKey,
               ...moveData
@@ -459,8 +478,32 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
           .catch((err) => {
             console.error('Error during AI move:', err);
           });
-      }, 600);
+      }, 600));
     }
+  }
+
+  function cancelDisconnect(socketId: string) {
+    clearTimeout(disconnectTimers.get(socketId));
+    disconnectTimers.delete(socketId);
+  }
+
+  function closeRoom(roomKey: string, room: Room) {
+    rooms.delete(roomKey);
+    stopBombTimer(roomKey);
+    stopBingoTimer(roomKey);
+    stopTriviaTimers(roomKey);
+    stopPictionaryTimer(roomKey);
+    stopBlazingEightsTimer(roomKey);
+    clearTimeout(aiTimers.get(roomKey));
+    aiTimers.delete(roomKey);
+    for (const player of room.gameState.players) {
+      cancelDisconnect(player.id);
+      if (socketRooms.get(player.id)?.roomKey === roomKey) socketRooms.delete(player.id);
+    }
+  }
+
+  function waitingForPlayers(room: Room) {
+    return room.gameState.players.some((p: Player) => disconnectTimers.has(p.id));
   }
 
   const manager = {
@@ -642,28 +685,14 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
               gameId: room.gameId,
             });
             socket.leave(roomKey);
-            rooms.delete(roomKey);
-            stopBombTimer(roomKey);
-            stopBingoTimer(roomKey);
-            stopTriviaTimers(roomKey);
-            stopBlazingEightsTimer(roomKey);
-            const timer = disconnectTimers.get(roomKey);
-            if (timer) clearTimeout(timer);
-            disconnectTimers.delete(roomKey);
+            closeRoom(roomKey, room);
           } else {
             if (leavingPlayer.player === 1) {
               socket.to(roomKey).emit('room-closed', {
                 message: 'The host has closed the room.',
               });
               socket.leave(roomKey);
-              rooms.delete(roomKey);
-              stopBombTimer(roomKey);
-              stopBingoTimer(roomKey);
-              stopTriviaTimers(roomKey);
-              stopBlazingEightsTimer(roomKey);
-              const timer = disconnectTimers.get(roomKey);
-              if (timer) clearTimeout(timer);
-              disconnectTimers.delete(roomKey);
+              closeRoom(roomKey, room);
             } else {
               room.gameState.players.splice(playerIndex, 1);
               room.gameState.players.forEach((p: any, idx: number) => {
@@ -687,6 +716,11 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         return;
       }
       const room = rooms.get(roomKey)!;
+      // A rematch may have swapped the absent player's seat after they voted.
+      const returning = room.gameState.players.find((p: Player) =>
+        sessionToken && p.sessionToken === sessionToken && disconnectTimers.has(p.id)
+      );
+      if (returning) playerNumber = returning.player;
       const player = room.gameState.players.find((p: any) => p.player === playerNumber);
       if (!player) {
         socket.emit('reconnect-fail', { message: 'Could not find your player slot.' });
@@ -700,15 +734,17 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         socket.emit('reconnect-fail', { message: 'Authentication failed. Invalid session token.' });
         return;
       }
-      const timer = disconnectTimers.get(roomKey);
-      if (timer && room.gameState.players.every((p: Player) =>
-        p === player || p.isAI || socketRooms.has(p.id)
-      )) {
-        clearTimeout(timer);
-        disconnectTimers.delete(roomKey);
-      }
+      cancelDisconnect(player.id);
       if (player.id && player.id !== socket.id) {
         socketRooms.delete(player.id);
+        if (room.gameId === 'escape-room') {
+          for (const records of [room.gameState.playerNodePaths, room.gameState.playerInventories]) {
+            if (records[player.id]) {
+              records[socket.id] = records[player.id];
+              delete records[player.id];
+            }
+          }
+        }
       }
       player.id = socket.id;
       if (playerNumber === 1 && room.triviaHistory) triviaHistories.set(socket, room.triviaHistory);
@@ -722,11 +758,13 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         gameId: room.gameId,
         gameState: getFilteredState(room, playerNumber),
         gameStarted,
+        waitingForPlayers: waitingForPlayers(room),
         chatMessages: room.chatMessages || [],
         sessionToken: player.sessionToken,
       });
       socket.to(roomKey).emit('player-reconnected', {
-        message: 'Your opponent has reconnected!',
+        message: 'A player has reconnected!',
+        waitingForPlayers: waitingForPlayers(room),
         gameId: room.gameId,
       });
       broadcastGameState(roomKey, room, io);
@@ -741,19 +779,21 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       if (!rooms.has(roomKey)) return;
       const room = rooms.get(roomKey)!;
 
-      if (room.gameStarted && room.gameId === 'black-hole') {
-        // A page reload disconnects the old socket before the session can rejoin.
-        if (!disconnectTimers.has(roomKey)) {
-          disconnectTimers.set(roomKey, setTimeout(() => {
-            disconnectTimers.delete(roomKey);
-            if (rooms.get(roomKey) !== room) return;
-            io.in(roomKey).emit('player-disconnected', {
-              message: 'A player could not reconnect. Returning to lobby.',
-              gameId: room.gameId,
-            });
-            rooms.delete(roomKey);
-          }, 30_000));
-        }
+      if (room.gameStarted && gamesConfig.some((g) => g.id === room.gameId && g.status === 'active')) {
+        // Round clocks keep running while a seat is away.
+        disconnectTimers.set(socketId, setTimeout(() => {
+          if (rooms.get(roomKey) !== room) return;
+          io.in(roomKey).emit('player-disconnected', {
+            message: 'A player could not reconnect. Returning to lobby.',
+            gameId: room.gameId,
+          });
+          closeRoom(roomKey, room);
+        }, 30_000));
+        io.to(roomKey).emit('player-disconnected', {
+          message: 'Waiting for a player to reconnect...',
+          gameId: room.gameId,
+          canReconnect: true,
+        });
         return;
       }
 
@@ -762,21 +802,13 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
           message: 'A player has disconnected. Returning to lobby.',
           gameId: room.gameId,
         });
-        rooms.delete(roomKey);
-        stopBombTimer(roomKey);
-        stopBingoTimer(roomKey);
-        stopTriviaTimers(roomKey);
-        stopBlazingEightsTimer(roomKey);
+        closeRoom(roomKey, room);
       } else {
         if (playerNumber === 1) {
           io.in(roomKey).emit('room-closed', {
             message: 'The host has disconnected.',
           });
-          rooms.delete(roomKey);
-          stopBombTimer(roomKey);
-          stopBingoTimer(roomKey);
-          stopTriviaTimers(roomKey);
-          stopBlazingEightsTimer(roomKey);
+          closeRoom(roomKey, room);
         } else {
           const idx = room.gameState.players.findIndex((p: any) => p.player === playerNumber);
           if (idx !== -1) {
@@ -815,7 +847,9 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
           ? room.gameState.board?.[data.fromRow]?.[data.fromCol]
           : undefined;
 
+        const state = room.gameState;
         const success = await game.makeMove(room, socket, data);
+        if (rooms.get(roomKey) !== room || room.gameState !== state) return;
         if (success) {
           if (!room.gameState.moveHistory) {
             room.gameState.moveHistory = [];
@@ -853,6 +887,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
           }
 
           if (room.gameId === 'pictionary') {
+            if (room.gameState.phase === 'choosing') room.drawing = undefined;
             if (room.gameState.phase !== 'drawing') {
               stopPictionaryTimer(roomKey);
             }
@@ -874,7 +909,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
           }
 
           if (room.gameId === 'pictionary') {
-            if (room.gameState.phase === 'drawing' && room.gameState.drawerReady) {
+            if (room.gameState.phase === 'drawing' && room.gameState.drawerReady && !pictionaryTimers.has(roomKey)) {
               startPictionaryTimer(roomKey, room, io);
             }
           }
@@ -1046,12 +1081,15 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
             if (p1 && p2) {
               p1.player = 2;
               p2.player = 1;
-              socketRooms.set(p1.id, { roomKey, playerNumber: 2 });
-              socketRooms.set(p2.id, { roomKey, playerNumber: 1 });
+              for (const p of [p1, p2]) {
+                if (socketRooms.has(p.id)) socketRooms.set(p.id, { roomKey, playerNumber: p.player });
+              }
               io.to(p1.id).emit('player-role', { player: 2 });
               io.to(p2.id).emit('player-role', { player: 1 });
             }
           }
+          clearTimeout(aiTimers.get(roomKey));
+          aiTimers.delete(roomKey);
           const prevGridSize = room.gameId === 'jigsaw' ? room.gameState.gridSize : undefined;
           const prevBlazingTimer = room.gameId === 'blazing-eights' ? room.gameState.turnTimerSeconds : undefined;
           room.gameState = room.gameId === 'blazing-eights'
@@ -1062,6 +1100,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
             const jigsawMod = gamesRegistry['jigsaw'] as any;
             if (jigsawMod?.setGridSize) jigsawMod.setGridSize(room, prevGridSize);
           }
+          room.drawing = undefined;
           room.gameState.moveHistory = [];
           room.recap = undefined;
           if (room.recapConversations) room.recapConversations.clear();
@@ -1388,6 +1427,40 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       if (!rooms.has(roomKey)) return;
       const room = rooms.get(roomKey)!;
       socket.emit('chat-history', room.chatMessages || []);
+    },
+
+    updateDrawing(roomKey: string, socket: Socket, stroke: DrawingStroke | null) {
+      const room = rooms.get(roomKey);
+      if (room?.gameId !== 'pictionary' || room.gameState.phase !== 'drawing') return;
+      const seat = socketRooms.get(socket.id);
+      if (seat?.roomKey !== roomKey || seat.playerNumber !== room.gameState.currentDrawer) return;
+      if (stroke === null) {
+        room.drawing = undefined;
+        socket.to(roomKey).emit('clear-canvas');
+        return;
+      }
+      if (!stroke || typeof stroke !== 'object') return;
+      const snapshot = 'action' in stroke;
+      if (snapshot) {
+        if (stroke.action !== 'fill' || typeof stroke.image !== 'string' || !stroke.image.startsWith('data:image/png;base64,')) return;
+      } else if (!Array.isArray(stroke.points) || !stroke.points.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
+        || !Number.isFinite(stroke.width) || typeof stroke.color !== 'string') return;
+
+      // Undo and fill already send a full PNG, so only retain strokes since that image.
+      const drawing = snapshot || !room.drawing ? { strokes: [], bytes: 0 } : room.drawing;
+      const bytes = Buffer.byteLength(JSON.stringify(stroke));
+      if (drawing.bytes + bytes > 4 * 1024 * 1024) return;
+      drawing.bytes += bytes;
+      drawing.strokes.push(stroke);
+      room.drawing = drawing;
+      socket.to(roomKey).emit('draw-stroke', { stroke });
+    },
+
+    restoreDrawing(roomKey: string, socket: Socket) {
+      const room = rooms.get(roomKey);
+      if (!room?.drawing || socketRooms.get(socket.id)?.roomKey !== roomKey) return;
+      socket.emit('clear-canvas');
+      for (const stroke of room.drawing.strokes) socket.emit('draw-stroke', { stroke });
     },
 
     getSocketRoom(socketId: string) {

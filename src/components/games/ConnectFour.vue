@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="isValidGame"
-    class="flex-grow flex flex-col items-center justify-start sm:justify-between min-h-full p-2 sm:p-6 md:p-8 pb-16 sm:pb-6 pb-safe select-none"
+    class="flex-grow flex flex-col items-center justify-start sm:justify-between min-h-full p-2 sm:px-6 pb-safe select-none"
   >
     <!-- Game Header -->
     <GameHeader
@@ -16,65 +16,50 @@
       :room-key="roomKey"
     />
 
-    <!-- Connect Four Board -->
-    <div class="flex-grow flex items-center justify-center py-2 sm:py-4 w-full">
-      <!-- Grid wrapper with neo-brutalist container -->
+    <div class="flex-grow flex items-center justify-center py-2 w-full">
       <div
-        class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm sm:neo-shadow p-2 sm:p-4 rounded-none w-full max-w-[min(calc(100vw-1.5rem),calc(100dvh-250px),480px)]"
+        role="group"
+        aria-label="Connect Four board"
+        class="board grid grid-cols-7 bg-white dark:bg-neo-card-bg neo-border neo-shadow-sm sm:neo-shadow p-1 sm:p-2 w-full"
+        :class="{ finished: gameOver }"
       >
-        <!-- Column Drop Indicators (Aligned 1-to-1 with grid columns) -->
-        <div class="grid grid-cols-7 gap-1 sm:gap-3 mb-1 sm:mb-2">
-          <button
-            v-for="colIndex in 7"
-            :key="`drop-col-${colIndex - 1}`"
-            type="button"
-            @click="makeMove(colIndex - 1)"
-            :disabled="!canPlayColumn(colIndex - 1)"
-            class="w-full h-10 sm:h-9 flex items-center justify-center transition-transform cursor-pointer disabled:cursor-not-allowed touch-manipulation"
-            :class="canPlayColumn(colIndex - 1) ? '[@media(hover:hover)]:hover:scale-110 active:scale-95' : ''"
-            :aria-label="`Drop disc in column ${colIndex}`"
+        <button
+          v-for="(landing, col) in landingRows"
+          :key="col"
+          type="button"
+          class="column flex flex-col items-center gap-1 sm:gap-2 p-0.5 sm:p-1 touch-manipulation enabled:cursor-pointer disabled:cursor-not-allowed"
+          :disabled="!canPlay || landing < 0"
+          :aria-label="columnLabel(col, landing)"
+          @click="makeMove(col)"
+        >
+          <span v-if="!gameOver" class="h-7 sm:h-9 grid place-items-center font-black text-lg" aria-hidden="true">
+            <span v-if="landing < 0">×</span>
+            <svg v-else viewBox="0 0 24 24" class="size-6" :class="canPlay ? discColor(player) : 'opacity-25'" fill="none" stroke="currentColor" stroke-width="3">
+              <path d="M12 3v17M4 12l8 8 8-8" />
+            </svg>
+          </span>
+          <span
+            v-for="(row, r) in gameState.board"
+            :key="r"
+            class="slot w-full aspect-square rounded-full relative bg-neo-bg neo-border-2 grid place-items-center"
+            :class="{ winning: !dropping && winningCells.has(r * 7 + col) }"
           >
-            <div
-              v-if="canPlayColumn(colIndex - 1)"
-              class="w-6 h-6 sm:w-7 sm:h-7 rounded-full neo-border-2 motion-safe:animate-bounce opacity-80"
-              :class="player === 1 ? 'bg-blue-500' : 'bg-rose-500'"
-            ></div>
-            <div
-              v-else
-              class="w-4 h-4 sm:w-5 sm:h-5 rounded-full border border-neo-border/20 bg-neo-bg/40"
-            ></div>
-          </button>
-        </div>
-
-        <!-- Columns Grid -->
-        <div class="grid grid-cols-7 gap-1 sm:gap-3">
-          <div
-            v-for="colIndex in 7"
-            :key="`col-${colIndex - 1}`"
-            class="flex flex-col space-y-1 sm:space-y-2.5 cursor-pointer group rounded-none p-0.5 sm:p-1 [@media(hover:hover)]:hover:bg-neo-secondary/20 dark:[@media(hover:hover)]:hover:bg-neo-secondary/10 active:bg-neo-secondary/30 transition-colors duration-100 relative touch-manipulation"
-            @click="makeMove(colIndex - 1)"
-          >
-            <!-- Vertical grid slots in column -->
-            <div
-              v-for="rowIndex in 6"
-              :key="`cell-${rowIndex - 1}-${colIndex - 1}`"
-              class="aspect-square rounded-full flex items-center justify-center relative bg-neo-bg neo-border-2"
-            >
-              <!-- Placed Disc -->
-              <div
-                v-if="gameState.board[rowIndex - 1][colIndex - 1]"
-                class="w-[92%] h-[92%] rounded-full z-10"
-                :class="[getDiscClass(rowIndex - 1, colIndex - 1), lastMoveClass(rowIndex - 1, colIndex - 1), { 'animate-disc-drop': gameState.lastMove?.row === rowIndex - 1 && gameState.lastMove?.col === colIndex - 1 }]"
-              >
-              </div>
-            </div>
-          </div>
-        </div>
+            <span
+              v-if="row[col]"
+              class="disc"
+              :class="[discColor(row[col]), { newest: isLast(r, col), dropping: dropping && isLast(r, col) }]"
+              :style="{ '--steps': r + 1 }"
+              @animationend="settle"
+              @animationcancel="settle"
+            ></span>
+            <span v-else-if="canPlay && r === landing" class="disc preview" :class="discColor(player)"></span>
+          </span>
+        </button>
       </div>
     </div>
 
     <!-- Footer Controls -->
-    <div v-if="gameOver" class="w-full max-w-lg flex flex-col items-center justify-center py-2 sm:py-4 animate-slide-up">
+    <div v-if="gameOver" class="w-full max-w-lg flex flex-col items-center justify-center pt-2 pb-8 motion-safe:animate-slide-up">
       <button
         @click="newGame"
         :disabled="ready"
@@ -93,7 +78,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, PropType, ref, watch } from 'vue';
+import { defineComponent, PropType, onBeforeUnmount, ref, watch } from 'vue';
 import { Socket } from 'socket.io-client';
 import GameHeader from '../layout/GameHeader.vue';
 import WaitingIndicator from '../ui/WaitingIndicator.vue';
@@ -137,6 +122,7 @@ export default defineComponent({
         totalMoves: 0,
         players: [],
         winner: '',
+        winningLines: [],
       }
     );
 
@@ -150,72 +136,130 @@ export default defineComponent({
     });
 
     const confetti = useConfetti();
+    const dropping = ref(false);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-    watch(() => gameState.value?.winner, (newVal, oldVal) => {
-      if (newVal && !oldVal) {
-        setTimeout(() => confetti.fire(), 300);
-      }
-    });
+    function restore({ gameState: restored }: { gameState: GameState }) {
+      gameState.value = restored;
+      dropping.value = false;
+      game.ready.value = !!restored.players.find((p) => p.player === props.player)?.ready;
+    }
+    props.socket.on('reconnect-success', restore);
+    onBeforeUnmount(() => props.socket.off('reconnect-success', restore));
 
-    return { ...game, gameState, confetti };
-  },
-  data() {
-    return {};
+    // Only animate a new move, never the snapshot received on mount or reconnect.
+    watch(() => gameState.value.totalMoves, (moves, previous) => {
+      dropping.value = moves === previous + 1 && !!gameState.value.lastMove && !reducedMotion.matches;
+    }, { flush: 'sync' });
+
+    function settle(event: AnimationEvent) {
+      if (!(event.target as HTMLElement).classList.contains('dropping')) return;
+      dropping.value = false;
+      if (gameState.value.winningLines?.length && !reducedMotion.matches) confetti.fire();
+    }
+
+    return { ...game, gameState, dropping, settle };
   },
   computed: {
     isValidGame() {
-      return (
-        this.roomKey
-        && this.player
-        && this.gameState.players
-        && this.gameState.players.length >= 1
-      );
+      return !!(this.roomKey && this.player && this.gameState.players?.length);
     },
     gameOver() {
       return !!this.gameState.winner;
     },
-    winnerTextClass() {
-      if (!this.gameState.winner) return '';
-      if (this.gameState.winner.includes('Tie')) return 'text-gray-600';
-      const me = this.gameState.players.find((p: any) => p.player === this.player);
-      if (me && me.name && this.gameState.winner.toLowerCase().includes(me.name.toLowerCase())) {
-        return 'text-green-600';
-      }
-      if (this.gameState.winner.includes(`Player ${this.player}`))
-        return 'text-green-600';
-      return 'text-red-600';
+    canPlay() {
+      return !this.gameOver && this.player === this.gameState.currentPlayer && this.gameState.players.length === 2;
+    },
+    landingRows() {
+      const { board } = this.gameState;
+      return board[0].map((_, col) => board.findIndex((row) => row[col] !== null))
+        .map((first) => first === -1 ? board.length - 1 : first - 1);
+    },
+    winningCells() {
+      return new Set((this.gameState.winningLines ?? []).flat().map(({ row, col }) => row * 7 + col));
     },
   },
   methods: {
-    canPlayColumn(colIndex: number) {
-      if (
-        this.gameOver
-        || this.player !== this.gameState.currentPlayer
-        || this.gameState.players.length < 2
-      ) {
-        return false;
-      }
-      return this.gameState.board && this.gameState.board[0][colIndex] === null;
+    columnLabel(col: number, landing: number) {
+      const action = landing < 0 ? 'full' : `drop to row ${landing + 1}`;
+      const discs = this.gameState.board.map((row) => row[col]).filter(Boolean);
+      return `Column ${col + 1}, ${action}. Players from bottom up: ${discs.reverse().join(', ') || 'empty'}`;
     },
-    makeMove(colIndex: number) {
-      if (!this.canPlayColumn(colIndex)) return;
-      this.socket.emit('make-move', { roomKey: this.roomKey, col: colIndex });
+    makeMove(col: number) {
+      if (!this.canPlay || this.landingRows[col] < 0) return;
+      this.socket.emit('make-move', { roomKey: this.roomKey, col });
     },
-    getDiscClass(row: number, col: number) {
-      if (!this.gameState.board) return '';
-      const disc = this.gameState.board[row][col];
-      if (disc === 1)
-        return 'bg-blue-500 dark:bg-blue-600 neo-border-2';
-      if (disc === 2)
-        return 'bg-rose-500 dark:bg-rose-600 neo-border-2';
-      return '';
+    discColor(player: number | null) {
+      return player === 1 ? 'text-blue-500 dark:text-blue-400' : 'text-rose-500 dark:text-rose-400';
     },
-    lastMoveClass(row: number, col: number) {
-      if (!this.gameState.lastMove) return '';
-      return this.gameState.lastMove.row === row && this.gameState.lastMove.col === col
-        ? 'ring-4 ring-yellow-400 dark:ring-yellow-300 ring-offset-2 dark:ring-offset-neo-card-bg z-20'
-        : '';
+    isLast(row: number, col: number) {
+      const move = this.gameState.lastMove;
+      return move?.row === row && move.col === col;
     },
   },
 });
 </script>
+
+<style scoped>
+.board {
+  max-width: clamp(300px, 100dvh - 270px, 480px);
+}
+.board.finished {
+  max-width: clamp(300px, 100dvh - 370px, 480px);
+}
+.column:focus-visible {
+  outline: 2px solid currentColor;
+}
+.disc {
+  display: grid;
+  place-items: center;
+  width: 92%;
+  height: 92%;
+  border-radius: 50%;
+  background: currentColor;
+}
+.preview {
+  visibility: hidden;
+  opacity: .45;
+  border: 2px dashed var(--color-neo-text);
+}
+.column:focus-visible .preview {
+  visibility: visible;
+}
+@media (hover: hover) {
+  .column:hover .preview {
+    visibility: visible;
+  }
+  .column:enabled:hover {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+}
+.newest::after {
+  content: '';
+  width: 38%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #facc15;
+  border: 2px solid #171717;
+}
+.winning {
+  background: #facc15;
+  outline: 2px solid #facc15;
+}
+.winning .disc {
+  box-shadow: inset 0 0 0 3px #171717;
+}
+.dropping {
+  z-index: 1;
+  animation: drop .32s ease-in;
+}
+@keyframes drop {
+  from { transform: translateY(calc(-120% * var(--steps))); }
+  85% { transform: translateY(0); }
+  93% { transform: translateY(-7%); }
+  to { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dropping { animation: none; }
+}
+</style>

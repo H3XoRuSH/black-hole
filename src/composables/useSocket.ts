@@ -89,7 +89,6 @@ export function useSocket(router: any) {
     }, 2000);
 
     socket.value.on('connect', () => {
-      isInitialLoading.value = false;
       if (offlineTimeout) {
         clearTimeout(offlineTimeout);
       }
@@ -99,12 +98,15 @@ export function useSocket(router: any) {
       if (saved) {
         try {
           const { roomKey: savedKey, player: savedPlayer, sessionToken } = JSON.parse(saved);
+          if (typeof savedKey !== 'string') throw new Error('Invalid saved room');
+          // Mount the game only once its saved seat and room state are available.
           socket.value?.emit('reconnect-room', { roomKey: savedKey, playerNumber: savedPlayer, sessionToken });
+          return;
         } catch {
           clearRoomData();
         }
-        return;
       }
+      isInitialLoading.value = false;
 
       if (router.currentRoute.value.path === '/offline') {
         const { showToast } = useToast();
@@ -134,7 +136,7 @@ export function useSocket(router: any) {
 
     socket.value.on('disconnect', (reason) => {
       console.log('Socket disconnected:', reason);
-      if (reason === 'io server disconnect' || reason === 'transport close' || reason === 'transport error') {
+      if (reason === 'io server disconnect' || reason === 'transport close' || reason === 'transport error' || reason === 'ping timeout') {
         connectionStatus.value = 'offline';
         if (!isMenuRoute() && router.currentRoute.value.path !== '/offline') {
           const { showToast } = useToast();
@@ -170,18 +172,20 @@ export function useSocket(router: any) {
       router.push(`/${gameId.value}/game/${rk}`);
     });
 
-    socket.value.on('reconnect-success', ({ roomKey: rk, player: p, gameId: gId, gameState: gs, gameStarted, sessionToken }: any) => {
+    socket.value.on('reconnect-success', ({ roomKey: rk, player: p, gameId: gId, gameState: gs, gameStarted, sessionToken, waitingForPlayers }: any) => {
+      isInitialLoading.value = false;
       roomKey.value = rk;
       player.value = p;
       gameId.value = gId || 'black-hole';
       gameState.value = gs;
-      connectionStatus.value = '';
+      connectionStatus.value = waitingForPlayers ? 'Waiting for a player to reconnect...' : '';
       saveRoomData(rk, p, gameId.value, sessionToken);
       const route = gameStarted ? `/${gameId.value}/game/${rk}` : `/${gameId.value}/lobby`;
       router.push(route);
     });
 
     socket.value.on('reconnect-fail', ({ message }: { message: string }) => {
+      isInitialLoading.value = false;
       clearRoomData();
       connectionStatus.value = message;
       roomKey.value = '';
@@ -219,8 +223,8 @@ export function useSocket(router: any) {
       });
     });
 
-    socket.value.on('player-reconnected', () => {
-      connectionStatus.value = '';
+    socket.value.on('player-reconnected', ({ waitingForPlayers }) => {
+      if (!waitingForPlayers) connectionStatus.value = '';
     });
 
     socket.value.on('game-state', (gs: any) => {

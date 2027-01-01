@@ -65,7 +65,9 @@ describe('AI trivia deck size', () => {
     vi.mocked(callDeepSeek).mockResolvedValue(JSON.stringify([...first, ...second]));
     await manager.newGame(roomKey, socket, io);
     expect(state().phase).toBe('question-intro');
-    expect(state().questions).toMatchObject(second);
+    expect(state().questions.map((q: { question: string }) => q.question)).toEqual(second.map((q) => q.question));
+    expect(state().questions[0]).not.toHaveProperty('correctAnswer');
+    expect(state().triviaOptions).not.toHaveProperty('aiQuestions');
     expect(state().scores[1]).toBe(0);
     manager.leaveRoom(roomKey, socket, io);
     const newRoom = manager.createRoom('trivia', socket);

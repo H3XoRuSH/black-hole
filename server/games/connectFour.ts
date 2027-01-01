@@ -1,83 +1,33 @@
-import type { Player, Room } from '../../src/types/shared.js';
+import type { ConnectFourCell, ConnectFourGameState, Player, Room } from '../../src/types/shared.js';
 
-export interface ConnectFourGameState {
-  board: (number | null)[][];
-  currentPlayer: number;
-  totalMoves: number;
-  winner: string;
-  players: Player[];
-  lastMove?: { row: number; col: number };
+export type { ConnectFourGameState } from '../../src/types/shared.js';
+
+const axes = [[0, 1], [1, 0], [1, 1], [1, -1]];
+
+export function winningLinesThrough(board: ConnectFourGameState['board'], move: ConnectFourCell) {
+  const player = board[move.row][move.col];
+  const lines: ConnectFourCell[][] = [];
+  if (!player) return lines;
+
+  for (const [dr, dc] of axes) {
+    const line = [move];
+    for (const direction of [-1, 1]) {
+      let { row, col } = move;
+      while (true) {
+        row += direction * dr;
+        col += direction * dc;
+        if (board[row]?.[col] !== player) break;
+        if (direction < 0) line.unshift({ row, col });
+        else line.push({ row, col });
+      }
+    }
+    if (line.length >= 4) lines.push(line);
+  }
+  return lines;
 }
 
-export const checkConnectFourWinner = (board: (number | null)[][]): number => {
-  const rows = 6;
-  const cols = 7;
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols - 3; c++) {
-      const p = board[r][c];
-      if (
-        p
-        && p === board[r][c + 1]
-        && p === board[r][c + 2]
-        && p === board[r][c + 3]
-      ) {
-        return p;
-      }
-    }
-  }
-  for (let r = 0; r < rows - 3; r++) {
-    for (let c = 0; c < cols; c++) {
-      const p = board[r][c];
-      if (
-        p
-        && p === board[r + 1][c]
-        && p === board[r + 2][c]
-        && p === board[r + 3][c]
-      ) {
-        return p;
-      }
-    }
-  }
-  for (let r = 3; r < rows; r++) {
-    for (let c = 0; c < cols - 3; c++) {
-      const p = board[r][c];
-      if (
-        p
-        && p === board[r - 1][c + 1]
-        && p === board[r - 2][c + 2]
-        && p === board[r - 3][c + 3]
-      ) {
-        return p;
-      }
-    }
-  }
-  for (let r = 0; r < rows - 3; r++) {
-    for (let c = 0; c < cols - 3; c++) {
-      const p = board[r][c];
-      if (
-        p
-        && p === board[r + 1][c + 1]
-        && p === board[r + 2][c + 2]
-        && p === board[r + 3][c + 3]
-      ) {
-        return p;
-      }
-    }
-  }
-  return 0;
-};
-
-export const createInitialState = (playerId: string): ConnectFourGameState => {
-  return {
-    board: Array(6)
-      .fill(null)
-      .map(() => Array(7).fill(null)),
-    currentPlayer: 1,
-    totalMoves: 0,
-    winner: '',
-    players: [{ id: playerId, player: 1, ready: false }],
-  };
-};
+export const createInitialState = (playerId: string): ConnectFourGameState =>
+  resetState([{ id: playerId, player: 1, ready: false }]);
 
 export const resetState = (players: Player[]): ConnectFourGameState => {
   return {
@@ -87,6 +37,7 @@ export const resetState = (players: Player[]): ConnectFourGameState => {
     currentPlayer: 1,
     totalMoves: 0,
     winner: '',
+    winningLines: [],
     players: players.map((p) => ({ ...p, ready: false })),
   };
 };
@@ -98,17 +49,11 @@ export const makeMove = (
 ): boolean => {
   const { col } = data;
   const gameState = room.gameState as ConnectFourGameState;
-  if (col < 0 || col > 6 || gameState.winner) {
+  if (!Number.isInteger(col) || col < 0 || col > 6 || gameState.winner) {
     socket.emit('invalid-move', { message: 'Invalid move or game is over.' });
     return false;
   }
-  let rowToPlace = -1;
-  for (let r = 5; r >= 0; r--) {
-    if (gameState.board[r][col] === null) {
-      rowToPlace = r;
-      break;
-    }
-  }
+  const rowToPlace = getLowestEmptyRow(gameState.board, col);
   if (rowToPlace === -1) {
     socket.emit('invalid-move', { message: 'Column is full.' });
     return false;
@@ -117,8 +62,9 @@ export const makeMove = (
   gameState.lastMove = { row: rowToPlace, col };
   gameState.totalMoves++;
 
-  const winnerPlayer = checkConnectFourWinner(gameState.board);
-  if (winnerPlayer) {
+  gameState.winningLines = winningLinesThrough(gameState.board, gameState.lastMove);
+  if (gameState.winningLines.length) {
+    const winnerPlayer = gameState.currentPlayer;
     const winnerName = gameState.players.find((p) => p.player === winnerPlayer)?.name || `Player ${winnerPlayer}`;
     gameState.winner = `${winnerName} wins!`;
   } else if (gameState.totalMoves >= 42) {
@@ -172,26 +118,26 @@ export class ConnectFourComputer {
   }
 
   private static getStaticHeuristicMove(gameState: ConnectFourGameState): number {
-    const board = gameState.board;
+    const board = gameState.board.map((row) => [...row]);
     const cols = 7;
 
     const checkWin = (r: number, c: number, p: number): boolean => {
       board[r][c] = p;
-      const isWin = this.checkWinInline(board, p);
+      const isWin = checkWinSimple(board, p);
       board[r][c] = null;
       return isWin;
     };
 
-    // Check if AI (player 2) can win
+    // Seats swap on rematch. Take a win before blocking the other seat.
+    const ai = gameState.currentPlayer;
     for (let c = 0; c < cols; c++) {
       const r = getLowestEmptyRow(board, c);
-      if (r !== -1 && checkWin(r, c, 2)) return c;
+      if (r !== -1 && checkWin(r, c, ai)) return c;
     }
 
-    // Check if Player 1 can win, block them
     for (let c = 0; c < cols; c++) {
       const r = getLowestEmptyRow(board, c);
-      if (r !== -1 && checkWin(r, c, 1)) return c;
+      if (r !== -1 && checkWin(r, c, 3 - ai)) return c;
     }
 
     const pref = [3, 2, 4, 1, 5, 0, 6];
@@ -200,32 +146,6 @@ export class ConnectFourComputer {
     }
 
     return 0;
-  }
-
-  private static checkWinInline(board: (number | null)[][], p: number): boolean {
-    const rows = 6;
-    const cols = 7;
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols - 3; c++) {
-        if (board[r][c] === p && board[r][c + 1] === p && board[r][c + 2] === p && board[r][c + 3] === p) return true;
-      }
-    }
-    for (let r = 0; r < rows - 3; r++) {
-      for (let c = 0; c < cols; c++) {
-        if (board[r][c] === p && board[r + 1][c] === p && board[r + 2][c] === p && board[r + 3][c] === p) return true;
-      }
-    }
-    for (let r = 3; r < rows; r++) {
-      for (let c = 0; c < cols - 3; c++) {
-        if (board[r][c] === p && board[r - 1][c + 1] === p && board[r - 2][c + 2] === p && board[r - 3][c + 3] === p) return true;
-      }
-    }
-    for (let r = 0; r < rows - 3; r++) {
-      for (let c = 0; c < cols - 3; c++) {
-        if (board[r][c] === p && board[r + 1][c + 1] === p && board[r + 2][c + 2] === p && board[r + 3][c + 3] === p) return true;
-      }
-    }
-    return false;
   }
 
   private static getBestMoveUsingMinimax(gameState: ConnectFourGameState, depth: number): number {

@@ -316,16 +316,15 @@ io.on('connection', (socket: Socket) => {
 
   socket.on('draw-stroke', ({ roomKey, stroke }: { roomKey: string; stroke: any }) => {
     if (typeof roomKey !== 'string' || !stroke) return;
-    const roomInfo = rooms.getSocketRoom(socket.id);
-    if (!roomInfo || roomInfo.roomKey !== roomKey) return;
-    socket.to(roomKey).emit('draw-stroke', { stroke });
+    rooms.updateDrawing(roomKey, socket, stroke);
   });
 
   socket.on('clear-canvas', ({ roomKey }: { roomKey: string }) => {
-    if (typeof roomKey !== 'string') return;
-    const roomInfo = rooms.getSocketRoom(socket.id);
-    if (!roomInfo || roomInfo.roomKey !== roomKey) return;
-    socket.to(roomKey).emit('clear-canvas');
+    rooms.updateDrawing(roomKey, socket, null);
+  });
+
+  socket.on('get-canvas', ({ roomKey }: { roomKey: string }) => {
+    rooms.restoreDrawing(roomKey, socket);
   });
 
   socket.on('report-bug', async (data) => {

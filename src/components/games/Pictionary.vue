@@ -121,7 +121,7 @@
           <div class="bg-white dark:bg-neo-card-bg text-neo-text neo-border-2 rounded-none px-4 py-2 text-center">
             <span class="text-xs text-neo-accent font-black uppercase tracking-wider">{{ amDrawer ? 'Your Word' : 'Word' }}</span>
             <p class="text-xl font-mono font-black mt-0.5 flex flex-wrap justify-center gap-x-0.5">
-              <span v-for="(ch, i) in (amDrawer ? secretWord : gameState.currentWord)" :key="i" :class="ch === ' ' ? 'w-3' : ''">{{ ch }}</span>
+              <span v-for="(ch, i) in gameState.currentWord" :key="i" :class="ch === ' ' ? 'w-3' : ''">{{ ch }}</span>
             </p>
           </div>
         </div>
@@ -410,7 +410,6 @@ export default defineComponent({
 
     const canvasRef = ref<HTMLCanvasElement | null>(null);
     const userGuess = ref('');
-    const secretWord = ref('');
     const isDrawing = ref(false);
     const colorPickerOpen = ref(false);
     const eraserMode = ref(false);
@@ -431,7 +430,7 @@ export default defineComponent({
 
     let drawStrokeHandler: any = null;
     let clearCanvasHandler: any = null;
-    let wordAssignedHandler: any = null;
+    let pendingImage: HTMLImageElement | null = null;
 
     const getCtx = () => {
       const canvas = canvasRef.value;
@@ -722,21 +721,13 @@ export default defineComponent({
 
     watch(() => gameState.value.currentDrawer, (drawer) => {
       amDrawer.value = drawer === props.player;
-      if (!amDrawer.value) {
-        secretWord.value = '';
-      }
     }, { immediate: true });
 
     watch(() => gameState.value.phase, (phase) => {
-      if (phase === 'reveal' || phase === 'choosing') {
-        const stillDrawer = gameState.value.currentDrawer === props.player;
-        if (!stillDrawer) {
-          secretWord.value = '';
-        }
-      }
       colorPickerOpen.value = false;
       confirmClear.value = false;
       if (phase === 'choosing') {
+        pendingImage = null;
         recentColors.value = [];
         canvasHistory.value = [];
         eraserMode.value = false;
@@ -785,12 +776,19 @@ export default defineComponent({
       drawStrokeHandler = (data: { stroke: { points?: { x: number; y: number }[]; color?: string; width?: number; action?: string; image?: string } }) => {
         if (data.stroke.action === 'fill' && data.stroke.image) {
           const img = new Image();
+          pendingImage = img;
           img.onload = () => {
+            if (pendingImage !== img) return;
+            pendingImage = null;
             const ctx2 = getCtx();
             const canvas2 = canvasRef.value;
             if (!ctx2 || !canvas2) return;
+            ctx2.save();
+            ctx2.globalCompositeOperation = 'destination-over';
             ctx2.drawImage(img, 0, 0);
+            ctx2.restore();
           };
+          getCtx()?.clearRect(0, 0, canvasRef.value!.width, canvasRef.value!.height);
           img.src = data.stroke.image;
           return;
         }
@@ -800,6 +798,7 @@ export default defineComponent({
       };
 
       clearCanvasHandler = () => {
+        pendingImage = null;
         const ctx = getCtx();
         const canvas = canvasRef.value;
         if (!ctx || !canvas) return;
@@ -807,13 +806,11 @@ export default defineComponent({
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       };
 
-      wordAssignedHandler = (data: { word: string }) => {
-        secretWord.value = data.word;
-      };
-
       props.socket?.on('draw-stroke', drawStrokeHandler);
       props.socket?.on('clear-canvas', clearCanvasHandler);
-      props.socket?.on('word-assigned', wordAssignedHandler);
+      if (gameState.value.phase === 'drawing' || gameState.value.phase === 'reveal') {
+        props.socket?.emit('get-canvas', { roomKey: props.roomKey });
+      }
     });
 
     onBeforeUnmount(() => {
@@ -821,7 +818,7 @@ export default defineComponent({
       if (colorRecentTimer) clearTimeout(colorRecentTimer);
       if (drawStrokeHandler) props.socket?.off('draw-stroke', drawStrokeHandler);
       if (clearCanvasHandler) props.socket?.off('clear-canvas', clearCanvasHandler);
-      if (wordAssignedHandler) props.socket?.off('word-assigned', wordAssignedHandler);
+      pendingImage = null;
     });
 
     return {
@@ -833,7 +830,6 @@ export default defineComponent({
       closeHowToPlay,
       canvasRef,
       userGuess,
-      secretWord,
       selectedColor,
       selectedSize,
       colorPickerOpen,

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import {
-  checkConnectFourWinner,
   createInitialState,
   resetState,
   makeMove,
@@ -18,6 +17,7 @@ const stateWithPlayers = (overrides: Partial<ConnectFourGameState> = {}): Connec
   currentPlayer: 1,
   totalMoves: 0,
   winner: '',
+  winningLines: [],
   players: [
     { id: 'p1', player: 1, ready: false, name: 'Alice' },
     { id: 'p2', player: 2, ready: false, name: 'Bob', isAI: true, difficulty: 'hard' },
@@ -25,51 +25,32 @@ const stateWithPlayers = (overrides: Partial<ConnectFourGameState> = {}): Connec
   ...overrides,
 });
 
-describe('checkConnectFourWinner', () => {
-  it('detects a horizontal win for player 2', () => {
-    const board = emptyBoard();
-    for (let c = 0; c < 4; c++) board[5][c] = 2;
-    expect(checkConnectFourWinner(board)).toBe(2);
-  });
-
-  it('detects a vertical win for player 1', () => {
-    const board = emptyBoard();
-    for (let r = 2; r < 6; r++) board[r][0] = 1;
-    expect(checkConnectFourWinner(board)).toBe(1);
-  });
-
-  it('detects a diagonal (up-right) win', () => {
-    const board = emptyBoard();
-    board[5][0] = 1;
-    board[4][1] = 1;
-    board[3][2] = 1;
-    board[2][3] = 1;
-    expect(checkConnectFourWinner(board)).toBe(1);
-  });
-
-  it('detects a diagonal (down-right) win', () => {
-    const board = emptyBoard();
-    board[0][0] = 2;
-    board[1][1] = 2;
-    board[2][2] = 2;
-    board[3][3] = 2;
-    expect(checkConnectFourWinner(board)).toBe(2);
-  });
-
-  it('returns 0 for a board with no winner', () => {
-    const board = emptyBoard();
-    board[0][0] = 1;
-    board[1][1] = 2;
-    expect(checkConnectFourWinner(board)).toBe(0);
-  });
-
-  it('does not falsely report a win when interrupted by an empty cell', () => {
-    const board = emptyBoard();
-    board[5][0] = 1;
-    board[5][1] = 1;
-    board[5][2] = 1;
-    board[5][4] = 1;
-    expect(checkConnectFourWinner(board)).toBe(0);
+describe('winning lines', () => {
+  // Zero-based column sequences, with expected cells encoded as row then column.
+  it.each([
+    ['horizontal', '0616263', ['50 51 52 53']],
+    ['vertical', '0606060', ['20 30 40 50']],
+    ['up-right', '01123223363', ['23 32 41 50']],
+    ['down-right', '65543443303', ['23 34 45 56']],
+    ['five-disc bridge', '061636452', ['50 51 52 53 54']],
+    ['two lines', '2623235534432', ['22 32 42 52', '22 33 44 55']],
+    ['win on move 42', '103045335534065566605342360410214114122226', ['06 15 24 33']],
+    ['draw', '662232332366266155211334410401404050410555', []],
+  ] as const)('%s', (_, moves, lines) => {
+    const state = stateWithPlayers();
+    const room = createRoom('connect-four', state);
+    for (const col of moves) {
+      expect(state.winner).toBe('');
+      expect(state.winningLines).toEqual([]);
+      const socket = createSocketMock(state.currentPlayer === 1 ? 'p1' : 'p2');
+      expect(makeMove(room, socket, { col: Number(col) })).toBe(true);
+    }
+    const winner = moves.length % 2 ? 'Alice wins!' : 'Bob wins!';
+    expect(state.winner).toBe(lines.length ? winner : 'Tie game!');
+    expect(state.winningLines).toEqual(lines.map((line) => line.split(' ').map((cell) => ({
+      row: Number(cell[0]), col: Number(cell[1]),
+    }))));
+    expect(resetState(state.players).winningLines).toEqual([]);
   });
 });
 
@@ -106,11 +87,11 @@ describe('makeMove', () => {
     expect(state.lastMove).toEqual({ row: 5, col: 3 });
   });
 
-  it('rejects an out-of-range column', () => {
+  it.each([-1, 7, 1.5, NaN])('rejects invalid column %s', (col) => {
     const state = stateWithPlayers();
     const room = createRoom('connect-four', state);
     const socket = createSocketMock('p1');
-    expect(makeMove(room, socket, { col: 7 })).toBe(false);
+    expect(makeMove(room, socket, { col })).toBe(false);
     expect(socket.emitted).toContainEqual(expect.objectContaining({ event: 'invalid-move' }));
   });
 
@@ -120,7 +101,9 @@ describe('makeMove', () => {
     const state = stateWithPlayers({ board });
     const room = createRoom('connect-four', state);
     const socket = createSocketMock('p1');
+    const before = structuredClone(state);
     expect(makeMove(room, socket, { col: 0 })).toBe(false);
+    expect(state).toEqual(before);
   });
 
   it('rejects moves after the game is over', () => {
@@ -137,23 +120,6 @@ describe('makeMove', () => {
     const room = createRoom('connect-four', state);
     makeMove(room, createSocketMock('p1'), { col: 3 });
     expect(state.winner).toBe('Alice wins!');
-  });
-
-  it('declares a tie when the board fills up', () => {
-    // 41 discs with no 4-in-a-row; only row 0 of column 1 is empty.
-    const board = [
-      [2, null, 1, 2, 2, 1, 2],
-      [1, 1, 2, 1, 1, 2, 1],
-      [2, 2, 1, 2, 2, 1, 2],
-      [1, 1, 2, 1, 1, 2, 1],
-      [2, 2, 1, 2, 2, 1, 2],
-      [1, 1, 2, 1, 1, 2, 1],
-    ];
-    expect(checkConnectFourWinner(board)).toBe(0);
-    const state = stateWithPlayers({ board, currentPlayer: 1, totalMoves: 41 });
-    const room = createRoom('connect-four', state);
-    expect(makeMove(room, createSocketMock('p1'), { col: 1 })).toBe(true);
-    expect(state.winner).toBe('Tie game!');
   });
 });
 
@@ -176,6 +142,8 @@ describe('ConnectFourComputer.getAIMove', () => {
     const state = stateWithPlayers({ board, currentPlayer: 2 });
     const move = await ConnectFourComputer.getAIMove(state);
     expect(move.col).toBe(3);
+    expect(state.winningLines).toEqual([]);
+    expect(state.lastMove).toBeUndefined();
   });
 
   it('blocks the opponent from winning (hard)', async () => {
@@ -216,6 +184,19 @@ describe('ConnectFourComputer.getAIMove', () => {
     state.players[1].difficulty = 'easy';
     const move = await ConnectFourComputer.getAIMove(state);
     expect(move.col).toBe(3);
+  });
+
+  it('takes a win before blocking after the easy bot switches seats', async () => {
+    const state = stateWithPlayers();
+    state.players[1].player = 1;
+    state.players[1].difficulty = 'easy';
+    state.players[0].player = 2;
+    state.board[5] = [2, 2, 2, null, null, null, 1];
+    state.board[4][6] = 1;
+    state.board[3][6] = 1;
+    const before = structuredClone(state);
+    expect(await getAIMove(state)).toEqual({ col: 6 });
+    expect(state).toEqual(before);
   });
 
   it('falls back to a random column when a mistake is triggered', async () => {

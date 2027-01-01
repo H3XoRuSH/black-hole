@@ -93,6 +93,9 @@ describe('Word Bomb', () => {
     vi.advanceTimersByTime(2000);
     expect(state!.lives[2]).toBe(2);
     manager.handleDisconnect(a.id, io);
+    vi.advanceTimersByTime(20000);
+    expect(state!.lives[1]).toBe(2);
+    vi.advanceTimersByTime(10000);
     expect(vi.getTimerCount()).toBe(0);
   });
 });
