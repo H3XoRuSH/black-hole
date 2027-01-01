@@ -102,9 +102,48 @@ strong {
 .list .art { grid-column: 1; height: 100%; border: 0; border-right: 3px solid var(--ink); }
 .list .details { padding-right: 20px; }
 .list .play { padding: 0 12px; }
-.carousel { grid-template-columns: 1fr; }
-.carousel .details { padding: 18px; }
-.carousel .play { margin: 0 18px 18px; }
+.carousel {
+  --space: clamp(24px, 3vw, 40px);
+  grid-template-columns: 52% 1fr;
+  grid-template-rows: 1fr auto;
+}
+.carousel .art {
+  grid-area: 1 / 1 / 3 / 2;
+  height: 100%;
+  border: 0;
+  border-right: 3px solid var(--ink);
+}
+.carousel .details { padding: var(--space) var(--space) 22px; gap: 10px; }
+.carousel strong { font-size: clamp(32px, 3.5vw, 48px); line-height: 1; }
+.carousel .players { font-size: 15px; }
+.carousel .description { font-size: 16px; line-height: 1.5; }
+.carousel .play {
+  justify-self: start;
+  margin: 0 var(--space) var(--space);
+  height: 48px;
+  padding: 0 34px;
+  gap: 12px;
+  font-size: 19px;
+}
+@keyframes reveal {
+  from { opacity: .45; transform: translateY(8px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .carousel:not([inert]) .art :deep(.sprite) { animation: reveal .24s ease-out; }
+}
+@media (max-width: 760px) {
+  .carousel { --space: 18px; grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
+  .carousel .art {
+    grid-area: auto;
+    height: auto;
+    max-height: 240px;
+    border: 0;
+    border-bottom: 3px solid var(--ink);
+  }
+  .carousel .details { padding-bottom: 16px; gap: 6px; }
+  .carousel .description { font-size: 15px; line-height: 1.4; }
+  .carousel .play { justify-self: stretch; height: 44px; }
+}
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .game:enabled:hover { transform: translate(-2px,-3px); box-shadow: 7px 8px #181527; }
   .game:hover .play { background: #ffac59; }

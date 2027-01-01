@@ -1,100 +1,144 @@
 <template>
-  <div class="relative w-full">
-    <!-- Carousel viewport -->
-    <div class="overflow-hidden rounded-none relative" @touchstart.passive="handleTouchStart" @touchend="handleTouchEnd">
-      <div class="flex transition-transform duration-500 ease-in-out"
-        :style="{ transform: `translateX(-${currentIndex * 100}%)` }">
-        <div v-for="game in games" :key="game.id" class="w-full flex-shrink-0 p-3" :inert="games[currentIndex]?.id !== game.id">
-          <GameCard :game="game" variant="carousel" @select-game="(id: string) => $emit('select-game', id)" />
+  <section aria-label="Choose a game" aria-roledescription="carousel"
+    @keydown.left.prevent="step(-1)" @keydown.right.prevent="step(1)">
+    <div ref="stage" class="stage" @touchstart.passive="startSwipe" @touchend.passive="finishSwipe">
+      <GameCard v-for="(game, index) in games" :key="game.id" :game="game" :inert="index !== currentIndex"
+        variant="carousel" @select-game="emit('select-game', $event)" />
+    </div>
+    <div v-if="games.length > 1" class="controls">
+      <button aria-label="Previous game" @click="step(-1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+      </button>
+      <div ref="strip" class="strip" :style="{ '--games': games.length, '--slots': slots }"
+        @touchstart.passive="startSwipe" @touchend.passive="finishSwipe">
+        <div class="track" :style="{ transform: `translateX(${-100 * first / slots}%)` }">
+          <div v-for="(game, index) in games" :key="game.id" class="slot"
+            :inert="index < first || index >= first + slots">
+            <button :title="game.name" :aria-label="game.name" :aria-current="index === currentIndex ? 'true' : undefined"
+              :tabindex="index === currentIndex ? 0 : -1" @click="select(index)">
+              <GameArt :id="game.id" />
+            </button>
+          </div>
         </div>
       </div>
+      <button aria-label="Next game" @click="step(1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+      </button>
     </div>
-
-    <!-- Navigation Arrows -->
-    <button aria-label="Previous game" @click="prevSlide" :disabled="currentIndex === 0"
-      class="absolute -left-12 top-1/2 -translate-y-1/2 bg-white dark:bg-neo-card-bg text-neo-text w-11 h-11 rounded-none hidden sm:flex items-center justify-center neo-btn z-10 select-none"
-      :class="{ 'opacity-30 pointer-events-none disabled:shadow-none': currentIndex === 0 }">
-      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 sm:h-6 sm:w-6" fill="none" viewBox="0 0 24 24"
-        stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
-      </svg>
-    </button>
-    <button aria-label="Next game" @click="nextSlide" :disabled="currentIndex === games.length - 1"
-      class="absolute -right-12 top-1/2 -translate-y-1/2 bg-white dark:bg-neo-card-bg text-neo-text w-11 h-11 rounded-none hidden sm:flex items-center justify-center neo-btn z-10 select-none"
-      :class="{
-        'opacity-30 pointer-events-none disabled:shadow-none': currentIndex === games.length - 1,
-      }">
-      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 sm:h-6 sm:w-6" fill="none" viewBox="0 0 24 24"
-        stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
-      </svg>
-    </button>
-
-    <!-- Pagination Dots -->
-    <div class="flex justify-center gap-1 flex-wrap mt-4">
-      <button v-for="(game, index) in games" :key="`dot-${game.id}`" :aria-label="game.name" @click="goToSlide(index)"
-        class="w-2 h-2 rounded-full transition-[width] duration-300 cursor-pointer border border-neo-border"
-        :class="index === currentIndex ? 'bg-neo-accent w-5' : 'bg-neo-muted/50'"></button>
-    </div>
-  </div>
+    <span class="sr-only" role="status">{{ games[currentIndex].name }}, {{ currentIndex + 1 }} of {{ games.length }}</span>
+  </section>
 </template>
 
-<script lang="ts">
-import { defineComponent, PropType } from 'vue';
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue';
 import type { MenuGame } from '../../types/shared.js';
+import GameArt from './GameArt.vue';
 import GameCard from './GameCard.vue';
 
-export default defineComponent({
-  name: 'CarouselView',
-  components: { GameCard },
-  props: {
-    games: {
-      type: Array as PropType<MenuGame[]>,
-      required: true,
-    },
-  },
-  data() {
-    return {
-      currentIndex: 0,
-      touchStartX: 0,
-      touchEndX: 0,
-    };
-  },
-  watch: {
-    games() {
-      this.currentIndex = 0;
-    },
-  },
-  methods: {
-    nextSlide() {
-      if (this.currentIndex < this.games.length - 1) {
-        this.currentIndex++;
-      }
-    },
-    prevSlide() {
-      if (this.currentIndex > 0) {
-        this.currentIndex--;
-      }
-    },
-    goToSlide(index: number) {
-      this.currentIndex = index;
-    },
-    handleTouchStart(event: TouchEvent) {
-      this.touchStartX = event.changedTouches[0].screenX;
-    },
-    handleTouchEnd(event: TouchEvent) {
-      this.touchEndX = event.changedTouches[0].screenX;
-      this.handleSwipe();
-    },
-    handleSwipe() {
-      const threshold = 50;
-      const diff = this.touchStartX - this.touchEndX;
-      if (diff > threshold) {
-        this.nextSlide();
-      } else if (diff < -threshold) {
-        this.prevSlide();
-      }
-    },
-  },
+const props = defineProps<{ games: MenuGame[] }>();
+const emit = defineEmits<{ 'select-game': [id: string] }>();
+const currentIndex = ref(0);
+const stage = ref<HTMLElement>();
+const strip = ref<HTMLElement>();
+let touchStart: Touch | undefined;
+
+const capacity = ref(1);
+const slots = computed(() => Math.min(capacity.value, props.games.length));
+const first = computed(() => {
+  const centered = currentIndex.value - Math.floor(slots.value / 2);
+  return Math.max(0, Math.min(centered, props.games.length - slots.value));
 });
+
+watch(strip, (row, _, onCleanup) => {
+  if (!row) return;
+  const observer = new ResizeObserver(([entry]) => {
+    // Each slot needs a 62px thumbnail and room for its 5px selection ring.
+    capacity.value = Math.max(1, Math.floor(entry.contentRect.width / 72));
+  });
+  observer.observe(row);
+  onCleanup(() => observer.disconnect());
+});
+
+watch(() => props.games, (games, previous) => {
+  const id = previous[currentIndex.value]?.id;
+  select(Math.max(0, games.findIndex((game) => game.id === id)));
+});
+
+async function select(index: number) {
+  const focusCard = stage.value?.contains(document.activeElement);
+  const focusThumbnail = strip.value?.contains(document.activeElement);
+  currentIndex.value = index;
+  await nextTick();
+  if (focusCard) stage.value?.querySelector<HTMLButtonElement>('button:not([inert])')?.focus({ preventScroll: true });
+  if (focusThumbnail) strip.value?.querySelector<HTMLButtonElement>('button[aria-current]')?.focus({ preventScroll: true });
+}
+
+function step(direction: number) {
+  const count = props.games.length;
+  select((currentIndex.value + direction + count) % count);
+}
+
+function startSwipe(event: TouchEvent) {
+  touchStart = event.touches.length === 1 ? event.touches[0] : undefined;
+}
+
+function finishSwipe(event: TouchEvent) {
+  if (!touchStart) return;
+  const end = event.changedTouches[0];
+  const dx = end.clientX - touchStart.clientX;
+  const dy = end.clientY - touchStart.clientY;
+  touchStart = undefined;
+  if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+}
 </script>
+
+<style scoped>
+/* Overlap the cards so the longest description sets a steady height for navigation. */
+.stage { display: grid; touch-action: pan-y pinch-zoom; }
+.stage > button { grid-area: 1 / 1; min-width: 0; }
+.stage > button[inert] { visibility: hidden; }
+.controls { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 18px; }
+.controls button {
+  flex: none;
+  cursor: pointer;
+  border: 2px solid var(--ink);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--paper);
+}
+.controls > button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  box-shadow: 3px 3px #181527;
+}
+.controls > button:hover { background: var(--gold); color: #181527; }
+.controls > button:active { transform: translate(2px, 2px); box-shadow: none; }
+.controls > button svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 3; }
+.strip {
+  flex: 1;
+  min-width: 0;
+  max-width: calc(var(--games) * 76px);
+  overflow: clip;
+  touch-action: pan-y pinch-zoom;
+}
+.track { display: flex; padding-block: 10px; }
+.slot {
+  flex: 0 0 calc(100% / var(--slots));
+  display: grid;
+  place-items: center;
+}
+.strip button { width: 62px; }
+.strip .art { aspect-ratio: 1.45; }
+.strip button[aria-current] { box-shadow: 0 0 0 3px var(--gold), 0 0 0 5px var(--ink); }
+.controls button:focus-visible { outline: 3px solid #9261fa; outline-offset: 5px; }
+.strip button:focus-visible { outline-offset: -4px; }
+@media (hover: hover) {
+  .strip button:hover { translate: 0 -3px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .track { transition: transform .24s ease-out; }
+  .strip button { transition: translate .16s; }
+}
+</style>

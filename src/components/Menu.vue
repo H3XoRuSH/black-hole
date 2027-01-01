@@ -444,7 +444,6 @@ input::placeholder { text-transform: none; letter-spacing: normal; color: inheri
 .filters button:hover, .views button:hover, .enter:enabled:hover { background: #ffbd50; color: #181527; }
 .search { width: 240px; padding: 0 12px; }
 .search input { padding-left: 9px; }
-.mode-carousel { max-width: 450px; margin: auto; }
 @media (max-width: 940px) {
   header, .tools { flex-wrap: wrap; }
   .filters { order: 1; width: 100%; }
