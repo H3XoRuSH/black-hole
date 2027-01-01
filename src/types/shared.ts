@@ -588,7 +588,7 @@ export interface WordBombGameState {
   lives: Record<number, number>;
   prompt: string;
   urgent: boolean;
-  usedWords: string[];
+  recentWords: string[];
   lastHit: number | null;
   winner: number | null;
   totalMoves: number;

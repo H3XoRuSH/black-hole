@@ -3,7 +3,7 @@ import { createRoomManager } from '../../roomManager.js';
 import * as bomb from '../word-bomb.js';
 import type { Room, WordBombGameState } from '../../../src/types/shared.js';
 
-const socket = (id: string) => ({ id, join: vi.fn(), emit: vi.fn() }) as any;
+const socket = (id: string) => ({ id, join: vi.fn(), emit: vi.fn(), to: () => ({ emit: vi.fn() }) }) as any;
 
 describe('Word Bomb', () => {
   afterEach(() => vi.useRealTimers());
@@ -40,6 +40,10 @@ describe('Word Bomb', () => {
     bomb.explode(state);
     expect(state.lives).toEqual({ 1: 2, 2: 3 });
     expect(state.prompt).not.toBe('TRA');
+    expect(state.recentWords).toEqual([]);
+    state.prompt = 'TR';
+    expect(bomb.makeMove(room, b, { word: 'train' })).toBe(false);
+    expect(b.emit).toHaveBeenLastCalledWith('invalid-move', { message: 'That word was already played.' });
     expect(state.urgent).toBe(false);
   });
 
@@ -52,6 +56,50 @@ describe('Word Bomb', () => {
       bomb.explode(state);
       expect(state.currentPlayer).toBe(next);
     }
+  });
+
+  it('resolves a deadline move before the timer, restores a spectator and declares one winner', async () => {
+    vi.useFakeTimers();
+    const manager = createRoomManager({ 'word-bomb': bomb });
+    const seats = ['a', 'b', 'c'].map(socket);
+    const [a, b, c] = seats;
+    const states: WordBombGameState[] = [];
+    const emit = (event: string, data: any) => {
+      if (event === 'game-state' || event === 'room-started') {
+        const state = data.gameState ?? data;
+        expect(state).not.toHaveProperty('fuseEndsAt');
+        expect(state).not.toHaveProperty('usedWords');
+        states.push(structuredClone(state));
+      }
+    };
+    const io = { to: () => ({ emit }), in: () => ({ emit }) } as any;
+    const key = manager.createRoom('word-bomb', a);
+    for (const seat of [b, c]) manager.joinRoom(key, 'word-bomb', seat, io);
+    for (const seat of seats) manager.toggleReady(key, seat, io);
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    manager.startGame(key, a, io);
+    random.mockRestore();
+    const latest = () => states.at(-1)!;
+    vi.advanceTimersByTime(15000);
+    expect(latest().urgent).toBe(true);
+    vi.setSystemTime(Date.now() + 5000);
+    await manager.makeMove({ roomKey: key, word: 'anchor' }, a, io);
+    expect(latest()).toMatchObject({ lastHit: 1, currentPlayer: 2, totalMoves: 0, lives: { 1: 2 }, recentWords: [] });
+    vi.advanceTimersByTime(6 * 20000);
+    expect(latest().lives).toEqual({ 1: 0, 2: 1, 3: 1 });
+    manager.handleDisconnect(a.id, io);
+    const spectator = socket('returning');
+    const token = a.emit.mock.calls[0][1].sessionToken;
+    manager.reconnectRoom(key, 1, spectator, io, token);
+    const [event, payload] = spectator.emit.mock.calls[0];
+    expect(event).toBe('reconnect-success');
+    expect(payload.gameState).toEqual(latest());
+    await manager.makeMove({ roomKey: key, word: 'anchor' }, spectator, io);
+    expect(spectator.emit).toHaveBeenLastCalledWith('invalid-move', { message: 'Not your turn.' });
+    vi.advanceTimersByTime(60000);
+    expect(latest()).toMatchObject({ lastHit: 2, winner: 3, urgent: false });
+    expect(states.filter((state) => state.winner)).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('restarts after a win, reschedules the warning and explosion on pass, and cleans up', async () => {
@@ -82,11 +130,20 @@ describe('Word Bomb', () => {
     expect(state!.urgent).toBe(false);
     vi.advanceTimersByTime(15000);
     expect(state!.urgent).toBe(true);
+    vi.advanceTimersByTime(1000);
     const holder = state!.players.find((p) => p.player === state!.currentPlayer)!;
     await manager.makeMove({ roomKey: key, word: 'anchor' }, holder.id === a.id ? a : b, io);
     expect(state!.prompt).toBe('AN');
     expect(state!.urgent).toBe(false);
-    vi.advanceTimersByTime(2000);
+    expect(state!.recentWords).toEqual(['anchor']);
+    const next = holder.id === a.id ? b : a;
+    for (const word of ['anchor', 'train', 'anzzzzz']) {
+      await manager.makeMove({ roomKey: key, word }, next, io);
+      expect(next.emit).toHaveBeenLastCalledWith('invalid-move', expect.anything());
+    }
+    vi.advanceTimersByTime(999);
+    expect(state!.urgent).toBe(false);
+    vi.advanceTimersByTime(1);
     expect(state!.urgent).toBe(true);
     vi.advanceTimersByTime(3000);
     expect(state!.lives).toEqual({ 1: 3, 2: 3 });

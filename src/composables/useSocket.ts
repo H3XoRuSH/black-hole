@@ -262,6 +262,7 @@ export function useSocket(router: any) {
     });
 
     socket.value.on('invalid-move', ({ message }: { message: string }) => {
+      if (gameId.value === 'word-bomb' && router.currentRoute.value.path.includes('/game/')) return;
       const { showToast } = useToast();
       showToast(message, 'error');
     });

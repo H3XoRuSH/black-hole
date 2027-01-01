@@ -285,7 +285,10 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
   function getFilteredState(room: Room, playerNum: number) {
     const gs = { ...room.gameState };
     delete gs.moveHistory;
-    if (room.gameId === 'word-bomb') delete gs.fuseEndsAt;
+    if (room.gameId === 'word-bomb') {
+      delete gs.fuseEndsAt;
+      delete gs.usedWords;
+    }
     if (room.gameId === 'bingo') {
       gs.cards = gs.cards[playerNum] ? { [playerNum]: gs.cards[playerNum] } : {};
       gs.daubed = gs.daubed[playerNum] ? { [playerNum]: gs.daubed[playerNum] } : {};
@@ -873,6 +876,13 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
           : undefined;
 
         const state = room.gameState;
+        // A move can reach the event loop before the overdue fuse callback.
+        if (room.gameId === 'word-bomb' && state.fuseEndsAt && Date.now() >= state.fuseEndsAt) {
+          explode(state);
+          scheduleBomb(roomKey, room, io);
+          broadcastGameState(roomKey, room, io);
+          return;
+        }
         const success = await game.makeMove(room, socket, data);
         if (rooms.get(roomKey) !== room || room.gameState !== state) return;
         if (success) {

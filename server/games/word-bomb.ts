@@ -5,6 +5,7 @@ import type { Player, Room, WordBombGameState as PublicState } from '../../src/t
 
 interface WordBombGameState extends PublicState {
   fuseEndsAt: number;
+  usedWords: string[];
 }
 
 const fuseDuration = 20000;
@@ -28,6 +29,7 @@ export function createInitialState(playerId: string): WordBombGameState {
     fuseEndsAt: 0,
     urgent: false,
     usedWords: [],
+    recentWords: [],
     lastHit: null,
     winner: null,
     totalMoves: 0,
@@ -56,6 +58,7 @@ function pass(state: WordBombGameState) {
 export function explode(state: WordBombGameState) {
   if (state.winner || !state.fuseEndsAt || Date.now() < state.fuseEndsAt) return;
   state.urgent = false;
+  state.recentWords = [];
   state.lastHit = state.currentPlayer;
   state.lives[state.currentPlayer]--;
   pass(state);
@@ -87,6 +90,7 @@ export function makeMove(room: Room, socket: Socket, data: { word?: unknown }) {
   state.fuseEndsAt += passBonus;
   state.urgent = state.fuseEndsAt - Date.now() <= warningWindow;
   state.usedWords.push(word);
+  state.recentWords = [word, ...state.recentWords.slice(0, 4)];
   state.totalMoves++;
   state.lastHit = null;
   pass(state);

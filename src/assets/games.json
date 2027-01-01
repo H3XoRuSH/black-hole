@@ -517,15 +517,15 @@
     "rules": [
       {
         "title": "Pass the bomb",
-        "desc": "On your turn, type an English word of at least three letters starting with the letters shown. For TRA, try TRAIN, TRACK or TRAVEL. Press Enter or tap Pass."
+        "desc": "On your turn, type an English word of 3 to 32 letters starting with the letters shown. For TRA, try TRAIN, TRACK or TRAVEL. Press Enter or tap Pass."
       },
       {
         "title": "Beat the fuse",
-        "desc": "Keep the same prefix until the bomb explodes. Each new word passes the bomb and adds two seconds. Repeated words are rejected without penalty. Try another word while the fuse burns."
+        "desc": "Keep the same prefix until the bomb explodes. Each new word passes the bomb and adds two seconds. You can only use a word once per game, even after the prefix changes. Try another word while the fuse burns."
       },
       {
         "title": "Last player standing",
-        "desc": "You start with three lives. A red, shaking bomb means time is running low. When it explodes, the holder loses a life and the next player gets a new prefix. At zero lives you sit out. The last player left wins!"
+        "desc": "You start with three lives. Watch for the low time warning. When it explodes, the holder loses a life and the next player gets a new prefix. At zero lives you sit out. The last player left wins!"
       }
     ]
   }
