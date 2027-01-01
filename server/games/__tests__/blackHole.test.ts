@@ -1,3 +1,4 @@
+import { ALL_POSITIONS, getTriangleNeighbors } from '../../../src/utils/blackHole.js';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import {
   createInitialState,
@@ -63,6 +64,12 @@ describe('makeMove', () => {
     expect(state.circles['1-1']).toEqual({ player: 1, turn: 3 });
   });
 
+  it.each([[0, 1], [2, 3], [7, 1], [3, 1.5]])('rejects invalid coordinates %i, %i', (row, col) => {
+    const state = stateWithPlayers();
+    expect(makeMove(createRoom('black-hole', state), createSocketMock('p1'), { row, col })).toBe(false);
+    expect(state.totalMoves).toBe(0);
+  });
+
   it('rejects a circle that is already taken', () => {
     const state = stateWithPlayers({ circles: { '1-1': { player: 1, turn: 1 } } });
     const room = createRoom('black-hole', state);
@@ -100,15 +107,22 @@ describe('calculateScores & getWinner', () => {
     expect(calculateScores(state)).toEqual({ player1: 5, player2: 8 });
   });
 
-  it('declares the player with the lower neighbor sum the winner', () => {
-    // Only the neighbors of the black hole (6-6) matter: 6-5 and 5-5.
-    const circles = {
-      '5-5': { player: 1, turn: 1 },
-      '6-5': { player: 2, turn: 5 },
-    };
-    const state = stateWithPlayers({ circles, totalMoves: 20 });
-    const winner = getWinner(state);
-    expect(winner).toContain('Alice');
+  it.each([
+    { hole: '1-1', adjacent: ['2-1', '2-2'], moves: [0, 2], scores: [3, 0], winner: 'Bob wins!' },
+    { hole: '2-1', adjacent: ['1-1', '2-2', '3-1', '3-2'], moves: [2, 8, 5, 9], scores: [7, 8], winner: 'Alice wins!' },
+    { hole: '3-2', adjacent: ['2-1', '2-2', '3-1', '3-3', '4-2', '4-3'], moves: [0, 1, 2, 3, 4, 5], scores: [6, 6], winner: 'Tie game!' },
+  ])('counts each neighbor once after 20 moves around $hole', ({ hole, adjacent, moves, scores, winner }) => {
+    const state = stateWithPlayers();
+    const room = createRoom('black-hole', state);
+    const other = ALL_POSITIONS.filter((key) => key !== hole && !adjacent.includes(key));
+    for (let i = 0; i < 20; i++) {
+      const key = adjacent[moves.indexOf(i)] ?? other.shift()!;
+      const [row, col] = key.split('-').map(Number);
+      expect(makeMove(room, createSocketMock(state.players[i % 2].id), { row, col })).toBe(true);
+    }
+    expect([...getTriangleNeighbors(hole)].sort()).toEqual(adjacent);
+    expect(state.scores).toEqual({ player1: scores[0], player2: scores[1] });
+    expect(state.winner).toBe(winner);
   });
 
   it('returns an empty winner before the game completes', () => {

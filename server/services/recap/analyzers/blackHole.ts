@@ -1,3 +1,4 @@
+import { ALL_POSITIONS, getTriangleNeighbors } from '../../../../src/utils/blackHole.js';
 import type { RecapStat } from '../../../../src/types/shared.js';
 import {
   buildDefaultAwards,
@@ -6,28 +7,6 @@ import {
   type GameRecapAnalyzer,
   type MatchAnalysis,
 } from '../types.js';
-
-const ALL_POSITIONS: string[] = [];
-for (let r = 1; r <= 6; r++) {
-  for (let c = 1; c <= r; c++) {
-    ALL_POSITIONS.push(`${r}-${c}`);
-  }
-}
-
-export function getTriangleNeighbors(row: number, col: number): string[] {
-  const neighbors: string[] = [];
-  if (col > 1) neighbors.push(`${row}-${col - 1}`);
-  if (col < row) neighbors.push(`${row}-${col + 1}`);
-  if (row > 1) {
-    if (col <= row - 1) neighbors.push(`${row - 1}-${col}`);
-    if (col > 1) neighbors.push(`${row - 1}-${col - 1}`);
-  }
-  if (row < 6) {
-    neighbors.push(`${row + 1}-${col}`);
-    if (col <= row) neighbors.push(`${row + 1}-${col + 1}`);
-  }
-  return neighbors.filter((pos) => ALL_POSITIONS.includes(pos));
-}
 
 export const blackHoleAnalyzer: GameRecapAnalyzer = {
   gameId: 'black-hole',
@@ -54,8 +33,7 @@ export const blackHoleAnalyzer: GameRecapAnalyzer = {
     const p2Swallowed: number[] = [];
 
     if (emptyCircle) {
-      const [br, bc] = emptyCircle.split('-').map(Number);
-      for (const pos of getTriangleNeighbors(br, bc)) {
+      for (const pos of getTriangleNeighbors(emptyCircle)) {
         neighborSet.add(pos);
         const cell = gameState?.circles?.[pos];
         if (cell?.player === 1) p1Swallowed.push(cell.turn);

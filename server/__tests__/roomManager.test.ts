@@ -244,7 +244,11 @@ describe('roomManager.makeMove turn checking', () => {
     });
   });
 
-  it('immediately shuts down room and notifies players when a player disconnects during a game', () => {
+  it('restores Black Hole after disconnect and expires an abandoned room', async (context) => {
+    vi.useFakeTimers();
+    context.onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const rm = createRoomManager({
       'black-hole': blackHole as any,
     });
@@ -258,7 +262,8 @@ describe('roomManager.makeMove turn checking', () => {
     rm.toggleReady(roomKey, socketP2, mockIo);
     rm.startGame(roomKey, socketP1, mockIo);
 
-    // P1 disconnects
+    await rm.makeMove({ roomKey, row: 1, col: 1 }, socketP1, mockIo);
+    const token = socketP1.emit.mock.calls[0][1].sessionToken;
     const mockIoCustom = {
       in: vi.fn((_room: string) => ({
         emit: vi.fn(),
@@ -267,6 +272,18 @@ describe('roomManager.makeMove turn checking', () => {
     } as any;
 
     rm.handleDisconnect('p1-socket-id', mockIoCustom);
+    vi.advanceTimersByTime(29_999);
+    expect(mockIoCustom.in).not.toHaveBeenCalled();
+    const returned = createMockSocket('returned');
+    rm.reconnectRoom(roomKey, 1, returned, mockIo, token);
+    expect(returned.emit).toHaveBeenCalledWith('reconnect-success', expect.objectContaining({
+      gameState: expect.objectContaining({ circles: { '1-1': { player: 1, turn: 1 } }, currentPlayer: 2 }),
+    }));
+    vi.advanceTimersByTime(30_000);
+    expect(mockIoCustom.in).not.toHaveBeenCalled();
+
+    rm.handleDisconnect('returned', mockIoCustom);
+    vi.advanceTimersByTime(30_000);
     expect(mockIoCustom.in).toHaveBeenCalledWith(roomKey);
 
     // Subsequent validate should fail because room is deleted

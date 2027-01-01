@@ -1,7 +1,7 @@
 import { explode, warningWindow } from './games/word-bomb.js';
 import { Socket, Server as SocketIOServer } from 'socket.io';
 import { randomUUID } from 'crypto';
-import type { Room, TriviaGameState as TGS, ChatMessage } from '../src/types/shared.js';
+import type { Player, Room, TriviaGameState as TGS, ChatMessage } from '../src/types/shared.js';
 import { readFileSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -701,7 +701,9 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         return;
       }
       const timer = disconnectTimers.get(roomKey);
-      if (timer) {
+      if (timer && room.gameState.players.every((p: Player) =>
+        p === player || p.isAI || socketRooms.has(p.id)
+      )) {
         clearTimeout(timer);
         disconnectTimers.delete(roomKey);
       }
@@ -738,6 +740,22 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
 
       if (!rooms.has(roomKey)) return;
       const room = rooms.get(roomKey)!;
+
+      if (room.gameStarted && room.gameId === 'black-hole') {
+        // A page reload disconnects the old socket before the session can rejoin.
+        if (!disconnectTimers.has(roomKey)) {
+          disconnectTimers.set(roomKey, setTimeout(() => {
+            disconnectTimers.delete(roomKey);
+            if (rooms.get(roomKey) !== room) return;
+            io.in(roomKey).emit('player-disconnected', {
+              message: 'A player could not reconnect. Returning to lobby.',
+              gameId: room.gameId,
+            });
+            rooms.delete(roomKey);
+          }, 30_000));
+        }
+        return;
+      }
 
       if (room.gameStarted) {
         io.in(roomKey).emit('player-disconnected', {

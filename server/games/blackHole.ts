@@ -1,67 +1,13 @@
+import { ALL_POSITIONS, getTriangleNeighbors } from '../../src/utils/blackHole.js';
 import type { Player, BlackHoleGameState, Room } from '../../src/types/shared.js';
 
 export type { Player, BlackHoleGameState, Room };
 
-const ALL_POSITIONS: string[] = (() => {
-  const positions: string[] = [];
-  for (let row = 1; row <= 6; row++) {
-    for (let col = 1; col <= row; col++) {
-      positions.push(`${row}-${col}`);
-    }
-  }
-  return positions;
-})();
-
-const NEIGHBORS_MAP: Record<string, string[]> = (() => {
-  const map: Record<string, string[]> = {};
-  const calculateNeighbors = (row: number, col: number): string[] => {
-    const neighbors: string[] = [];
-    if (col > 1) neighbors.push(`${row}-${col - 1}`);
-    if (col < row) neighbors.push(`${row}-${col + 1}`);
-    if (row > 1) {
-      if (col <= row - 1) neighbors.push(`${row - 1}-${col}`);
-      if (col > 1) neighbors.push(`${row - 1}-${col - 1}`);
-    }
-    if (row < 6) {
-      neighbors.push(`${row + 1}-${col}`);
-      if (col <= row) neighbors.push(`${row + 1}-${col + 1}`);
-    }
-    return neighbors.filter((pos) => ALL_POSITIONS.includes(pos));
-  };
-  for (const pos of ALL_POSITIONS) {
-    const [row, col] = pos.split('-').map(Number);
-    map[pos] = calculateNeighbors(row, col);
-  }
-  return map;
-})();
-
-const allPositions = (): string[] => ALL_POSITIONS;
-
-const getNeighbors = (row: number, col: number): string[] => {
-  return NEIGHBORS_MAP[`${row}-${col}`] || [];
-};
-
-export const calculateScores = (
-  gameState: BlackHoleGameState
-): { player1: number; player2: number } => {
-  const taken = Object.keys(gameState.circles);
-  const remaining = allPositions().filter((pos) => !taken.includes(pos));
-  if (remaining.length !== 1) {
-    return { player1: 0, player2: 0 };
-  }
-  const blackCircle = remaining[0];
-  const [blackRow, blackCol] = blackCircle.split('-').map(Number);
-  const neighbors = getNeighbors(blackRow, blackCol);
-  let player1Sum = 0,
-    player2Sum = 0;
-  neighbors.forEach((key) => {
-    const data = gameState.circles[key];
-    if (data) {
-      if (data.player === 1) player1Sum += data.turn;
-      else if (data.player === 2) player2Sum += data.turn;
-    }
-  });
-  return { player1: player1Sum, player2: player2Sum };
+export const calculateScores = (gameState: BlackHoleGameState) => {
+  const remaining = ALL_POSITIONS.filter((pos) => !gameState.circles[pos]);
+  return remaining.length === 1
+    ? getTerminalScore(gameState.circles, remaining[0])
+    : { player1: 0, player2: 0 };
 };
 
 export const getWinner = (gameState: BlackHoleGameState): string => {
@@ -69,7 +15,7 @@ export const getWinner = (gameState: BlackHoleGameState): string => {
   const { player1, player2 } = calculateScores(gameState);
   const p1Name = gameState.players.find((p) => p.player === 1)?.name || 'Player 1';
   const p2Name = gameState.players.find((p) => p.player === 2)?.name || 'Player 2';
-  if (player1 < player2 || (player1 === 0 && player2 === 0)) {
+  if (player1 < player2) {
     return `${p1Name} wins!`;
   } else if (player2 < player1) {
     return `${p2Name} wins!`;
@@ -114,6 +60,10 @@ export const makeMove = (
     return false;
   }
   const key = `${row}-${col}`;
+  if (!Number.isInteger(row) || !Number.isInteger(col) || !ALL_POSITIONS.includes(key)) {
+    socket.emit('invalid-move', { message: 'Invalid circle.' });
+    return false;
+  }
   if (gameState.circles[key]) {
     socket.emit('invalid-move', { message: 'Circle already taken.' });
     return false;
@@ -190,22 +140,7 @@ export class BlackHoleComputer {
     const unoccupied = allPos.filter((pos) => !gameState.circles[`${pos.row}-${pos.col}`]);
     if (unoccupied.length === 0) return { row: 1, col: 1 };
 
-    const getNeighborsCount = (row: number, col: number): number => {
-      let count = 0;
-      const neighbors = [
-        [row, col - 1],
-        [row, col + 1],
-        [row - 1, col],
-        [row - 1, col - 1],
-        [row + 1, col],
-        [row + 1, col + 1]
-      ];
-      for (const [r, c] of neighbors) {
-        if (c >= 1 && c <= r && r >= 1 && r <= 6) count++;
-      }
-      return count;
-    };
-
+    const getNeighborsCount = (row: number, col: number) => getTriangleNeighbors(`${row}-${col}`).length;
     const tileVal = Math.floor(gameState.totalMoves / 2) + 1;
 
     if (tileVal <= 4) {
@@ -293,8 +228,7 @@ const getTerminalScore = (
   circles: Record<string, CircleMove>,
   blackCircle: string
 ): { player1: number; player2: number } => {
-  const [blackRow, blackCol] = blackCircle.split('-').map(Number);
-  const neighbors = getNeighbors(blackRow, blackCol);
+  const neighbors = getTriangleNeighbors(blackCircle);
   let player1Sum = 0;
   let player2Sum = 0;
   for (const key of neighbors) {
@@ -312,8 +246,7 @@ const evaluateBoard = (circles: Record<string, CircleMove>): number => {
   let p2Score = 0;
   for (const key of Object.keys(circles)) {
     const data = circles[key];
-    const [row, col] = key.split('-').map(Number);
-    const unoccupiedNeighbors = getNeighbors(row, col).filter((n) => !circles[n]).length;
+    const unoccupiedNeighbors = getTriangleNeighbors(key).filter((n) => !circles[n]).length;
     if (data.player === 1) {
       p1Score += data.turn * unoccupiedNeighbors;
     } else {

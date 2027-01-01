@@ -3,7 +3,7 @@ import { callDeepSeek, isLLMConfigured } from '../deepseek.js';
 import { generateRecap, isRecapSupported, recapConversation } from '../recapService.js';
 import { analyzeMatch } from '../recap/index.js';
 import { parseRecapResponse } from '../recap/parser.js';
-import { getTriangleNeighbors } from '../recap/analyzers/blackHole.js';
+import { getTriangleNeighbors } from '../../../src/utils/blackHole.js';
 import { createRoomManager } from '../../roomManager.js';
 import * as dotsAndBoxes from '../../games/dotsAndBoxes.js';
 import * as blackHole from '../../games/blackHole.js';
@@ -29,7 +29,7 @@ describe('recap analyzers', () => {
   });
 
   it('uses triangular adjacency for Black Hole (no false diagonal neighbors)', () => {
-    const neighbors = getTriangleNeighbors(3, 2);
+    const neighbors = getTriangleNeighbors('3-2');
     expect(neighbors).toContain('2-1');
     expect(neighbors).toContain('2-2');
     expect(neighbors).toContain('3-1');

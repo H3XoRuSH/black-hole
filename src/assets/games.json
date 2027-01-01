@@ -24,7 +24,7 @@
       },
       {
         "title": "Increasing Order",
-        "desc": "You place tiles in ascending order (first turn places tile 1, second turn tile 2, up to 10). A preview of your next tile is shown when hovering."
+        "desc": "You place tiles in ascending order (first turn places tile 1, second turn tile 2, up to 10). Hover or focus an empty circle to preview your tile. Click or tap once to place it."
       },
       {
         "title": "The Black Hole",
