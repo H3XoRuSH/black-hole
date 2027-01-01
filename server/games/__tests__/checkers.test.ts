@@ -1,3 +1,4 @@
+import { getAllLegalMoves } from '../../../src/utils/checkers.js';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import {
   createInitialState,
@@ -174,6 +175,7 @@ describe('makeMove - promotion & winning', () => {
     board[4][1] = P2;
     expect(makeMove(room, createSocketMock('p1'), { fromRow: 5, fromCol: 0, toRow: 3, toCol: 2 })).toBe(true);
     expect(state.winner).toContain('Alice');
+    expect(state.endReason).toBe('capture');
   });
 
   it('declares a draw when only kings remain and the counts are equal', () => {
@@ -184,6 +186,7 @@ describe('makeMove - promotion & winning', () => {
     const room = createRoom('checkers', state);
     expect(makeMove(room, createSocketMock('p1'), { fromRow: 2, fromCol: 1, toRow: 3, toCol: 2 })).toBe(true);
     expect(state.winner).toBe('Draw!');
+    expect(state.endReason).toBe('kings');
   });
 
   it('rejects moves once the game is over', () => {
@@ -237,5 +240,62 @@ describe('CheckersComputer.getAIMove', () => {
     const state = stateWithPlayers({ currentPlayer: 2 });
     const move = await getAIMove(state);
     expect(typeof move.fromRow).toBe('number');
+  });
+});
+
+describe.each([1, 2])('legal moves for seat %i', (player) => {
+  const row = (r: number) => player === 1 ? r : 7 - r;
+  const col = (c: number) => player === 1 ? c : 7 - c;
+  const move = (r: number, c: number, tr: number, tc: number) =>
+    ({ fromRow: row(r), fromCol: col(c), toRow: row(tr), toCol: col(tc) });
+  const setup = (own: number[][], opponents: number[][]) => {
+    const board = emptyBoard();
+    for (const [r, c] of own) board[row(r)][col(c)] = player;
+    for (const [r, c] of opponents) board[row(r)][col(c)] = 3 - player;
+    const state = stateWithPlayers({ board, currentPlayer: player });
+    state.players.forEach((p) => {
+      p.isAI = p.player === player;
+    });
+    const room = createRoom('checkers', state);
+    const play = (data: ReturnType<typeof move>) => makeMove(room, createSocketMock('p' + player), data);
+    const legal = () => getAllLegalMoves(state.board, state.currentPlayer, state.mustCapturePos);
+    return { state, play, legal };
+  };
+
+  it('offers every required jump, then locks a fork to the jumping piece', async () => {
+    const { state, legal, play } = setup([[5, 0], [5, 6], [7, 2]], [[4, 1], [4, 5], [2, 1], [2, 3]]);
+    expect(legal()).toHaveLength(2);
+    expect(legal()).toContainEqual(move(5, 6, 3, 4));
+    expect(legal()).toContainEqual(await getAIMove(state));
+    expect(play(move(7, 2, 6, 3))).toBe(false);
+    expect(play(move(5, 0, 3, 2))).toBe(true);
+    expect(play(move(5, 6, 3, 4))).toBe(false);
+    expect(legal()).toHaveLength(2);
+    expect(legal()).toContainEqual(move(3, 2, 1, 0));
+    expect(legal()).toContainEqual(move(3, 2, 1, 4));
+    expect(legal()).toContainEqual(await getAIMove(state));
+  });
+
+  it('only allows a king to jump backward', () => {
+    const { state, play } = setup([[3, 2]], [[4, 3]]);
+    expect(play(move(3, 2, 5, 4))).toBe(false);
+    state.board[row(3)][col(2)] = player + 2;
+    expect(play(move(3, 2, 5, 4))).toBe(true);
+  });
+
+  it('identifies a blocked opponent', () => {
+    const { state, play } = setup([[7, 0], [7, 2], [5, 0], [5, 2], [5, 4]], [[6, 1]]);
+    expect(play(move(5, 4, 4, 3))).toBe(true);
+    expect(state.endReason).toBe('immobilization');
+  });
+
+  it('ends a jump on promotion even with a backward jump available', async () => {
+    const { state, play } = setup([[2, 1]], [[1, 2], [1, 4]]);
+    expect(await getAIMove(state)).toEqual(move(2, 1, 0, 3));
+    expect(play(move(2, 1, 0, 3))).toBe(true);
+    expect(state.lastMovePromoted).toBe(true);
+    expect(state.currentPlayer).toBe(3 - player);
+    expect(state.mustCapturePos).toBeNull();
+    expect(getAllLegalMoves(state.board, player, null)).toEqual([move(0, 3, 2, 5)]);
   });
 });

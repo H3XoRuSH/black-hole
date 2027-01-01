@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="isValidGame"
-    class="flex-grow flex flex-col items-center justify-start sm:justify-between min-h-full p-2 sm:p-3 pb-16 sm:pb-4 pb-safe select-none"
+    class="checkers flex-grow flex flex-col items-center justify-start sm:justify-between min-h-full p-2 sm:p-3 pb-[max(4.5rem,var(--safe-area-bottom))] sm:pb-4 select-none"
   >
     <GameHeader
       title="Checkers"
@@ -15,47 +15,56 @@
       :room-key="roomKey"
     />
 
-    <div
-      v-if="isMyTurn() && mustCaptureActive"
-      class="mb-1.5 px-3 py-1 bg-amber-400 text-black border-2 border-black text-xs font-black uppercase tracking-wider"
-    >
-      Capture required! Select a highlighted piece
+    <div role="status" class="min-h-8 text-center text-sm font-bold text-neo-text">
+      <span v-if="gameState.lastMovePromoted">King crowned! </span>
+      <span v-if="gameState.endReason === 'capture'">Player {{ gameState.currentPlayer }} lost all pieces.</span>
+      <span v-else-if="gameState.endReason === 'immobilization'">Player {{ gameState.currentPlayer }} has no legal moves.</span>
+      <span v-else-if="gameState.endReason === 'kings'">Only kings remain. {{ kingCounts }}</span>
+      <span v-else-if="mustJump" class="inline-block px-2 py-1 bg-amber-300 text-black border-2 border-black">
+        {{ gameState.mustCapturePos ? 'Jump again with the same piece' : selected ? 'Jump to a diamond' : 'Capture required. Choose a marked piece.' }}
+      </span>
+      <span v-else-if="canPlay">{{ selected ? 'Move to a dot' : 'Choose a piece' }}</span>
     </div>
 
-    <div class="flex-grow flex items-center justify-center py-1 sm:py-1.5 w-full">
-      <div
-        class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm sm:neo-shadow p-1 sm:p-2 rounded-none w-full max-w-[min(calc(100vw-1rem),calc(100dvh-235px),420px)]"
-      >
-        <div class="grid grid-cols-8 gap-0 aspect-square">
+    <div class="flex-grow flex items-center justify-center py-1 w-full">
+      <div class="bg-white dark:bg-neo-card-bg neo-border neo-shadow-sm sm:neo-shadow p-1 sm:p-2 w-full max-w-[min(max(280px,calc(100dvh-270px)),440px)]">
+        <div class="grid grid-cols-8 aspect-square" role="group" aria-label="Checkers board. Use arrow keys to move and Enter or Space to select.">
           <button
-            v-for="(_, idx) in 64"
-            :key="idx"
+            v-for="(square, index) in squares"
+            :key="index"
             type="button"
-            class="aspect-square flex items-center justify-center relative p-0 border-0 touch-manipulation"
-            :class="[getSquareClass(idx), isInteractiveSquare(idx) ? 'cursor-pointer' : 'cursor-default']"
-            :aria-label="`Square row ${rowCol(idx).r + 1} column ${rowCol(idx).c + 1}`"
-            @click="handleClick(idx)"
+            class="aspect-square flex items-center justify-center relative p-0 border-0 touch-manipulation focus-visible:z-20 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-violet-500"
+            :class="[
+              square.dark ? 'bg-slate-300 dark:bg-slate-700' : 'bg-white dark:bg-slate-900',
+              square.active ? 'cursor-pointer' : 'cursor-default',
+              square.selected ? 'bg-amber-300! ring-2 ring-inset ring-black' : square.last ? 'ring-4 ring-inset ring-yellow-400' : '',
+            ]"
+            :aria-label="square.label"
+            :aria-disabled="!square.active"
+            :aria-pressed="square.selected"
+            :tabindex="index === focusIndex ? 0 : -1"
+            @focus="focusIndex = index"
+            @keydown="navigate($event, index)"
+            @click="choose(square)"
           >
-            <div
-              v-if="getPiece(idx)"
-              class="w-[82%] h-[82%] rounded-full flex items-center justify-center transition-all duration-150 relative"
+            <span
+              v-if="square.piece"
+              class="w-[78%] h-[78%] rounded-full flex items-center justify-center relative border-2 border-black text-white shadow-[1px_2px_0_#000]"
               :class="[
-                getPieceClass(idx),
-                isMandatoryCapturePiece(idx) ? 'ring-3 ring-amber-400 animate-pulse' : '',
-                isInteractiveSquare(idx) ? 'active:scale-95' : '',
-                { 'animate-piece-slide': gameState.lastMoveTo === `${actualRowCol(idx).r},${actualRowCol(idx).c}` }
+                square.piece % 2 ? 'bg-blue-600' : 'bg-rose-600',
+                square.piece > 2 ? 'border-yellow-300! text-yellow-200!' : '',
+                square.marked ? 'ring-2 ring-amber-400' : '',
+                square.landing ? 'animate-piece-slide' : '',
               ]"
             >
-              <span v-if="isKingPiece(idx)" class="text-xs sm:text-sm font-black leading-none select-none">
-                &#9818;
-              </span>
-            </div>
-            <div
-              v-if="isValidTarget(idx)"
-              class="absolute inset-0 flex items-center justify-center pointer-events-none z-10"
-            >
-              <div class="w-4 h-4 rounded-full bg-emerald-400 dark:bg-emerald-500 border-2 border-neo-border animate-pulse"></div>
-            </div>
+              <span v-if="square.piece > 2" class="text-lg leading-none">&#9818;</span>
+              <span v-if="square.marked" class="absolute -top-1 -right-1 size-4 bg-amber-300 border border-black text-black font-black text-xs leading-none">!</span>
+            </span>
+            <span
+              v-if="square.target"
+              class="border-2 border-black bg-emerald-400"
+              :class="mustJump ? 'size-[40%] rotate-45' : 'size-[32%] rounded-full'"
+            ></span>
           </button>
         </div>
       </div>
@@ -80,7 +89,8 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, PropType, ref, watch } from 'vue';
+import { getAllLegalMoves, isJump } from '../../utils/checkers.js';
+import { computed, defineComponent, PropType, ref, watch } from 'vue';
 import { Socket } from 'socket.io-client';
 import GameHeader from '../layout/GameHeader.vue';
 import WaitingIndicator from '../ui/WaitingIndicator.vue';
@@ -123,213 +133,93 @@ export default defineComponent({
     const confetti = useConfetti();
 
     watch(() => gameState.value?.winner, (newVal, oldVal) => {
-      if (newVal && !oldVal) {
+      if (newVal && !oldVal && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         setTimeout(() => confetti.fire(), 300);
       }
     });
 
-    return { ...game, gameState, confetti };
-  },
-  data() {
-    return {
-      selectedIdx: null as number | null,
-    };
+    const canPlay = computed(() => !gameState.value.winner && props.player === gameState.value.currentPlayer
+      && gameState.value.players.length === 2);
+    const moves = computed(() => {
+      const { board, currentPlayer, mustCapturePos } = gameState.value;
+      return canPlay.value ? getAllLegalMoves(board, currentPlayer, mustCapturePos) : [];
+    });
+    const mustJump = computed(() => moves.value.some(isJump));
+    const choice = ref<string | null>(null);
+    const selected = computed(() => canPlay.value ? gameState.value.mustCapturePos ?? choice.value : null);
+    const focusIndex = ref(40);
+    watch(gameState, () => {
+      choice.value = null;
+    });
+    const kingCounts = computed(() => {
+      const pieces = gameState.value.board.flat();
+      return [1, 2].map((player) => 'P' + player + ' (' + pieces.filter((v) => v === player + 2).length + ')').join(' / ');
+    });
+
+    const squares = computed(() => Array.from({ length: 64 }, (_, index) => {
+      const position = props.player === 2 ? 63 - index : index;
+      const row = Math.floor(position / 8);
+      const col = position % 8;
+      const key = row + ',' + col;
+      const piece = gameState.value.board[row][col];
+      const start = moves.value.some((m) => m.fromRow === row && m.fromCol === col);
+      const target = moves.value.find((m) => m.fromRow + ',' + m.fromCol === selected.value && m.toRow === row && m.toCol === col);
+      const marked = start && mustJump.value;
+      const landing = gameState.value.lastMoveTo === key;
+      const origin = gameState.value.lastMoveFrom === key;
+      const label = [
+        'Row ' + (Math.floor(index / 8) + 1) + ' column ' + (index % 8 + 1),
+        piece ? (piece % 2 ? 'Player 1' : 'Player 2') + (piece > 2 ? ' king' : ' piece') : 'empty',
+        marked && 'must capture', target && (mustJump.value ? 'jump here' : 'step here'),
+        landing && 'last destination', origin && 'last origin',
+      ].filter(Boolean).join(', ');
+      return {
+        key, piece, target, marked, landing, label, dark: (row + col) % 2 === 1,
+        active: start || !!target, selected: key === selected.value, last: landing || origin,
+      };
+    }));
+
+    function choose(square: typeof squares.value[number]) {
+      if (!square.active) return;
+      if (square.target) {
+        props.socket.emit('make-move', { roomKey: props.roomKey, ...square.target });
+        choice.value = null;
+      } else {
+        choice.value = square.selected ? null : square.key;
+      }
+    }
+
+    function navigate(event: KeyboardEvent, index: number) {
+      const row = Math.floor(index / 8);
+      const col = index % 8;
+      const offsets: Record<string, number> = {
+        ArrowLeft: col > 0 ? -1 : 0, ArrowRight: col < 7 ? 1 : 0,
+        ArrowUp: row > 0 ? -8 : 0, ArrowDown: row < 7 ? 8 : 0,
+      };
+      if (!(event.key in offsets)) return;
+      event.preventDefault();
+      const board = (event.currentTarget as HTMLElement).parentElement!;
+      (board.children[index + offsets[event.key]] as HTMLElement).focus();
+    }
+
+    return { ...game, gameState, canPlay, selected, mustJump, squares, choose, navigate, focusIndex, kingCounts };
   },
   computed: {
     isValidGame() {
-      return this.roomKey && this.player && this.gameState.players && this.gameState.players.length >= 1;
+      return this.roomKey && this.player && this.gameState.players?.length >= 1;
     },
     gameOver() {
       return !!this.gameState.winner;
     },
-    mustCaptureActive(): boolean {
-      if (this.gameOver || !this.gameState.board) return false;
-      return !!this.gameState.mustCapturePos || this.hasAnyCapture(this.player);
-    },
-  },
-  methods: {
-    rowCol(idx: number) {
-      return { r: Math.floor(idx / 8), c: idx % 8 };
-    },
-    actualRowCol(idx: number) {
-      const { r, c } = this.rowCol(idx);
-      if (this.player === 2) return { r: 7 - r, c: 7 - c };
-      return { r, c };
-    },
-    idx(r: number, c: number) {
-      return r * 8 + c;
-    },
-    getSquareClass(idx: number) {
-      const { r, c } = this.rowCol(idx);
-      const isDark = (r + c) % 2 === 1;
-      const selected = this.selectedIdx === idx;
-      const { r: ar, c: ac } = this.actualRowCol(idx);
-      const lastMoveTarget = this.gameState.lastMoveTo === `${ar},${ac}`;
-      const lastMoveFrom = this.gameState.lastMoveFrom === `${ar},${ac}`;
-
-      let cls = isDark
-        ? 'bg-slate-200 dark:bg-slate-800 text-neo-text'
-        : 'bg-white dark:bg-neo-card-bg text-neo-text';
-
-      if (selected) {
-        cls += ' ring-4 ring-yellow-400 dark:ring-yellow-300 ring-inset z-20';
-      } else if (lastMoveTarget || lastMoveFrom) {
-        cls += ' ring-4 ring-yellow-400/50 dark:ring-yellow-300/50 ring-inset z-10';
-      }
-      return cls;
-    },
-    getPiece(idx: number) {
-      const { r, c } = this.actualRowCol(idx);
-      return this.gameState.board[r][c] || null;
-    },
-    isKingPiece(idx: number) {
-      const v = this.getPiece(idx);
-      return v === 3 || v === 4;
-    },
-    getCapturesForPiece(r: number, c: number): [number, number][] {
-      const v = this.gameState.board[r][c];
-      if (!v) return [];
-      const opp = v % 2 === 1 ? 2 : 1;
-      const dirs: [number, number][] = v === 3 || v === 4
-        ? [[-1, -1], [-1, 1], [1, -1], [1, 1]]
-        : v === 1 || v === 3
-          ? [[-1, -1], [-1, 1]]
-          : [[1, -1], [1, 1]];
-      const results: [number, number][] = [];
-      for (const [dr, dc] of dirs) {
-        const mr = r + dr;
-        const mc = c + dc;
-        const tr = r + 2 * dr;
-        const tc = c + 2 * dc;
-        if (
-          tr >= 0 && tr < 8 && tc >= 0 && tc < 8
-          && this.gameState.board[mr]?.[mc]
-          && (this.gameState.board[mr][mc] === opp || this.gameState.board[mr][mc] === opp + 2)
-          && this.gameState.board[tr][tc] === 0
-        ) {
-          results.push([tr, tc]);
-        }
-      }
-      return results;
-    },
-    hasAnyCapture(player: number): boolean {
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          const v = this.gameState.board[r][c];
-          if (v && (v === player || v === player + 2) && this.getCapturesForPiece(r, c).length > 0) {
-            return true;
-          }
-        }
-      }
-      return false;
-    },
-    getSimpleMoves(r: number, c: number): [number, number][] {
-      const v = this.gameState.board[r][c];
-      if (!v) return [];
-      const dirs: [number, number][] = v === 3 || v === 4
-        ? [[-1, -1], [-1, 1], [1, -1], [1, 1]]
-        : v === 1 || v === 3
-          ? [[-1, -1], [-1, 1]]
-          : [[1, -1], [1, 1]];
-      const results: [number, number][] = [];
-      for (const [dr, dc] of dirs) {
-        const nr = r + dr;
-        const nc = c + dc;
-        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && this.gameState.board[nr][nc] === 0) {
-          results.push([nr, nc]);
-        }
-      }
-      return results;
-    },
-    getValidTargets(r: number, c: number): [number, number][] {
-      const v = this.gameState.board[r][c];
-      if (!v) return [];
-      const p = v <= 2 ? v : v - 2;
-      if (p !== this.player) return [];
-
-      if (this.gameState.mustCapturePos) {
-        const [mustR, mustC] = this.gameState.mustCapturePos.split(',').map(Number);
-        if (r !== mustR || c !== mustC) return [];
-      }
-
-      const captures = this.getCapturesForPiece(r, c);
-      if (captures.length > 0) return captures;
-
-      if (this.hasAnyCapture(this.player)) return [];
-
-      return this.getSimpleMoves(r, c);
-    },
-    getPieceClass(idx: number) {
-      const v = this.getPiece(idx);
-      if (v === 1) return 'bg-blue-500 dark:bg-blue-600 neo-border-2 text-white';
-      if (v === 2) return 'bg-rose-500 dark:bg-rose-600 neo-border-2 text-white';
-      if (v === 3) return 'bg-blue-500 dark:bg-blue-600 border-[3px] sm:border-4 border-yellow-400 dark:border-yellow-300 text-yellow-400 dark:text-yellow-300 font-black shadow-[2px_2px_0px_0px_#000000]';
-      if (v === 4) return 'bg-rose-500 dark:bg-rose-600 border-[3px] sm:border-4 border-yellow-400 dark:border-yellow-300 text-yellow-400 dark:text-yellow-300 font-black shadow-[2px_2px_0px_0px_#000000]';
-      return '';
-    },
-    isMyTurn() {
-      return !this.gameOver && this.player === this.gameState.currentPlayer && this.gameState.players.length === 2;
-    },
-    isMandatoryCapturePiece(idx: number): boolean {
-      if (!this.isMyTurn() || !this.mustCaptureActive) return false;
-      const { r, c } = this.actualRowCol(idx);
-      const v = this.gameState.board[r][c];
-      if (!v || (v !== this.player && v !== this.player + 2)) return false;
-      if (this.gameState.mustCapturePos) {
-        const [mustR, mustC] = this.gameState.mustCapturePos.split(',').map(Number);
-        return r === mustR && c === mustC;
-      }
-      return this.getCapturesForPiece(r, c).length > 0;
-    },
-    isInteractiveSquare(idx: number): boolean {
-      if (!this.isMyTurn()) return false;
-      if (this.isValidTarget(idx)) return true;
-      const { r, c } = this.actualRowCol(idx);
-      const v = this.gameState.board[r][c];
-      if (!v || (v !== this.player && v !== this.player + 2)) return false;
-      return this.getValidTargets(r, c).length > 0;
-    },
-    isValidTarget(idx: number) {
-      if (this.selectedIdx === null) return false;
-      const { r, c } = this.actualRowCol(idx);
-      const { r: sr, c: sc } = this.actualRowCol(this.selectedIdx);
-      const targets = this.getValidTargets(sr, sc);
-      return targets.some(([tr, tc]) => tr === r && tc === c);
-    },
-    handleClick(idx: number) {
-      if (!this.isMyTurn()) return;
-      const { r, c } = this.actualRowCol(idx);
-      const v = this.gameState.board[r][c];
-
-      if (this.selectedIdx !== null) {
-        const { r: sr, c: sc } = this.actualRowCol(this.selectedIdx);
-        const targets = this.getValidTargets(sr, sc);
-        const isTarget = targets.some(([tr, tc]) => tr === r && tc === c);
-        if (isTarget) {
-          this.selectedIdx = null;
-          this.socket.emit('make-move', { roomKey: this.roomKey, fromRow: sr, fromCol: sc, toRow: r, toCol: c });
-          return;
-        }
-      }
-
-      if (v && (v === this.player || v === this.player + 2)) {
-        const targets = this.getValidTargets(r, c);
-        if (targets.length > 0) {
-          this.selectedIdx = idx;
-          return;
-        }
-      }
-
-      this.selectedIdx = null;
-    },
-  },
-  watch: {
-    'gameState.currentPlayer'() {
-      this.selectedIdx = null;
-    },
-    'gameState.winner'() {
-      this.selectedIdx = null;
-    },
   },
 });
 </script>
+
+<style scoped>
+@media (prefers-reduced-motion: reduce) {
+  .checkers :deep(*) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+</style>

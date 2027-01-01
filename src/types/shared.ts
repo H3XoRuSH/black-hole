@@ -105,6 +105,8 @@ export interface CheckersGameState {
   totalMoves: number;
   mustCapturePos: string | null;
   moveHistory?: any[];
+  lastMovePromoted?: boolean;
+  endReason?: 'capture' | 'immobilization' | 'kings';
   lastMoveFrom?: string;
   lastMoveTo?: string;
 }
