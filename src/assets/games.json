@@ -94,11 +94,11 @@
       },
       {
         "title": "Claiming Boxes",
-        "desc": "If you draw a line that completes a 1x1 box, you claim that box. It colors in with your color and adds 1 point to your score."
+        "desc": "Score one point for each box you close. A shared line can close two boxes at once."
       },
       {
         "title": "Extra Turn",
-        "desc": "Every time you complete a box, you MUST immediately take another turn, allowing you to potentially chain multiple completions!"
+        "desc": "If you close one or two boxes, play again unless the board is full. Otherwise, the turn passes."
       },
       {
         "title": "Winning",

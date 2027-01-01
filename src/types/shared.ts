@@ -53,7 +53,7 @@ export interface DotsAndBoxesGameState {
   moveHistory?: any[];
   recap?: string;
   recapLoading?: boolean;
-  lastMove?: { lineKey: string };
+  lastMove?: { lineKey: string; boxKeys: string[] };
 }
 
 export interface Ship {

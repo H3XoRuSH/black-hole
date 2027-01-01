@@ -1,15 +1,6 @@
-import type { Player, Room } from '../../src/types/shared.js';
+import type { DotsAndBoxesGameState, Player, Room } from '../../src/types/shared.js';
 
-export interface DotsAndBoxesGameState {
-  lines: Record<string, number>;
-  boxes: Record<string, number>;
-  scores: { player1: number; player2: number };
-  currentPlayer: number;
-  totalMoves: number;
-  winner: string;
-  players: Player[];
-  lastMove?: { lineKey: string };
-}
+export type { DotsAndBoxesGameState };
 
 export const createInitialState = (playerId: string): DotsAndBoxesGameState => {
   return {
@@ -48,78 +39,28 @@ export const makeMove = (
     return false;
   }
 
+  if (typeof lineKey !== 'string' || !LINE_KEYS.includes(lineKey)) {
+    socket.emit('invalid-move', { message: 'Invalid line.' });
+    return false;
+  }
   if (gameState.lines[lineKey]) {
     socket.emit('invalid-move', { message: 'Line already drawn.' });
     return false;
   }
 
-  const parts = lineKey.split('-');
-  if (parts.length !== 3) {
-    socket.emit('invalid-move', { message: 'Invalid line format.' });
-    return false;
-  }
-
-  const [type, rStr, cStr] = parts;
-  const r = parseInt(rStr, 10);
-  const c = parseInt(cStr, 10);
-
-  if (type === 'h') {
-    if (r < 0 || r > 4 || c < 0 || c > 3) {
-      socket.emit('invalid-move', {
-        message: 'Invalid horizontal line coordinates.',
-      });
-      return false;
-    }
-  } else if (type === 'v') {
-    if (r < 0 || r > 3 || c < 0 || c > 4) {
-      socket.emit('invalid-move', {
-        message: 'Invalid vertical line coordinates.',
-      });
-      return false;
-    }
-  } else {
-    socket.emit('invalid-move', { message: 'Invalid line type.' });
-    return false;
-  }
-
   gameState.lines[lineKey] = gameState.currentPlayer;
-  gameState.lastMove = { lineKey };
   gameState.totalMoves++;
 
-  let boxScored = false;
-
-  const checkAndScoreBox = (br: number, bc: number) => {
-    const boxKey = `${br}-${bc}`;
-    if (gameState.boxes[boxKey]) return;
-
-    const top = `h-${br}-${bc}`;
-    const bottom = `h-${br + 1}-${bc}`;
-    const left = `v-${br}-${bc}`;
-    const right = `v-${br}-${bc + 1}`;
-
-    if (
-      gameState.lines[top]
-      && gameState.lines[bottom]
-      && gameState.lines[left]
-      && gameState.lines[right]
-    ) {
-      gameState.boxes[boxKey] = gameState.currentPlayer;
-      if (gameState.currentPlayer === 1) {
-        gameState.scores.player1++;
-      } else {
-        gameState.scores.player2++;
-      }
-      boxScored = true;
+  const boxKeys: string[] = [];
+  for (const index of LINE_TO_BOXES[KEY_TO_INDEX[lineKey]]) {
+    const key = Math.floor(index / 4) + '-' + index % 4;
+    if (!gameState.boxes[key] && BOX_TO_LINES[index].every((edge) => gameState.lines[LINE_KEYS[edge]])) {
+      gameState.boxes[key] = gameState.currentPlayer;
+      boxKeys.push(key);
     }
-  };
-
-  if (type === 'h') {
-    if (r > 0) checkAndScoreBox(r - 1, c);
-    if (r < 4) checkAndScoreBox(r, c);
-  } else {
-    if (c > 0) checkAndScoreBox(r, c - 1);
-    if (c < 4) checkAndScoreBox(r, c);
   }
+  gameState.lastMove = { lineKey, boxKeys };
+  gameState.scores[gameState.currentPlayer === 1 ? 'player1' : 'player2'] += boxKeys.length;
 
   const completedBoxes = Object.keys(gameState.boxes).length;
   if (completedBoxes === 16) {
@@ -132,9 +73,8 @@ export const makeMove = (
     } else {
       gameState.winner = 'Tie game!';
     }
-  }
-
-  if (!boxScored) {
+    gameState.currentPlayer = 0;
+  } else if (!boxKeys.length) {
     gameState.currentPlayer = gameState.currentPlayer === 1 ? 2 : 1;
   }
 

@@ -840,9 +840,6 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         return;
       }
       if (game) {
-        const prevBoxesCount = room.gameId === 'dots-and-boxes'
-          ? Object.keys(room.gameState.boxes || {}).length
-          : 0;
         const prevCheckersPiece = room.gameId === 'checkers'
           ? room.gameState.board?.[data.fromRow]?.[data.fromCol]
           : undefined;
@@ -864,7 +861,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
           } else if (room.gameId === 'connect-four' && room.gameState.lastMove) {
             moveRecord.row = room.gameState.lastMove.row;
           } else if (room.gameId === 'dots-and-boxes') {
-            moveRecord.boxesEarned = Object.keys(room.gameState.boxes || {}).length - prevBoxesCount;
+            moveRecord.boxesEarned = room.gameState.lastMove.boxKeys.length;
           } else if (room.gameId === 'battleship' && data.action === 'shoot' && room.gameState.lastShotResult) {
             moveRecord.hit = room.gameState.lastShotResult.hit;
             moveRecord.sunkShipName = room.gameState.lastShotResult.sunkShipName;

@@ -62,10 +62,12 @@
           :class="currentPlayer === 1 && !gameOver ? 'animate-pulse ring-blue-300' : ''"
         ></span>
         <span class="text-neo-text font-bold truncate">{{ p1Label }}</span>
-        <span
-          v-if="currentPlayer === 1 && !gameOver"
-          class="text-[10px] font-black uppercase tracking-wider text-black bg-neo-secondary rounded-full px-1.5 py-0.5 leading-none shrink-0"
-        >{{ turnLabel }}</span>
+        <slot name="player-badge" :seat="1">
+          <span
+            v-if="currentPlayer === 1 && !gameOver"
+            class="text-[10px] font-black uppercase tracking-wider text-black bg-neo-secondary rounded-full px-1.5 py-0.5 leading-none shrink-0"
+          >{{ turnLabel }}</span>
+        </slot>
       </div>
 
       <span class="text-neo-text/50 font-black text-xs mx-1.5 sm:mx-4 shrink-0 self-center">VS</span>
@@ -74,10 +76,12 @@
         class="flex items-center justify-end gap-1.5 sm:gap-2 rounded-none px-2 sm:px-3 py-1 sm:py-1.5 transition-all duration-100 min-w-0 flex-1"
         :class="currentPlayer === 2 && !gameOver ? 'bg-neo-secondary/30 border-2 border-black' : 'opacity-60 border-2 border-transparent'"
       >
-        <span
-          v-if="currentPlayer === 2 && !gameOver"
-          class="text-[10px] font-black uppercase tracking-wider text-black bg-neo-secondary rounded-full px-1.5 py-0.5 leading-none shrink-0"
-        >{{ turnLabel }}</span>
+        <slot name="player-badge" :seat="2">
+          <span
+            v-if="currentPlayer === 2 && !gameOver"
+            class="text-[10px] font-black uppercase tracking-wider text-black bg-neo-secondary rounded-full px-1.5 py-0.5 leading-none shrink-0"
+          >{{ turnLabel }}</span>
+        </slot>
         <span class="text-neo-text font-bold truncate">{{ p2Label }}</span>
         <span
           class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-red-500 shrink-0 ring-2 ring-red-200"

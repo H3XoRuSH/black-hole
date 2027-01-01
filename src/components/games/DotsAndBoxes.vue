@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="isValidGame"
-    class="flex-grow flex flex-col items-center justify-start sm:justify-between min-h-full p-2 sm:p-4 pb-16 sm:pb-4 pb-safe select-none"
+    class="flex-grow flex flex-col items-center min-h-full px-2 pt-2 sm:px-4 sm:pt-4 pb-[calc(4rem+var(--safe-area-bottom))] sm:pb-[calc(2rem+var(--safe-area-bottom))] select-none"
   >
     <!-- Game Header -->
     <GameHeader
@@ -14,25 +14,30 @@
       :game-state="gameState"
       :socket="socket"
       :room-key="roomKey"
-    />
+    >
+      <template #player-badge="{ seat }">
+        <span
+          class="flex items-center gap-1 shrink-0 font-mono font-black text-sm sm:text-base"
+          :class="seat === 1 ? 'ml-auto' : 'mr-auto flex-row-reverse'"
+        >
+          <span v-if="gain && lastOwner === seat" class="bg-yellow-300 text-black px-1 text-xs">+{{ gain }}</span>
+          <span
+            class="min-w-6 px-1 text-center text-black border border-black"
+            :class="seat === 1 ? 'bg-blue-300' : 'bg-rose-300'"
+            :aria-label="'Player ' + seat + ' score'"
+          >{{ seat === 1 ? gameState.scores.player1 : gameState.scores.player2 }}</span>
+        </span>
+      </template>
+    </GameHeader>
 
-    <!-- Score Info -->
-    <div class="w-full max-w-md flex items-center justify-between gap-x-3 px-3 sm:px-4 py-2 bg-white dark:bg-neo-card-bg text-neo-text neo-border-2 rounded-none mb-2 text-xs sm:text-sm font-black uppercase tracking-wide">
-      <div class="flex items-center space-x-1.5 min-w-0 flex-1">
-        <div class="w-3 h-3 rounded-none bg-blue-500 border border-black shrink-0"></div>
-        <span class="truncate">{{ p1Name }}</span>
-        <span class="shrink-0 font-mono">: {{ gameState.scores.player1 }}</span>
-      </div>
-      <div class="flex items-center justify-end space-x-1.5 min-w-0 flex-1">
-        <div class="w-3 h-3 rounded-none bg-rose-500 border border-black shrink-0"></div>
-        <span class="truncate">{{ p2Name }}</span>
-        <span class="shrink-0 font-mono">: {{ gameState.scores.player2 }}</span>
-      </div>
-    </div>
+    <p v-if="!gameOver" role="status" class="text-xs sm:text-sm font-black uppercase tracking-wide text-neo-text mb-2">
+      <template v-if="gain">P{{ lastOwner }} scores {{ gain }} and plays again</template>
+      <template v-else>{{ 16 - gameState.scores.player1 - gameState.scores.player2 }} boxes left</template>
+    </p>
     <!-- Dots & Boxes Board Container -->
-    <div class="flex-grow flex items-center justify-center py-2 w-full">
+    <div class="flex items-center justify-center pt-2 pb-3 w-full">
       <div
-        class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm sm:neo-shadow p-4 sm:p-6 rounded-none w-full max-w-[min(calc(100vw-1.5rem),calc(100dvh-270px),380px)] aspect-square relative"
+        class="bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm sm:neo-shadow p-4 sm:p-6 rounded-none w-full max-w-[min(calc(100vw-1.5rem),max(290px,calc(100dvh-310px)),380px)] aspect-square relative"
       >
         <!-- Board Layout Area -->
         <div class="relative w-full h-full">
@@ -41,7 +46,7 @@
             v-for="box in boxes"
             :key="`box-${box.key}`"
             :id="`box-${box.key}`"
-            class="absolute flex items-center justify-center transition-all duration-300"
+            class="absolute flex items-center justify-center pointer-events-none"
             :style="{
               top: `${box.r * 25}%`,
               left: `${box.c * 25}%`,
@@ -52,67 +57,32 @@
           >
             <div
               v-if="gameState.boxes[box.key]"
-              class="w-[calc(100%-4px)] h-[calc(100%-4px)] flex items-center justify-center rounded-none transition-all duration-300 transform scale-95 animate-box-fill"
+              class="w-[calc(100%-4px)] h-[calc(100%-4px)] flex items-center justify-center scale-95 text-xl font-black"
               :class="getBoxClass(box.key)"
             >
-              <span
-                class="text-xs sm:text-sm font-black uppercase select-none opacity-80"
-              >
-                {{ gameState.boxes[box.key] === 1 ? 'P1' : 'P2' }}
-              </span>
+              P{{ gameState.boxes[box.key] }}
             </div>
           </div>
 
-          <!-- Render Horizontal Lines -->
           <button
-            v-for="line in horizontalLines"
-            :key="`line-${line.key}`"
-            :id="`line-${line.key}`"
+            v-for="line in lines"
+            :key="line.key"
+            :id="'line-' + line.key"
             type="button"
-            class="absolute group flex items-center justify-center bg-transparent border-0 p-0 touch-manipulation"
-            :class="{ 'cursor-pointer': isMyTurn() && !gameState.lines[line.key] }"
-            :disabled="!isMyTurn() || !!gameState.lines[line.key]"
-            :aria-label="`Horizontal line row ${line.r + 1} column ${line.c + 1}`"
-            :style="{
-              top: `${line.r * 25}%`,
-              left: `calc(${line.c * 25}% + 10px)`,
-              width: 'calc(25% - 20px)',
-              height: '34px',
-              transform: 'translateY(-50%)',
-              zIndex: 10,
+            class="edge absolute flex items-center justify-center touch-manipulation enabled:cursor-pointer"
+            :class="{
+              vertical: line.vertical,
+              claimed: gameState.lines[line.key],
+              latest: gameState.lastMove?.lineKey === line.key,
+              'text-blue-500': (gameState.lines[line.key] || player) === 1,
+              'text-rose-500': (gameState.lines[line.key] || player) === 2,
             }"
+            :disabled="!isMyTurn() || !!gameState.lines[line.key]"
+            :aria-label="line.label + (gameState.lines[line.key] ? ', player ' + gameState.lines[line.key] : '')"
+            :style="{ top: line.top, left: line.left }"
             @click="makeMove(line.key)"
           >
-            <span
-              class="w-full h-1.5 rounded-none transition-all duration-150 block"
-              :class="getLineClass(line.key, 'h')"
-            ></span>
-          </button>
-
-          <!-- Render Vertical Lines -->
-          <button
-            v-for="line in verticalLines"
-            :key="`line-${line.key}`"
-            :id="`line-${line.key}`"
-            type="button"
-            class="absolute group flex items-center justify-center bg-transparent border-0 p-0 touch-manipulation"
-            :class="{ 'cursor-pointer': isMyTurn() && !gameState.lines[line.key] }"
-            :disabled="!isMyTurn() || !!gameState.lines[line.key]"
-            :aria-label="`Vertical line row ${line.r + 1} column ${line.c + 1}`"
-            :style="{
-              top: `calc(${line.r * 25}% + 10px)`,
-              left: `${line.c * 25}%`,
-              width: '34px',
-              height: 'calc(25% - 20px)',
-              transform: 'translateX(-50%)',
-              zIndex: 10,
-            }"
-            @click="makeMove(line.key)"
-          >
-            <span
-              class="w-1.5 h-full rounded-none transition-all duration-150 block"
-              :class="getLineClass(line.key, 'v')"
-            ></span>
+            <span class="stroke pointer-events-none shrink-0"></span>
           </button>
 
           <!-- Render Dots -->
@@ -133,7 +103,7 @@
     </div>
 
     <!-- Footer Controls -->
-    <div v-if="gameOver" class="w-full max-w-lg flex flex-col items-center justify-center py-3 animate-slide-up">
+    <div v-if="gameOver" class="w-full max-w-lg flex flex-col items-center justify-center py-3 motion-safe:animate-slide-up">
       <button
         @click="newGame"
         :disabled="ready"
@@ -211,25 +181,22 @@ export default defineComponent({
 
     const confetti = useConfetti();
 
-    watch(() => gameState.value?.winner, (newVal, oldVal) => {
-      if (newVal && !oldVal) {
-        setTimeout(() => confetti.fire(), 300);
-      }
+    watch(() => props.initialGameState, (state) => {
+      if (state) gameState.value = state;
+    });
+    watch(() => gameState.value.winner, (winner, previous) => {
+      if (winner && !previous && gameState.value.scores.player1 !== gameState.value.scores.player2
+        && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) confetti.fire();
     });
 
-    return { ...game, gameState, confetti };
-  },
-  data() {
-    return {};
+    return { ...game, gameState };
   },
   computed: {
-    p1Name(): string {
-      const p = this.gameState.players.find((p: any) => p.player === 1);
-      return p?.name || 'Player 1';
+    gain() {
+      return this.gameState.lastMove?.boxKeys?.length ?? 0;
     },
-    p2Name(): string {
-      const p = this.gameState.players.find((p: any) => p.player === 2);
-      return p?.name || 'Player 2';
+    lastOwner() {
+      return this.gameState.lastMove && this.gameState.lines[this.gameState.lastMove.lineKey];
     },
     isValidGame() {
       return (
@@ -242,22 +209,20 @@ export default defineComponent({
     gameOver() {
       return !!this.gameState.winner;
     },
-    // Generate horizontal lines metadata (5 rows, 4 lines per row)
-    horizontalLines() {
+    lines() {
       const lines = [];
       for (let r = 0; r <= 4; r++) {
-        for (let c = 0; c <= 3; c++) {
-          lines.push({ r, c, key: `h-${r}-${c}` });
-        }
-      }
-      return lines;
-    },
-    // Generate vertical lines metadata (4 rows, 5 lines per row)
-    verticalLines() {
-      const lines = [];
-      for (let r = 0; r <= 3; r++) {
-        for (let c = 0; c <= 4; c++) {
-          lines.push({ r, c, key: `v-${r}-${c}` });
+        for (const vertical of [false, true]) {
+          if (vertical && r === 4) continue;
+          for (let c = 0; c < (vertical ? 5 : 4); c++) {
+            lines.push({
+              vertical,
+              key: (vertical ? 'v-' : 'h-') + r + '-' + c,
+              label: (vertical ? 'Vertical' : 'Horizontal') + ' line row ' + (r + 1) + ' column ' + (c + 1),
+              top: (r + (vertical ? 0.5 : 0)) * 25 + '%',
+              left: (c + (vertical ? 0 : 0.5)) * 25 + '%',
+            });
+          }
         }
       }
       return lines;
@@ -296,44 +261,47 @@ export default defineComponent({
       if (this.gameState.lines[lineKey]) return; // already drawn
       this.socket.emit('make-move', { roomKey: this.roomKey, lineKey });
     },
-    getLineClass(lineKey: string, direction: string) {
-      const lineOwner = this.gameState.lines[lineKey];
-      if (lineOwner === 1) {
-        const base = 'bg-blue-500 neo-border-2 border-blue-500';
-        const last = this.gameState.lastMove?.lineKey === lineKey ? ' ring-4 ring-yellow-400 dark:ring-yellow-300 ring-offset-2 dark:ring-offset-neo-card-bg z-10' : '';
-        return base + last;
-      }
-      if (lineOwner === 2) {
-        const base = 'bg-rose-500 neo-border-2 border-rose-500';
-        const last = this.gameState.lastMove?.lineKey === lineKey ? ' ring-4 ring-yellow-400 dark:ring-yellow-300 ring-offset-2 dark:ring-offset-neo-card-bg z-10' : '';
-        return base + last;
-      }
-
-      // Interactive/hover state
-      if (this.isMyTurn()) {
-        const hoverColorClass
-          = this.player === 1
-            ? 'bg-blue-500/25 dark:bg-blue-400/25 [@media(hover:hover)]:group-hover:bg-blue-500 group-active:bg-blue-500'
-            : 'bg-rose-500/25 dark:bg-rose-400/25 [@media(hover:hover)]:group-hover:bg-rose-500 group-active:bg-rose-500';
-        const scalingClass
-          = direction === 'h'
-            ? '[@media(hover:hover)]:group-hover:scale-y-125 group-active:scale-y-125'
-            : '[@media(hover:hover)]:group-hover:scale-x-125 group-active:scale-x-125';
-        return `${hoverColorClass} ${scalingClass}`;
-      }
-
-      return 'bg-slate-300/40 dark:bg-slate-700/40';
-    },
     getBoxClass(boxKey: string) {
-      const boxOwner = this.gameState.boxes[boxKey];
-      if (boxOwner === 1) {
-        return 'bg-blue-500/20 text-blue-600 dark:text-blue-400 neo-border-2 border-blue-500';
-      }
-      if (boxOwner === 2) {
-        return 'bg-rose-500/20 text-rose-600 dark:text-rose-400 neo-border-2 border-rose-500';
-      }
-      return '';
+      const fresh = this.gameState.lastMove?.boxKeys?.includes(boxKey);
+      return [
+        this.gameState.boxes[boxKey] === 1
+          ? 'bg-blue-500/20 text-blue-800 dark:text-blue-200'
+          : 'bg-rose-500/20 text-rose-800 dark:text-rose-200',
+        fresh && 'ring-4 ring-inset ring-yellow-400',
+      ];
     },
   },
 });
 </script>
+
+<style scoped>
+/* Half a cell per target keeps perpendicular buttons separate at each dot. */
+.edge {
+  width: 12.5%;
+  height: 12.5%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+}
+.stroke {
+  width: 190%;
+  height: 6px;
+  background: currentColor;
+}
+.vertical .stroke { transform: rotate(90deg); }
+.edge:not(.claimed) .stroke { opacity: 0.22; }
+.edge:disabled:not(.claimed) .stroke { background: var(--color-neo-text); }
+.latest .stroke {
+  outline: 3px solid var(--color-yellow-400);
+  outline-offset: 1px;
+}
+.edge:enabled:is(:focus-visible, :active) .stroke {
+  opacity: 1;
+  background: repeating-linear-gradient(to right, currentColor 0 8px, transparent 8px 12px);
+}
+@media (hover: hover) {
+  .edge:enabled:hover .stroke {
+    opacity: 1;
+    background: repeating-linear-gradient(to right, currentColor 0 8px, transparent 8px 12px);
+  }
+}
+</style>
