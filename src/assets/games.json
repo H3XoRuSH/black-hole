@@ -221,27 +221,27 @@
     "tags": [
       "single"
     ],
-    "description": "A single-player word chain game powered by AI. Each word you enter forms a two-word phrase with the previous word. Build an endless chain and see how far you can go!",
+    "description": "Solve one hidden phrase at a time. Each answer starts the next clue. How far can you go?",
     "route": "/infinite-word-chain/lobby",
     "status": "active",
     "color": "#39c6c6",
     "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"4 7 4 4 7 4\"/><polyline points=\"17 4 20 4 20 7\"/><polyline points=\"20 17 20 20 17 20\"/><polyline points=\"7 20 4 20 4 17\"/><line x1=\"4\" y1=\"12\" x2=\"20\" y2=\"12\"/><line x1=\"12\" y1=\"4\" x2=\"12\" y2=\"22\"/><path d=\"M8 8l3 4-3 4\"/><path d=\"M16 8l-3 4 3 4\"/></svg>",
     "rules": [
       {
-        "title": "How to Play",
-        "desc": "You are given a starting word. Enter any single word that forms a common two-word phrase or compound word with it (e.g., 'apple' → 'pie' for 'apple pie')."
+        "title": "Find the hidden word",
+        "desc": "APPLE → P _ _ could be APPLE PIE. Type PIE to solve it. Each clue has one target, even when other phrases fit."
       },
       {
-        "title": "The Chain",
-        "desc": "After each valid word, the AI generates a new word that forms a phrase with your word. The chain continues infinitely."
+        "title": "Use the hints",
+        "desc": "A missed guess adds one mistake and uncovers the next letter, if any remain. Type the answer even when all letters are visible. Use letters A-Z only. Formatting errors cost nothing."
       },
       {
-        "title": "Scoring",
-        "desc": "Each successful link in the chain earns you 1 point. Try to build the longest chain possible!"
+        "title": "Build your chain",
+        "desc": "Each solved link earns one point. Its answer starts the next phrase."
       },
       {
-        "title": "Timer",
-        "desc": "You have 20 seconds to submit each word. If time runs out or you enter an invalid word, the game ends."
+        "title": "Finish anytime",
+        "desc": "There is no timer. Choose Finish Game and confirm to see your score, mistakes and full chain."
       }
     ]
   },

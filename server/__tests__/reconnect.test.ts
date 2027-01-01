@@ -35,7 +35,7 @@ const games = {
   'infinite-word-chain': {
     ...chain,
     onGameStart(room: Room) {
-      Object.assign(room.gameState, { pairs: [['sun', 'flower']], currentWord: 'sun', answerWord: 'flower' });
+      Object.assign(room.gameState, { pendingPairs: [['sun', 'flower'], ['flower', 'pot'], ['pot', 'luck']], currentWord: 'sun', answerDisplay: 'f_____', phase: 'playing' });
     },
   },
   pictionary,
@@ -87,6 +87,26 @@ describe('started room reconnect window', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('sends only masked clues and completed links through start, moves and reconnect', async () => {
+    const { manager, roomKey, seats, io, emit, drop, reconnect, leave } = start('infinite-word-chain');
+    const submit = (guess: string) => manager.makeMove({ roomKey, action: 'submit-guess', guess }, seats[0], io);
+    const latest = () => emit.mock.calls.filter(([event]) => event === 'game-state').at(-1)![1];
+    const initial = emit.mock.calls.find(([event]) => event === 'room-started')![1].gameState;
+    expect(initial).toMatchObject({ solvedPairs: [], answerDisplay: 'f_____' });
+    expect(JSON.stringify(initial)).not.toMatch(/flower|pot|luck|pendingPairs/);
+    await submit('!');
+    await submit('screen');
+    expect(latest()).toMatchObject({ answerDisplay: 'fl____', mistakes: 1, totalMoves: 1, score: 0 });
+    expect(JSON.stringify(latest())).not.toContain('flower');
+    await submit('FLOWER');
+    expect(latest()).toMatchObject({ currentWord: 'flower', score: 1, mistakes: 1, answerDisplay: 'p__' });
+    drop(0);
+    const restored = reconnect(0).gameState;
+    expect(restored.solvedPairs).toEqual([['sun', 'flower']]);
+    expect(JSON.stringify(restored)).not.toMatch(/pot|luck|pendingPairs/);
+    leave(0);
   });
 
   it.each([29999, 30000])('closes Trivia once when two players guess at %i ms', async (elapsed) => {

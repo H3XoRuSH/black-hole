@@ -1,14 +1,15 @@
 <template>
   <div v-if="isValidGame"
-    class="flex-grow flex flex-col items-center h-full p-2 sm:p-4 md:p-6 select-none overflow-hidden"
+    :style="viewportStyle"
+    class="chain fixed inset-x-0 top-0 flex flex-col items-center h-dvh p-2 sm:p-4 md:p-6 select-none overflow-hidden"
   >
     <!-- Top Bar -->
     <div class="w-full max-w-lg flex items-center justify-between mb-2 flex-shrink-0">
-      <div class="text-xs text-gray-500 font-mono">
+      <div class="text-xs text-neo-text font-mono">
         <template v-if="!gameOver">
-          Score: {{ gameState.score || 0 }}
-          <span class="ml-2 text-indigo-400">Pair {{ gameState.currentPairIndex + 1 }}</span>
-          <span class="ml-2 text-rose-400">Mistakes: {{ gameState.mistakes || 0 }}</span>
+          Score {{ gameState.score }}
+          <span class="ml-2 hidden sm:inline">Link {{ gameState.score + 1 }}</span>
+          <span class="ml-2 text-rose-700 dark:text-rose-300">Mistakes: {{ gameState.mistakes || 0 }}</span>
         </template>
       </div>
       <div class="flex items-center gap-2">
@@ -34,86 +35,75 @@
       </div>
     </div>
 
-    <!-- Main Content -->
-    <div class="flex-grow min-h-0 flex flex-col items-center justify-start w-full overflow-y-auto overflow-x-hidden px-2 py-2 pb-12 pb-safe">
-      <div v-if="!gameState.currentWord" class="flex flex-col items-center space-y-3 text-gray-400 my-auto">
-        <div class="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-        <span class="text-sm animate-pulse">Generating word pairs...</span>
+    <main v-if="!gameOver" class="w-full max-w-lg overflow-y-auto min-h-0 px-2 pb-4 text-neo-text sm:my-auto">
+      <section v-if="gameState.phase === 'playing'" class="puzzle bg-white dark:bg-neo-card-bg neo-border neo-shadow-sm p-4 sm:p-6 text-center">
+        <h1 class="text-xs uppercase tracking-widest font-black">Complete the phrase</h1>
+        <div class="phrase my-4 flex flex-wrap justify-center items-center gap-2 font-black uppercase text-2xl sm:text-3xl" aria-live="polite">
+          <span class="break-all">{{ gameState.currentWord }}</span>
+          <span aria-hidden="true">&rarr;</span>
+          <span :aria-label="gameState.answerDisplay.split('').join(' ').replaceAll('_', 'blank')" role="img" class="inline-flex flex-wrap gap-1 justify-center">
+            <span
+              v-for="(ch, idx) in gameState.answerDisplay"
+              :key="idx"
+              class="font-mono border-b-2 w-[1em]"
+              :class="idx && idx === gameState.revealIndex ? 'bg-neo-secondary text-black border-black' : 'border-neo-text/50'"
+            >{{ ch === '_' ? '&nbsp;' : ch }}</span>
+          </span>
+        </div>
+        <form @submit.prevent="submitGuess" class="flex items-center gap-2">
+          <input
+            ref="guessInputRef"
+            v-model="playerGuess"
+            aria-label="Missing word"
+            aria-describedby="guess-feedback"
+            :aria-invalid="!!validationError"
+            placeholder="Missing word"
+            enterkeyhint="go"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            class="min-w-0 flex-1 px-3 py-3 text-base neo-input"
+            :readonly="submitting"
+            data-guess-input
+            @input="validationError = ''"
+          />
+          <button type="submit" :disabled="submitting || !playerGuess.trim()"
+            class="bg-neo-accent text-black font-black px-4 min-h-12 disabled:opacity-50 cursor-pointer neo-btn uppercase text-sm"
+          >Guess</button>
+        </form>
+        <p id="guess-feedback" role="status" class="mt-3 text-sm font-bold">
+          <span v-if="validationError" class="text-rose-700 dark:text-rose-300">{{ validationError }}</span>
+          <template v-else-if="submitting">Checking your guess...</template>
+          <template v-else-if="!gameState.answerDisplay.includes('_')">Type {{ gameState.answerDisplay.toUpperCase() }} to solve this link.</template>
+          <template v-else-if="gameState.revealIndex">Try again. New letter &mdash; {{ gameState.answerDisplay[gameState.revealIndex].toUpperCase() }}</template>
+          <template v-else>One hidden word &middot; {{ gameState.answerDisplay.length }} letters</template>
+        </p>
+      </section>
+      <div v-else class="text-center font-bold p-4 bg-white dark:bg-neo-card-bg neo-border neo-shadow-sm" role="status">
+        <p v-if="gameState.phase === 'loading' || submitting">Loading your next clue...</p>
+        <template v-else>
+          <p>Couldn&rsquo;t load the next clue. Your score is safe.</p>
+          <button class="neo-btn bg-neo-accent text-black px-5 mt-3 min-h-11 cursor-pointer" @click="sendMove('retry')">Retry</button>
+        </template>
       </div>
+      <section v-if="gameState.solvedPairs.length" class="mt-5">
+        <h2 class="text-xs uppercase tracking-widest font-black mb-2">Recent links</h2>
+        <ol class="divide-y divide-neo-text/20">
+          <li v-for="([first, second], i) in gameState.solvedPairs.slice(-3)" :key="i"
+            class="flex gap-3 py-1.5 font-bold items-baseline uppercase text-sm break-all">
+            <span class="font-mono opacity-70">#{{ Math.max(1, gameState.score - 2) + i }}</span>
+            <span>{{ first }} &rarr; {{ second }}</span>
+          </li>
+        </ol>
+      </section>
+      <button v-if="gameState.phase !== 'loading'" :disabled="submitting"
+        @click="requestFinishGame"
+        class="w-full mt-5 min-h-11 text-xs font-black cursor-pointer neo-btn uppercase tracking-wider"
+        :class="confirmFinish ? 'text-white bg-rose-700' : 'text-rose-700 dark:text-rose-300 bg-white dark:bg-neo-card-bg'"
+      >{{ confirmFinish ? 'Confirm Finish' : 'Finish Game' }}</button>
+    </main>
 
-      <div v-else class="w-full max-w-lg my-auto">
-        <!-- First Word -->
-        <div class="w-full bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm sm:neo-shadow p-3 sm:p-6 mb-2.5 sm:mb-4 rounded-none">
-          <p class="text-[10px] sm:text-xs text-neo-text/60 font-black uppercase tracking-wider text-center mb-1 sm:mb-2">Phrase</p>
-          <p class="text-2xl sm:text-3xl font-black text-center">
-            {{ gameState.currentWord }}
-          </p>
-        </div>
-
-        <!-- Second Word (with blanks) -->
-        <div class="w-full bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm sm:neo-shadow p-3 sm:p-6 mb-2.5 sm:mb-4 rounded-none">
-          <p class="text-[10px] sm:text-xs text-neo-text/60 font-black uppercase tracking-wider text-center mb-1.5 sm:mb-2">Guess the missing word</p>
-          <div class="text-center">
-            <div class="inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1">
-              <span
-                v-for="(ch, idx) in displayChars"
-                :key="idx"
-                class="font-mono text-lg sm:text-xl font-black tracking-widest"
-                :class="ch === '_' ? 'text-neo-text/40' : 'text-emerald-600 dark:text-emerald-400'"
-              >{{ ch }}</span>
-            </div>
-          </div>
-          <div v-if="gameState.revealIndex > 0" class="text-center text-xs text-neo-text/50 mt-2 font-mono font-bold">
-            {{ gameState.revealIndex }} wrong guess{{ gameState.revealIndex !== 1 ? 'es' : '' }}
-          </div>
-        </div>
-
-        <!-- Input Area -->
-        <div v-if="!gameOver" class="w-full space-y-2.5 sm:space-y-3">
-          <p class="hidden sm:block text-xs text-neo-text/70 text-center font-bold uppercase tracking-wide">
-            What word completes "<strong class="text-neo-accent">{{ gameState.currentWord }} _____</strong>"?
-          </p>
-          <form @submit.prevent="submitGuess" class="flex items-center gap-2">
-            <input
-              v-model="playerGuess"
-              type="text"
-              placeholder="Type your guess..."
-              enterkeyhint="go"
-              autocomplete="off"
-              autocorrect="off"
-              autocapitalize="off"
-              spellcheck="false"
-              class="flex-grow min-w-0 w-full px-3.5 sm:px-4 py-3 text-base sm:text-sm placeholder:text-neo-text/50 neo-input"
-              :disabled="submitting"
-              data-guess-input
-              ref="guessInputRef"
-              @input="validationError = ''"
-            />
-            <button
-              type="submit"
-              :disabled="submitting || !playerGuess.trim()"
-              class="bg-neo-accent text-white font-black px-4 sm:px-6 py-3 min-h-11 rounded-none transition-all duration-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0 cursor-pointer neo-btn uppercase tracking-wider text-sm flex items-center justify-center min-w-[76px] sm:min-w-[90px] shrink-0 border-2 border-black touch-manipulation"
-            >
-              <span v-if="submitting" class="inline-block w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-              <span v-else>Guess</span>
-            </button>
-          </form>
-          <p v-if="validationError" class="text-xs font-bold text-rose-600 dark:text-rose-400 text-center">
-            {{ validationError }}
-          </p>
-          <button
-            type="button"
-            @click="requestFinishGame"
-            class="w-full mt-5 sm:mt-4 min-h-11 text-xs font-black py-2.5 rounded-none transition-all cursor-pointer neo-btn uppercase tracking-wider border-2 border-black touch-manipulation"
-            :class="confirmFinish ? 'text-white bg-rose-700' : 'text-rose-700 dark:text-rose-300 bg-white dark:bg-neo-card-bg hover:bg-rose-50 dark:hover:bg-rose-950/40'"
-          >
-            {{ confirmFinish ? 'Tap again to Finish Game' : 'Finish Game' }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Recap Modal -->
     <HowToPlayModal
       :is-open="isHowToPlayOpen"
       game-id="infinite-word-chain"
@@ -127,8 +117,8 @@
       :close-on-backdrop="false"
       @close="() => {}"
     >
-      <div class="flex flex-col items-center animate-slide-up">
-        <p class="text-lg font-black uppercase tracking-wider text-neo-accent mb-4">{{ gameState.winner }}</p>
+      <div class="flex flex-col items-center">
+        <p class="text-lg font-black uppercase tracking-wider text-neo-text mb-4">{{ gameState.winner }}</p>
 
         <div class="w-full bg-white dark:bg-neo-card-bg text-neo-text neo-border-2 rounded-none p-4 mb-4">
           <p class="text-xs text-neo-text/70 font-black uppercase tracking-wider text-center mb-3">Recap</p>
@@ -139,21 +129,21 @@
             </div>
             <div class="flex justify-between">
               <span class="text-neo-text/60">Mistakes</span>
-              <span class="text-neo-accent font-black">{{ gameState.mistakes || 0 }}</span>
+              <span class="text-neo-text font-black">{{ gameState.mistakes || 0 }}</span>
             </div>
           </div>
         </div>
 
-        <div v-if="solvedPairs.length > 0" class="w-full bg-white dark:bg-neo-card-bg text-neo-text neo-border-2 rounded-none p-4 mb-4 sm:max-h-32 sm:overflow-y-auto">
+        <div v-if="gameState.solvedPairs.length > 0" class="w-full bg-white dark:bg-neo-card-bg text-neo-text neo-border-2 rounded-none p-4 mb-4 max-h-40 overflow-y-auto break-all">
           <p class="text-xs text-neo-text/70 font-black uppercase tracking-wider text-center mb-3">Your Chain</p>
           <div class="flex flex-wrap gap-1.5 justify-center">
             <span
-              v-for="(word, idx) in solvedPairs"
+              v-for="([first, second], idx) in gameState.solvedPairs"
               :key="idx"
               class="text-xs font-mono px-2 py-0.5 border-2 border-neo-border font-bold"
-              :class="idx % 2 === 0 ? 'bg-neo-secondary text-black' : 'bg-neo-accent text-white'"
+              :class="idx % 2 === 0 ? 'bg-neo-secondary text-black' : 'bg-neo-accent text-black'"
             >
-              {{ word }}
+              {{ first }} &rarr; {{ second }}
             </span>
           </div>
         </div>
@@ -162,7 +152,7 @@
           <button
             @click="handlePlayAgain"
             :disabled="waiting"
-            class="w-full bg-neo-accent text-white font-black py-2.5 px-8 rounded-none transition-all duration-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0 cursor-pointer neo-btn uppercase tracking-wider"
+            class="w-full bg-neo-accent text-black font-black py-2.5 px-8 rounded-none transition-all duration-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0 cursor-pointer neo-btn uppercase tracking-wider"
           >
             <span v-if="waiting" class="flex items-center gap-1.5 justify-center">Waiting<WaitingIndicator /></span>
             <span v-else>Play Again</span>
@@ -182,7 +172,8 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, PropType, ref, computed, watch, onBeforeUnmount, nextTick } from 'vue';
+import { useGameViewport } from '../../composables/useGameViewport.js';
+import { defineComponent, PropType, ref, computed, watch, onBeforeUnmount } from 'vue';
 import { Socket } from 'socket.io-client';
 import { useGame } from '../../composables/useGame.js';
 import { useConfetti } from '../../composables/useConfetti.js';
@@ -203,25 +194,8 @@ export default defineComponent({
     connectionStatus: String,
   },
   setup(props) {
-    const gameState = ref<GameState>(
-      props.initialGameState || {
-        pairs: [],
-        currentPairIndex: 0,
-        phase: 'playing',
-        currentWord: '',
-        answerWord: '',
-        answerDisplay: '',
-        totalLetters: 0,
-        revealIndex: 0,
-        winner: '',
-        players: [],
-        currentPlayer: 1,
-        totalMoves: 0,
-        score: 0,
-        mistakes: 0,
-      }
-    );
-
+    const gameState = ref<GameState>(props.initialGameState);
+    const viewportStyle = useGameViewport();
     const waiting = ref(false);
     const isHowToPlayOpen = ref(false);
     const openHowToPlay = () => {
@@ -239,68 +213,35 @@ export default defineComponent({
 
     const confetti = useConfetti();
 
-    const displayChars = computed(() => (gameState.value.answerDisplay || '').split(''));
-    const gameOver = computed(() => !!gameState.value.winner);
-    const solvedPairs = computed(() => {
-      const pairs = gameState.value.pairs || [];
-      const count = gameState.value.currentPairIndex || 0;
-      if (count === 0 || pairs.length === 0) return [];
-      const solved = pairs.slice(0, count);
-      const chain: string[] = [];
-      for (const p of solved) {
-        if (chain.length === 0) chain.push(p[0]);
-        chain.push(p[1]);
+    const gameOver = computed(() => gameState.value.phase === 'game-over');
+    watch(gameOver, (over) => {
+      if (over && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) confetti.fire();
+    });
+    watch(guessInputRef, (input) => {
+      if (input && document.activeElement === document.body && !window.matchMedia('(pointer: coarse)').matches) {
+        input.focus({ preventScroll: true });
       }
-      return chain;
-    });
+    }, { flush: 'post' });
 
-    watch(() => gameState.value.currentWord, () => {
-      playerGuess.value = '';
-      submitting.value = false;
-    });
-
-    watch(() => gameState.value.answerDisplay, () => {
-      submitting.value = false;
-    });
-
-    watch(
-      () => gameState.value?.winner,
-      (winner) => {
-        if (winner) {
-          confetti.fire();
-        }
-      }
-    );
-
-    watch(submitting, (val) => {
-      if (!val) {
-        const isCoarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
-        if (!isCoarsePointer) {
-          nextTick(() => {
-            guessInputRef.value?.focus();
-          });
-        }
-      }
-    });
+    function sendMove(action: 'retry' | 'finish' | 'submit-guess', guess?: string) {
+      if (submitting.value || gameOver.value) return;
+      submitting.value = true;
+      confirmFinish.value = false;
+      props.socket.emit('make-move', { roomKey: props.roomKey, action, guess });
+    }
 
     function submitGuess() {
       const guess = (playerGuess.value || '').trim().toLowerCase();
       if (!guess || gameOver.value || submitting.value || !props.socket) return;
       if (!/^[a-z]+$/.test(guess)) {
-        validationError.value = 'Enter a single word using letters A-Z only (no spaces or punctuation).';
+        validationError.value = 'Use letters A-Z only. No mistake added.';
+        guessInputRef.value?.focus();
         return;
       }
 
-      validationError.value = '';
-      confirmFinish.value = false;
       playerGuess.value = '';
-      submitting.value = true;
-      props.socket.emit('make-move', {
-        roomKey: props.roomKey,
-        action: 'submit-guess',
-        guess,
-      });
-      guessInputRef.value?.focus();
+      sendMove('submit-guess', guess);
+      guessInputRef.value?.focus({ preventScroll: true });
     }
 
     function requestFinishGame() {
@@ -315,15 +256,7 @@ export default defineComponent({
       }
       if (confirmFinishTimer) clearTimeout(confirmFinishTimer);
       confirmFinish.value = false;
-      finishGame();
-    }
-
-    function finishGame() {
-      if (!props.socket || gameOver.value) return;
-      props.socket.emit('make-move', {
-        roomKey: props.roomKey,
-        action: 'finish',
-      });
+      sendMove('finish');
     }
 
     function handlePlayAgain() {
@@ -344,7 +277,10 @@ export default defineComponent({
       gameState,
       gameOver: () => !!gameState.value?.winner,
       lobbyRoute: '/infinite-word-chain/lobby',
-      onGameState: (newState: any) => {
+      onGameState: (newState: GameState) => {
+        playerGuess.value = '';
+        validationError.value = '';
+        confirmFinish.value = false;
         gameState.value = newState;
         submitting.value = false;
         if (newState.totalMoves === 0) {
@@ -369,13 +305,11 @@ export default defineComponent({
       validationError,
       confirmFinish,
       guessInputRef,
-      displayChars,
+      viewportStyle,
       gameOver,
-      solvedPairs,
-      confetti,
+      sendMove,
       submitGuess,
       requestFinishGame,
-      finishGame,
       handlePlayAgain,
     };
   },
@@ -386,3 +320,14 @@ export default defineComponent({
   },
 });
 </script>
+
+<style scoped>
+.chain { container-type: size; }
+@container (max-height: 460px) {
+  .puzzle { padding: 0.5rem; }
+  .phrase { margin-block: 0.5rem; font-size: 1.25rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chain * { animation: none !important; transition: none !important; }
+}
+</style>

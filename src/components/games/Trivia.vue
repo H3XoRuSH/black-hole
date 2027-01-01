@@ -211,7 +211,8 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, PropType, ref, watch, onBeforeUnmount } from 'vue';
+import { useGameViewport } from '../../composables/useGameViewport.js';
+import { defineComponent, PropType, ref, watch } from 'vue';
 import { Socket } from 'socket.io-client';
 import { useGame } from '../../composables/useGame.js';
 import { useConfetti } from '../../composables/useConfetti.js';
@@ -241,21 +242,7 @@ export default defineComponent({
     const userAnswer = ref('');
     const answerInput = ref<HTMLInputElement | null>(null);
 
-    const viewport = window.visualViewport;
-    const viewportStyle = ref({});
-    // Some phones pan the visual viewport while others resize the whole page.
-    function fitViewport() {
-      if (!viewport || viewport.scale !== 1) return;
-      const coveredBottom = window.innerHeight - viewport.height - viewport.offsetTop;
-      viewportStyle.value = {
-        'height': viewport.height + 'px',
-        'top': viewport.offsetTop + 'px',
-        '--covered-bottom': Math.max(0, coveredBottom) + 'px',
-      };
-    }
-    fitViewport();
-    viewport?.addEventListener('resize', fitViewport);
-    viewport?.addEventListener('scroll', fitViewport);
+    const viewportStyle = useGameViewport();
 
     watch(() => gameState.value.currentQuestionIndex, () => {
       userAnswer.value = '';
@@ -275,11 +262,6 @@ export default defineComponent({
         }
       }
     );
-
-    onBeforeUnmount(() => {
-      viewport?.removeEventListener('resize', fitViewport);
-      viewport?.removeEventListener('scroll', fitViewport);
-    });
 
     const game = useGame({
       socket: props.socket as any,

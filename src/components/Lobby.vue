@@ -17,7 +17,7 @@
     <div v-if="roomKey" class="room">
       <section class="invite">
         <GameArt :id="gameId" />
-        <div class="share">
+        <div v-if="gameId !== 'infinite-word-chain'" class="share">
           <h2>Room code</h2>
           <div class="code-row">
             <button @click="copyRoomKey" :aria-label="'Copy room code ' + roomKey" class="copy">
@@ -1065,6 +1065,7 @@ h1 {
 .room { display: grid; grid-template-columns: 42% minmax(0, 1fr); }
 .invite { border-right: 3px solid; }
 .art { border-bottom: 3px solid var(--ink); }
+.art:only-child { height: 100%; border-bottom: none; }
 .share { padding: 22px 24px 28px; }
 h2 { font: 850 24px/1.2 var(--font-display); margin-bottom: 16px; }
 h2 span { margin-left: auto; font-size: 18px; }
@@ -1119,6 +1120,7 @@ h2 span { margin-left: auto; font-size: 18px; }
   .room { display: block; box-shadow: 5px 5px #181527; }
   .invite { border: none; }
   .art { aspect-ratio: 2.9; }
+  .art:only-child { height: auto; border-bottom: 3px solid var(--ink); }
   .art :deep(svg:not(.backdrop)) { position: absolute; width: 62%; }
   .share { padding-bottom: 4px; }
   h2 { font-size: 20px; margin-bottom: 10px; }

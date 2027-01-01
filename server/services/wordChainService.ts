@@ -77,6 +77,13 @@ const FALLBACK_PAIRS: [string, string][] = [
   ['play', 'book'],
   // Chain S: town → hall → way → side → walk
   ['town', 'hall'], ['hall', 'way'], ['way', 'side'], ['side', 'walk'],
+  // Connect the ends of the offline chains back into the pool.
+  ['bug', 'report'], ['report', 'card'], ['bench', 'press'], ['press', 'room'],
+  ['fold', 'out'], ['hop', 'scotch'], ['scotch', 'tape'], ['mix', 'tape'],
+  ['maker', 'space'], ['space', 'ship'], ['pool', 'table'], ['table', 'top'],
+  ['top', 'dog'], ['bowl', 'game'], ['rail', 'road'], ['farm', 'house'],
+  ['owl', 'pellet'], ['pellet', 'gun'], ['gun', 'fire'], ['front', 'door'],
+  ['drive', 'way'],
 ];
 
 async function callDeepSeekSafe(messages: { role: string; content: string }[]): Promise<string | null> {
@@ -110,15 +117,6 @@ function parsePairs(text: string): [string, string][] | null {
   return null;
 }
 
-function shuffleArray<T>(arr: T[]): T[] {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
 const starters = ['time', 'coffee', 'snow', 'fire', 'river', 'stone', 'night', 'sun', 'star', 'beach', 'field', 'wind', 'rain', 'moon', 'gold', 'iron', 'candle', 'maple', 'oak', 'white', 'black', 'green', 'blue', 'red', 'bright', 'dark', 'sweet', 'deep', 'high', 'wild', 'cold', 'warm', 'soft', 'hard', 'round', 'sharp', 'silver', 'copper', 'steel', 'brick', 'apple', 'ocean', 'mountain', 'forest', 'desert', 'cloud', 'storm', 'thunder', 'lightning', 'crystal', 'diamond', 'emerald', 'ruby', 'pearl', 'ivory', 'pine', 'cedar', 'bamboo', 'rose', 'lily', 'tiger', 'wolf', 'eagle', 'hawk', 'fox', 'bear', 'deer', 'falcon', 'lake', 'garden', 'meadow', 'valley', 'canyon', 'summer', 'winter', 'spring', 'autumn', 'dawn', 'dusk', 'shadow', 'flame', 'ice', 'frost', 'moss', 'vine', 'clay', 'sand', 'dust', 'ash'];
 
 const SUFFIX_WORDS = ['brighten', 'brightener', 'brighteners', 'brightness', 'brightside', 'brightsides', 'darken', 'darkener', 'darkness', 'soften', 'softener', 'softeners', 'sweeten', 'sweetener', 'sweeteners', 'sweetness', 'hardness', 'harder', 'hardest', 'coldness', 'warmer', 'warmest', 'warmth', 'whiteness', 'whiten', 'whitener', 'blackness', 'blacken', 'redness', 'redden', 'blueness', 'bluish', 'greenness', 'greenish', 'roundness', 'sharpen', 'sharpness', 'widen', 'width', 'height', 'depth', 'length', 'strong', 'stronger', 'strongest', 'weak', 'weaken', 'weakness'];
@@ -136,6 +134,7 @@ const BANNED_WORDS = new Set([
 ]);
 
 function isValidPair(pair: [string, string]): boolean {
+  if (!pair.every((word) => /^[a-z]+$/.test(word))) return false;
   if (pair[0].length < 3 || pair[1].length < 3) return false;
   if (BANNED_WORDS.has(pair[0]) || BANNED_WORDS.has(pair[1])) return false;
   if (pair[0] === pair[1] || pair[1].startsWith(pair[0]) || pair[0].startsWith(pair[1])) return false;
@@ -155,7 +154,7 @@ function repairChain(pairs: [string, string][], count: number, startFrom?: strin
       } else {
         const fix = FALLBACK_PAIRS.find((f) => f[0] === startFrom);
         if (fix) result.push(fix);
-        else result.push(p);
+        else continue;
       }
     } else {
       const expected = result[result.length - 1][1];
@@ -203,9 +202,15 @@ export async function generateCompoundPairs(count: number, startFrom?: string, d
     }
   }
 
-  if (startFrom) {
-    const match = FALLBACK_PAIRS.filter((p) => p[0] === startFrom);
-    if (match.length > 0) return match.slice(0, count);
+  // Follow matching links even offline. Never substitute an unrelated starter.
+  const result: [string, string][] = [];
+  let word = startFrom;
+  while (result.length < count) {
+    const options = word ? FALLBACK_PAIRS.filter(([first]) => first === word) : FALLBACK_PAIRS;
+    if (!options.length) break;
+    const next = options[Math.floor(Math.random() * options.length)];
+    result.push(next);
+    word = next[1];
   }
-  return shuffleArray(FALLBACK_PAIRS).slice(0, count);
+  return result;
 }

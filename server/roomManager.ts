@@ -282,8 +282,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       gs.daubed = gs.daubed[playerNum] ? { [playerNum]: gs.daubed[playerNum] } : {};
     }
     if (room.gameId === 'infinite-word-chain') {
-      gs.pairs = gs.pairs.slice(0, gs.currentPairIndex);
-      delete gs.answerWord;
+      delete gs.pendingPairs;
     }
 
     if (Array.isArray(gs.players)) {

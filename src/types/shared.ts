@@ -413,13 +413,10 @@ export interface EscapeRoomGameState {
 }
 
 export interface InfiniteWordChainGameState {
-  pairs: [string, string][];
-  currentPairIndex: number;
-  phase: 'playing' | 'game-over';
+  solvedPairs: [string, string][];
+  phase: 'loading' | 'playing' | 'load-error' | 'game-over';
   currentWord: string;
-  answerWord: string;
   answerDisplay: string;
-  totalLetters: number;
   revealIndex: number;
   winner: string;
   players: Player[];

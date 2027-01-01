@@ -5,29 +5,21 @@ import {
   onGameStart,
   makeMove,
 } from '../infinite-word-chain.js';
-import type { InfiniteWordChainGameState } from '../../../src/types/shared.js';
+import { generateCompoundPairs } from '../../services/wordChainService.js';
 import { createRoom, createSocketMock } from './helpers.js';
+
+vi.mock('../../services/deepseek.js', () => ({ callDeepSeek: vi.fn() }));
 
 vi.mock('../../services/wordChainService.js', () => ({
   generateCompoundPairs: vi.fn(async () => [['coffee', 'cake'], ['cake', 'walk']]),
 }));
 
-const stateWithPlayers = (overrides: Partial<InfiniteWordChainGameState> = {}): InfiniteWordChainGameState => ({
-  pairs: [['coffee', 'cake']],
-  currentPairIndex: 0,
-  phase: 'playing',
+const stateWithPlayers = () => ({
+  ...createInitialState('p1'),
+  phase: 'playing' as const,
+  pendingPairs: [['coffee', 'cake'], ['cake', 'walk']] as [string, string][],
   currentWord: 'coffee',
-  answerWord: 'cake',
   answerDisplay: 'c___',
-  totalLetters: 4,
-  revealIndex: 0,
-  winner: '',
-  players: [{ id: 'p1', player: 1, ready: false, name: 'Alice' }],
-  currentPlayer: 1,
-  totalMoves: 0,
-  score: 0,
-  mistakes: 0,
-  ...overrides,
 });
 
 afterEach(() => {
@@ -37,8 +29,8 @@ afterEach(() => {
 describe('createInitialState / resetState / onGameStart', () => {
   it('creates an initial state', () => {
     const state = createInitialState('p1');
-    expect(state.phase).toBe('playing');
-    expect(state.pairs).toEqual([]);
+    expect(state.phase).toBe('loading');
+    expect(state.pendingPairs).toEqual([]);
     expect(state.score).toBe(0);
   });
 
@@ -52,9 +44,9 @@ describe('createInitialState / resetState / onGameStart', () => {
     const state = stateWithPlayers();
     const room = createRoom('infinite-word-chain', state);
     await onGameStart(room);
-    expect(state.pairs).toEqual([['coffee', 'cake'], ['cake', 'walk']]);
+    expect(state.pendingPairs).toEqual([['coffee', 'cake'], ['cake', 'walk']]);
     expect(state.currentWord).toBe('coffee');
-    expect(state.answerWord).toBe('cake');
+    expect(state.pendingPairs[0][1]).toBe('cake');
   });
 });
 
@@ -65,7 +57,8 @@ describe('makeMove - submit-guess', () => {
     const socket = createSocketMock('p1');
     expect(await makeMove(room, socket, { action: 'submit-guess', guess: 'cake' })).toBe(true);
     expect(state.score).toBe(1);
-    expect(state.currentPairIndex).toBe(1);
+    expect(state.solvedPairs).toEqual([['coffee', 'cake']]);
+    expect(state.currentWord).toBe('cake');
   });
 
   it('reveals a letter on a wrong guess', async () => {
@@ -87,7 +80,7 @@ describe('makeMove - submit-guess', () => {
   });
 
   it('rejects moves after the game is over', async () => {
-    const state = stateWithPlayers({ phase: 'game-over', winner: 'Final Score: 5' });
+    const state = { ...stateWithPlayers(), phase: 'game-over' as const, winner: 'Final Score: 5' };
     const room = createRoom('infinite-word-chain', state);
     const socket = createSocketMock('p1');
     expect(await makeMove(room, socket, { action: 'submit-guess', guess: 'cake' })).toBe(false);
@@ -96,11 +89,67 @@ describe('makeMove - submit-guess', () => {
 
 describe('makeMove - finish', () => {
   it('ends the game with the current score', async () => {
-    const state = stateWithPlayers({ score: 3 });
+    const state = { ...stateWithPlayers(), score: 3 };
     const room = createRoom('infinite-word-chain', state);
     const socket = createSocketMock('p1');
     expect(await makeMove(room, socket, { action: 'finish' })).toBe(true);
     expect(state.phase).toBe('game-over');
     expect(state.winner).toBe('Final Score: 3');
+  });
+});
+
+describe('batch boundary', () => {
+  const socket = createSocketMock();
+  const guess = { action: 'submit-guess', guess: 'cake' };
+  function finalLink() {
+    const gameState = stateWithPlayers();
+    gameState.pendingPairs.pop();
+    return createRoom('infinite-word-chain', gameState);
+  }
+
+  it('commits once before awaiting the continuation', async () => {
+    const room = finalLink();
+    vi.mocked(generateCompoundPairs).mockResolvedValueOnce([['cake', 'walk']]);
+    const first = makeMove(room, socket, guess);
+    expect(room.gameState).toMatchObject({ phase: 'loading', score: 1, currentWord: '' });
+    expect(await makeMove(room, socket, guess)).toBe(false);
+    expect(await first).toBe(true);
+    expect(generateCompoundPairs).toHaveBeenCalledExactlyOnceWith(30, 'cake');
+    expect(room.gameState).toMatchObject({
+      totalMoves: 1, mistakes: 0, score: 1, currentWord: 'cake', answerDisplay: 'w___',
+    });
+  });
+
+  it('keeps the full recap through failure and a disconnected retry', async () => {
+    const room = finalLink();
+    vi.mocked(generateCompoundPairs).mockRejectedValueOnce(new Error()).mockResolvedValueOnce([['sun', 'rise']]);
+    await makeMove(room, socket, guess);
+    expect(room.gameState.phase).toBe('load-error');
+    await makeMove(room, socket, { action: 'retry' });
+    expect(room.gameState.phase).toBe('load-error');
+    await makeMove(room, socket, { action: 'finish' });
+    expect(room.gameState).toMatchObject({ winner: 'Final Score: 1', solvedPairs: [['coffee', 'cake']] });
+  });
+
+  it('retries an empty batch from the last solution without another point', async () => {
+    const room = finalLink();
+    vi.mocked(generateCompoundPairs).mockResolvedValueOnce([]).mockResolvedValueOnce([['cake', 'mix']]);
+    await makeMove(room, socket, guess);
+    await makeMove(room, socket, { action: 'retry' });
+    expect(generateCompoundPairs).toHaveBeenLastCalledWith(30, 'cake');
+    expect(room.gameState).toMatchObject({ score: 1, currentWord: 'cake', phase: 'playing' });
+  });
+});
+
+describe('word generation', () => {
+  it('follows connected offline links and stops when no continuation exists', async () => {
+    const service = await vi.importActual<typeof import('../../services/wordChainService.js')>('../../services/wordChainService.js');
+    const pairs = await service.generateCompoundPairs(60, 'coffee');
+    expect(pairs).toHaveLength(60);
+    expect(pairs[0][0]).toBe('coffee');
+    for (let i = 1; i < pairs.length; i++) {
+      expect(pairs[i][0]).toBe(pairs[i - 1][1]);
+    }
+    expect(await service.generateCompoundPairs(30, 'unknown')).toEqual([]);
   });
 });
