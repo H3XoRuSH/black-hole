@@ -95,8 +95,8 @@
       <div v-if="gameOver" class="text-base sm:text-lg font-black uppercase tracking-wide break-words" :class="winnerTextClass">
         Game Over! {{ winner }}
       </div>
-      <div v-if="!gameOver" class="text-sm font-black uppercase tracking-wider transition-all duration-300" :class="turnTextColor">
-        {{ currentPlayer === player ? 'Your Turn' : "Opponent's Turn" }}
+      <div v-if="!gameOver" class="text-sm font-black uppercase tracking-wider transition-all duration-300" :class="statusText ? 'text-neo-text' : turnTextColor">
+        {{ statusText || (currentPlayer === player ? 'Your Turn' : "Opponent's Turn") }}
       </div>
       <div class="text-xs font-bold text-neo-text/60 mt-0.5 sm:mt-1">
         You are {{ youLabel }}
@@ -183,6 +183,10 @@ export default defineComponent({
       default: '',
     },
     turnLabel: { type: String, default: 'TURN' },
+    statusText: {
+      type: String,
+      default: '',
+    },
     extraInfo: {
       type: String,
       default: '',

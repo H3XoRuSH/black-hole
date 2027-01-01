@@ -9,15 +9,18 @@ const FLEET_SPECS = [
 ];
 
 export const validatePlacement = (ships: Ship[]): boolean => {
-  if (ships.length !== FLEET_SPECS.length) return false;
+  if (!Array.isArray(ships) || ships.length !== FLEET_SPECS.length) return false;
   const board = Array(6).fill(null).map(() => Array(6).fill(false));
 
   for (const spec of FLEET_SPECS) {
-    const ship = ships.find((s) => s.name === spec.name);
-    if (!ship) return false;
+    const ship = ships.find((s) => s && s.name === spec.name);
+    if (!ship || !Array.isArray(ship.coordinates)) return false;
     if (ship.coordinates.length !== spec.size) return false;
+    if (!ship.coordinates.every((c) => Array.isArray(c) && c.length === 2 && Number.isInteger(c[0]) && Number.isInteger(c[1]))) {
+      return false;
+    }
 
-    const coords = ship.coordinates;
+    const coords = [...ship.coordinates];
     const isHorizontal = coords.every((c) => c[0] === coords[0][0]);
     const isVertical = coords.every((c) => c[1] === coords[0][1]);
 
@@ -135,7 +138,7 @@ export const makeMove = (
     }
 
     const { row, col } = data;
-    if (row < 0 || row > 5 || col < 0 || col > 5) {
+    if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row > 5 || col < 0 || col > 5) {
       socket.emit('invalid-move', { message: 'Shot out of bounds.' });
       return false;
     }
@@ -195,6 +198,10 @@ export const makeMove = (
 
     gameState.players.forEach((p) => (p.ready = false));
     return true;
+  }
+
+  if (gameState.phase === 'game-over') {
+    socket.emit('invalid-move', { message: 'Game is already over.' });
   }
 
   return false;

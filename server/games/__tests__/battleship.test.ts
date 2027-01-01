@@ -131,6 +131,16 @@ describe('makeMove - placement', () => {
     const socket = createSocketMock('p1');
     expect(makeMove(room, socket, { action: 'place-ships', ships: validFleet() })).toBe(false);
   });
+
+  it('rejects shooting while waiting for the opponent to deploy', () => {
+    const state = stateWithPlayers({ p1Placed: true, p1Ships: validFleet() });
+    const room = createRoom('battleship', state);
+    const socket = createSocketMock('p1');
+    expect(makeMove(room, socket, { action: 'shoot', row: 0, col: 0 })).toBe(false);
+    expect(state.p1Shots).toEqual([]);
+    expect(state.phase).toBe('placement');
+    expect(socket.emitted).toContainEqual(expect.objectContaining({ event: 'invalid-move' }));
+  });
 });
 
 describe('makeMove - shooting', () => {
@@ -179,6 +189,11 @@ describe('makeMove - shooting', () => {
     });
     expect(state.phase).toBe('game-over');
     expect(state.winner).toContain('Alice');
+    // Subsequent shots cannot re-end the game or record extra hits.
+    const extraSocket = createSocketMock('p1');
+    expect(makeMove(room, extraSocket, { action: 'shoot', row: 0, col: 5 })).toBe(false);
+    expect(state.p1Shots).toHaveLength(7);
+    expect(extraSocket.emitted).toContainEqual(expect.objectContaining({ event: 'invalid-move' }));
   });
 
   it('rejects shooting out of turn', () => {
@@ -195,21 +210,27 @@ describe('makeMove - shooting', () => {
     expect(makeMove(room, socket, { action: 'shoot', row: 6, col: 0 })).toBe(false);
   });
 
-  it('rejects shooting the same coordinate twice', () => {
+  it('rejects shooting the same coordinate twice without advancing the turn', () => {
     const state = playingState();
     state.p1Shots = [[0, 0]];
     const room = createRoom('battleship', state);
     const socket = createSocketMock('p1');
     expect(makeMove(room, socket, { action: 'shoot', row: 0, col: 0 })).toBe(false);
+    expect(state.currentPlayer).toBe(1);
+    expect(state.p1Shots).toHaveLength(1);
   });
 });
 
 describe('getFilteredState', () => {
-  it('hides unsunk ship positions from the opponent', () => {
+  it('hides unsunk ship positions from both opponents during placement and play', () => {
     const state = playingState();
-    const filtered = getFilteredState(state, 1);
-    // Player 2 ships: only coordinates hit by player 1's shots are visible.
-    expect(filtered.p2Ships[0].coordinates).toEqual([]);
+    const p1View = getFilteredState(state, 1);
+    const p2View = getFilteredState(state, 2);
+    expect(p1View.p1Ships[0].coordinates).toHaveLength(3);
+    expect(p1View.p2Ships[0].coordinates).toEqual([]);
+    expect(p2View.p2Ships[0].coordinates).toHaveLength(3);
+    expect(p2View.p1Ships[0].coordinates).toEqual([]);
+
     state.p1Shots = [[1, 0]];
     const filteredAfter = getFilteredState(state, 1);
     expect(filteredAfter.p2Ships[0].coordinates).toEqual([[1, 0]]);

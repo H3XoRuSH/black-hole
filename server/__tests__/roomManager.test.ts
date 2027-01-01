@@ -4,6 +4,7 @@ import * as jigsaw from '../games/jigsaw.js';
 import * as spotIt from '../games/spotIt.js';
 import * as connectFour from '../games/connectFour.js';
 import * as blackHole from '../games/blackHole.js';
+import * as battleship from '../games/battleship.js';
 
 describe('roomManager.makeMove turn checking', () => {
   const mockIo = {
@@ -325,5 +326,90 @@ describe('roomManager.makeMove turn checking', () => {
     expect(socketP3.emit).toHaveBeenCalledWith('room-validation-error', {
       message: 'Room does not exist.',
     });
+  });
+
+  it('filters Battleship fleets across deployment, shots, reconnect, and rematch', async () => {
+    const delivered: Record<string, Array<{ event: string; payload: any }>> = {};
+    const trackingIo = {
+      to: (target: string) => ({
+        emit: (event: string, payload: any) => {
+          delivered[target] = delivered[target] || [];
+          delivered[target].push({ event, payload });
+        },
+      }),
+      emit: vi.fn(),
+    } as any;
+
+    const rm = createRoomManager({ battleship: battleship as any });
+    const p1 = createMockSocket('bs-p1');
+    const p2 = createMockSocket('bs-p2');
+    const roomKey = rm.createRoom('battleship', p1);
+    const p1Token = p1.emit.mock.calls[0][1].sessionToken;
+    rm.joinRoom(roomKey, 'battleship', p2, trackingIo);
+    const p2Token = p2.emit.mock.calls[0][1].sessionToken;
+    rm.toggleReady(roomKey, p1, trackingIo);
+    rm.toggleReady(roomKey, p2, trackingIo);
+    rm.startGame(roomKey, p1, trackingIo);
+
+    const p1Fleet = [
+      { name: 'Cruiser', size: 3, coordinates: [[0, 0], [0, 1], [0, 2]] },
+      { name: 'Destroyer', size: 2, coordinates: [[2, 0], [2, 1]] },
+      { name: 'Patrol Boat', size: 2, coordinates: [[4, 0], [4, 1]] },
+    ];
+    const p2Fleet = [
+      { name: 'Cruiser', size: 3, coordinates: [[1, 0], [1, 1], [1, 2]] },
+      { name: 'Destroyer', size: 2, coordinates: [[3, 0], [3, 1]] },
+      { name: 'Patrol Boat', size: 2, coordinates: [[5, 0], [5, 1]] },
+    ];
+
+    // P1 deploys first; P2 must not see P1's ship coordinates.
+    await rm.makeMove({ roomKey, action: 'place-ships', ships: p1Fleet }, p1, trackingIo);
+    const p2AfterP1Deploy = delivered['bs-p2'].filter((e) => e.event === 'game-state').at(-1)?.payload;
+    expect(p2AfterP1Deploy.p1Placed).toBe(true);
+    expect(p2AfterP1Deploy.p1Ships.every((s: any) => s.coordinates.length === 0)).toBe(true);
+
+    // Waiting player P1 cannot shoot before P2 deploys.
+    await rm.makeMove({ roomKey, action: 'shoot', row: 1, col: 0 }, p1, trackingIo);
+    expect(p1.emit).toHaveBeenCalledWith('invalid-move', expect.objectContaining({ message: expect.any(String) }));
+
+    // P2 deploys; combat begins.
+    await rm.makeMove({ roomKey, action: 'place-ships', ships: p2Fleet }, p2, trackingIo);
+    const p1Combat = delivered['bs-p1'].filter((e) => e.event === 'game-state').at(-1)?.payload;
+    expect(p1Combat.phase).toBe('playing');
+    expect(p1Combat.p1Ships[0].coordinates).toHaveLength(3);
+    expect(p1Combat.p2Ships.every((s: any) => s.coordinates.length === 0)).toBe(true);
+
+    // P1 hits (1, 0); P1 sees only that hit on P2's cruiser.
+    await rm.makeMove({ roomKey, action: 'shoot', row: 1, col: 0 }, p1, trackingIo);
+    const p1AfterShot = delivered['bs-p1'].filter((e) => e.event === 'game-state').at(-1)?.payload;
+    expect(p1AfterShot.p2Ships[0].coordinates).toEqual([[1, 0]]);
+    expect(p1AfterShot.p2Ships[1].coordinates).toEqual([]);
+
+    // Reconnect both players and verify viewer filtering on reconnect-success.
+    const p1Reconnected = createMockSocket('bs-p1-re');
+    rm.reconnectRoom(roomKey, 1, p1Reconnected, trackingIo, p1Token);
+    const p1ReconnectState = p1Reconnected.emit.mock.calls.find((c: any[]) => c[0] === 'reconnect-success')?.[1].gameState;
+    expect(p1ReconnectState.p1Ships[0].coordinates).toHaveLength(3);
+    expect(p1ReconnectState.p2Ships[0].coordinates).toEqual([[1, 0]]);
+    expect(p1ReconnectState.p2Ships[1].coordinates).toEqual([]);
+
+    const p2Reconnected = createMockSocket('bs-p2-re');
+    rm.reconnectRoom(roomKey, 2, p2Reconnected, trackingIo, p2Token);
+    const p2ReconnectState = p2Reconnected.emit.mock.calls.find((c: any[]) => c[0] === 'reconnect-success')?.[1].gameState;
+    expect(p2ReconnectState.p2Ships[0].coordinates).toHaveLength(3);
+    expect(p2ReconnectState.p1Ships.every((s: any) => s.coordinates.length === 0)).toBe(true);
+
+    // Rematch resets to placement and clears fleets/shots.
+    await rm.newGame(roomKey, p1Reconnected, trackingIo);
+    await rm.newGame(roomKey, p2Reconnected, trackingIo);
+    const rematchState = delivered['bs-p1-re'].filter((e) => e.event === 'game-state').at(-1)?.payload;
+    expect(rematchState.phase).toBe('placement');
+    expect(rematchState.p1Placed).toBe(false);
+    expect(rematchState.p2Placed).toBe(false);
+    expect(rematchState.p1Ships).toEqual([]);
+    expect(rematchState.p2Ships).toEqual([]);
+    expect(rematchState.p1Shots).toEqual([]);
+    expect(rematchState.p2Shots).toEqual([]);
+    expect(rematchState.lastShotResult).toBeNull();
   });
 });
