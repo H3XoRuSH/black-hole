@@ -115,16 +115,12 @@ describe('createInitialState / resetState', () => {
 
 describe('onGameStart', () => {
   it('loads room data and initializes player paths', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({
-      ok: true,
-      json: async () => testRoomData,
-    })));
-    const state = stateWithPlayers();
+    const state = stateWithPlayers({ selectedRoomId: 'abandoned-lab' });
     const room = createRoom('escape-room', state);
     await onGameStart(room);
-    expect(state.roomName).toBe('Test Room');
-    expect(state.locations).toHaveLength(2);
-    expect(state.visitedLocations).toEqual(['hall']);
+    expect(state.roomName).toBe('The Abandoned Lab');
+    expect(state.locations.length).toBeGreaterThan(0);
+    expect(state.visitedLocations).toEqual([state.locations[0].id]);
     expect(state.playerNodePaths.p1).toEqual([]);
     expect(state.playerInventories.p2).toEqual([]);
   });

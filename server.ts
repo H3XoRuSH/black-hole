@@ -40,10 +40,10 @@ try {
 
 const isProd = process.env.NODE_ENV === 'production';
 const allowedOrigin = process.env.ALLOWED_ORIGIN;
-const corsOrigin = isProd && allowedOrigin ? allowedOrigin : '*';
+const corsOrigin: string | false = isProd ? (allowedOrigin || false) : '*';
 
 if (isProd && !allowedOrigin) {
-  console.warn('[SECURITY] Running in production mode without ALLOWED_ORIGIN configured. CORS is defaulting to "*".');
+  console.warn('[SECURITY] Running in production mode without ALLOWED_ORIGIN configured. Cross-origin CORS requests are disabled.');
 }
 
 const trustProxy = process.env.TRUST_PROXY === 'true' || process.env.TRUST_PROXY === '1';
@@ -58,23 +58,44 @@ if (trustProxy) {
 }
 
 app.use(helmet({
-  contentSecurityPolicy: false,
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ['\'self\''],
+      scriptSrc: ['\'self\''],
+      styleSrc: ['\'self\'', '\'unsafe-inline\''],
+      imgSrc: ['\'self\'', 'data:', 'blob:'],
+      connectSrc: ['\'self\'', 'ws:', 'wss:', ...(allowedOrigin ? [allowedOrigin] : [])],
+      fontSrc: ['\'self\'', 'data:'],
+      mediaSrc: ['\'self\'', 'data:', 'blob:'],
+      objectSrc: ['\'none\''],
+      baseUri: ['\'self\''],
+      frameAncestors: ['\'self\''],
+    },
+  },
   crossOriginEmbedderPolicy: false,
 }));
 
 const server = createServer(app);
 const io = new Server(server, {
+  maxHttpBufferSize: 512 * 1024,
   cors: {
     origin: corsOrigin,
     methods: ['GET', 'POST'],
   },
 });
 
+function isRecord(value: unknown): value is Record<string, any> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 function getClientIp(socket: Socket): string {
   if (trustProxy) {
     const forwarded = socket.handshake.headers['x-forwarded-for'];
     if (typeof forwarded === 'string') {
-      return forwarded.split(',')[0].trim();
+      const parts = forwarded.split(',').map((part) => part.trim()).filter(Boolean);
+      if (parts.length > 0) {
+        return parts[parts.length - 1];
+      }
     }
   }
   return socket.handshake.address || socket.id;
@@ -109,7 +130,9 @@ app.get('/health', (req, res) => {
 });
 
 app.use('/api/escape-rooms', (req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', corsOrigin);
+  if (typeof corsOrigin === 'string') {
+    res.setHeader('Access-Control-Allow-Origin', corsOrigin);
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') {
@@ -132,20 +155,6 @@ app.get('/api/escape-rooms', (req, res) => {
     res.json(list);
   } catch {
     res.status(500).json({ error: 'Failed to fetch escape rooms.' });
-  }
-});
-
-app.get('/api/escape-rooms/:id', (req, res) => {
-  try {
-    const { id } = req.params;
-    const room = escapeRooms[id];
-    if (!room) {
-      res.status(404).json({ error: `Escape room with ID "${id}" not found` });
-      return;
-    }
-    res.json(room);
-  } catch {
-    res.status(500).json({ error: 'Failed to fetch escape room details.' });
   }
 });
 
@@ -179,170 +188,215 @@ const rooms = createRoomManager({
 io.on('connection', (socket: Socket) => {
   console.log('A player connected:', socket.id);
 
-  socket.on('create-room', ({ gameId } = { gameId: 'black-hole' }) => {
+  socket.on('create-room', (payload: unknown) => {
     const ip = getClientIp(socket);
     if (!globalRateLimiter.consume(`create:${ip}`, 10, 60000)) {
       socket.emit('room-error', { message: 'Creating rooms too quickly. Please wait a moment.' });
       return;
     }
-    const safeGameId = typeof gameId === 'string' ? gameId : 'black-hole';
-    const roomKey = rooms.createRoom(safeGameId, socket);
-    console.log(`Room created: ${roomKey}, Player 1: ${socket.id}, Game: ${safeGameId}`);
+    const gameId = isRecord(payload) && typeof payload.gameId === 'string' ? payload.gameId : 'black-hole';
+    const roomKey = rooms.createRoom(gameId, socket);
+    if (roomKey) {
+      console.log(`Room created: ${roomKey}, Player 1: ${socket.id}, Game: ${gameId}`);
+    }
   });
 
-  socket.on('join-room', ({ roomKey, gameId }: { roomKey: string; gameId: string }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.joinRoom(roomKey, gameId, socket, io);
+  socket.on('join-room', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    const ip = getClientIp(socket);
+    if (!globalRateLimiter.consume(`join:${ip}`, 20, 60000)) {
+      socket.emit('room-error', { message: 'Joining rooms too quickly. Please wait a moment.' });
+      return;
+    }
+    const gameId = typeof payload.gameId === 'string' ? payload.gameId : '';
+    rooms.joinRoom(payload.roomKey, gameId, socket, io);
   });
 
-  socket.on('validate-room', ({ roomKey }: { roomKey: string }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.validateRoom(roomKey, socket);
+  socket.on('validate-room', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    const ip = getClientIp(socket);
+    if (!globalRateLimiter.consume(`validate:${ip}`, 30, 60000)) {
+      socket.emit('room-validation-error', { message: 'Too many room checks. Please wait a moment.' });
+      return;
+    }
+    rooms.validateRoom(payload.roomKey, socket);
   });
 
-  socket.on('make-move', (data: any) => {
-    rooms.makeMove(data, socket, io);
+  socket.on('make-move', (data: unknown) => {
+    if (!isRecord(data) || typeof data.roomKey !== 'string') return;
+    rooms.makeMove(data, socket, io).catch((err) => {
+      console.error('Error in make-move:', err);
+      socket.emit('invalid-move', { message: 'Failed to process move.' });
+    });
   });
 
-  socket.on('request-recap', ({ roomKey, retry }: { roomKey: string; retry?: boolean }) => {
-    if (typeof roomKey !== 'string') return;
-    if (!globalRateLimiter.consume(`recap:${socket.id}`, 5, 60000)) {
+  socket.on('request-recap', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    const ip = getClientIp(socket);
+    if (!globalRateLimiter.consume(`recap:${ip}`, 5, 60000)) {
       socket.emit('recap-error', { message: 'Recap requested too frequently.' });
       return;
     }
-    rooms.requestRecap(roomKey, socket, io, { retry: Boolean(retry) });
+    rooms.requestRecap(payload.roomKey, socket, io, { retry: Boolean(payload.retry) });
   });
 
-  socket.on('recap-question', ({ roomKey, question }: { roomKey: string; question: string }) => {
-    if (typeof roomKey !== 'string' || typeof question !== 'string') return;
-    if (!globalRateLimiter.consume(`ai-recap:${socket.id}`, 6, 60000)) {
+  socket.on('recap-question', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string' || typeof payload.question !== 'string') return;
+    const ip = getClientIp(socket);
+    if (!globalRateLimiter.consume(`ai-recap:${ip}`, 6, 60000)) {
       socket.emit('recap-error', { message: 'Asking questions too fast. Please slow down.' });
       return;
     }
-    rooms.recapQuestion(roomKey, socket, { question });
+    rooms.recapQuestion(payload.roomKey, socket, { question: payload.question });
   });
 
-  socket.on('new-game', ({ roomKey }: { roomKey: string }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.newGame(roomKey, socket, io);
+  socket.on('new-game', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    rooms.newGame(payload.roomKey, socket, io).catch((err) => {
+      console.error('Error in new-game:', err);
+      socket.emit('room-error', { message: 'Failed to start a new game.' });
+    });
   });
 
-  socket.on('leave-room', ({ roomKey }: { roomKey: string }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.leaveRoom(roomKey, socket, io);
+  socket.on('leave-room', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    rooms.leaveRoom(payload.roomKey, socket, io);
   });
 
-  socket.on('toggle-ready', ({ roomKey }: { roomKey: string }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.toggleReady(roomKey, socket, io);
+  socket.on('toggle-ready', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    rooms.toggleReady(payload.roomKey, socket, io);
   });
 
-  socket.on('rename-player', ({ roomKey, name }: { roomKey: string; name: string }) => {
-    if (typeof roomKey !== 'string' || typeof name !== 'string') return;
-    rooms.renamePlayer(roomKey, socket, name, io);
+  socket.on('rename-player', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string' || typeof payload.name !== 'string') return;
+    rooms.renamePlayer(payload.roomKey, socket, payload.name, io);
   });
 
-  socket.on('start-game', ({ roomKey }: { roomKey: string }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.startGame(roomKey, socket, io);
+  socket.on('start-game', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    rooms.startGame(payload.roomKey, socket, io);
   });
 
-  socket.on('add-ai', ({ roomKey, difficulty }: { roomKey: string; difficulty?: 'easy' | 'medium' | 'hard' }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.addAI(roomKey, difficulty || 'hard', socket, io);
+  socket.on('add-ai', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    const difficulty = typeof payload.difficulty === 'string' ? payload.difficulty : 'hard';
+    rooms.addAI(payload.roomKey, difficulty as 'easy' | 'medium' | 'hard', socket, io);
   });
 
-  socket.on('change-difficulty', ({ roomKey, difficulty }: { roomKey: string; difficulty: 'easy' | 'medium' | 'hard' }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.changeDifficulty(roomKey, difficulty, socket, io);
+  socket.on('change-difficulty', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string' || typeof payload.difficulty !== 'string') return;
+    rooms.changeDifficulty(payload.roomKey, payload.difficulty as 'easy' | 'medium' | 'hard', socket, io);
   });
 
-  socket.on('remove-ai', ({ roomKey }: { roomKey: string }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.removeAI(roomKey, socket, io);
+  socket.on('remove-ai', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    rooms.removeAI(payload.roomKey, socket, io);
   });
 
-  socket.on('set-trivia-options', ({ roomKey, categorySlug, categoryName, difficulty, customTopic }: { roomKey: string; categorySlug?: string; categoryName?: string; difficulty?: string; customTopic?: string }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.setTriviaOptions(roomKey, socket, { categorySlug, categoryName, difficulty, customTopic }, io);
+  socket.on('set-trivia-options', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    rooms.setTriviaOptions(payload.roomKey, socket, {
+      categorySlug: typeof payload.categorySlug === 'string' ? payload.categorySlug : undefined,
+      categoryName: typeof payload.categoryName === 'string' ? payload.categoryName : undefined,
+      difficulty: typeof payload.difficulty === 'string' ? payload.difficulty : undefined,
+      customTopic: typeof payload.customTopic === 'string' ? payload.customTopic : undefined,
+    }, io);
   });
 
-  socket.on('generate-ai-trivia-questions', ({ roomKey, customTopic }: { roomKey: string; customTopic: string }) => {
-    if (typeof roomKey !== 'string') return;
-    if (!globalRateLimiter.consume(`ai-trivia:${socket.id}`, 5, 60000)) {
+  socket.on('generate-ai-trivia-questions', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string' || typeof payload.customTopic !== 'string') return;
+    const ip = getClientIp(socket);
+    if (!globalRateLimiter.consume(`ai-trivia:${ip}`, 5, 60000)) {
       socket.emit('trivia-options-error', { message: 'Generating questions too frequently. Please wait a minute.' });
       return;
     }
-    rooms.generateAiTriviaQuestions(roomKey, socket, { customTopic }, io);
+    rooms.generateAiTriviaQuestions(payload.roomKey, socket, { customTopic: payload.customTopic }, io).catch((err) => {
+      console.error('Error in generate-ai-trivia-questions:', err);
+      socket.emit('trivia-options-error', { message: 'Failed to generate AI questions.' });
+    });
   });
 
-  socket.on('set-pictionary-options', ({ roomKey, timerDuration, roundsPerPlayer }: { roomKey: string; timerDuration: number; roundsPerPlayer?: number }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.setPictionaryOptions(roomKey, socket, { timerDuration, roundsPerPlayer }, io);
+  socket.on('set-pictionary-options', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    rooms.setPictionaryOptions(payload.roomKey, socket, {
+      timerDuration: payload.timerDuration,
+      roundsPerPlayer: payload.roundsPerPlayer,
+    }, io);
   });
 
-  socket.on('set-escape-room-options', ({ roomKey, roomId }: { roomKey: string; roomId: string }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.setEscapeRoomOptions(roomKey, socket, { roomId }, io);
+  socket.on('set-escape-room-options', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string' || typeof payload.roomId !== 'string') return;
+    rooms.setEscapeRoomOptions(payload.roomKey, socket, { roomId: payload.roomId }, io);
   });
 
-  socket.on('set-snakes-ladders-options', ({ roomKey, boardType, gridSize, snakesCount, laddersCount }: { roomKey: string; boardType: 'classic' | 'random'; gridSize: number; snakesCount: number; laddersCount: number }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.setSnakesLaddersOptions(roomKey, socket, { boardType, gridSize, snakesCount, laddersCount }, io);
+  socket.on('set-snakes-ladders-options', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    rooms.setSnakesLaddersOptions(payload.roomKey, socket, {
+      boardType: payload.boardType,
+      gridSize: payload.gridSize,
+      snakesCount: payload.snakesCount,
+      laddersCount: payload.laddersCount,
+    }, io);
   });
 
-  socket.on('set-jigsaw-options', ({ roomKey, gridSize }: { roomKey: string; gridSize: 4 | 6 | 8 }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.setJigsawOptions(roomKey, socket, { gridSize }, io);
+  socket.on('set-jigsaw-options', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    rooms.setJigsawOptions(payload.roomKey, socket, { gridSize: payload.gridSize }, io);
   });
 
-  socket.on('set-blazing-eights-options', ({ roomKey, turnTimerSeconds }: { roomKey: string; turnTimerSeconds: number }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.setBlazingEightsOptions(roomKey, socket, { turnTimerSeconds }, io);
+  socket.on('set-blazing-eights-options', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    rooms.setBlazingEightsOptions(payload.roomKey, socket, { turnTimerSeconds: payload.turnTimerSeconds }, io);
   });
 
-  socket.on('send-chat', ({ roomKey, text }: { roomKey: string; text: string }) => {
-    if (typeof roomKey !== 'string') return;
+  socket.on('send-chat', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string' || typeof payload.text !== 'string') return;
     if (!globalRateLimiter.consume(`chat:${socket.id}`, 30, 10000)) {
       return;
     }
-    rooms.sendChat(roomKey, socket, { text }, io);
+    rooms.sendChat(payload.roomKey, socket, { text: payload.text }, io);
   });
 
-  socket.on('get-chat', ({ roomKey }: { roomKey: string }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.getChatMessages(roomKey, socket);
+  socket.on('get-chat', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    rooms.getChatMessages(payload.roomKey, socket);
   });
 
-  socket.on('draw-stroke', ({ roomKey, stroke }: { roomKey: string; stroke: any }) => {
-    if (typeof roomKey !== 'string' || !stroke) return;
-    rooms.updateDrawing(roomKey, socket, stroke);
+  socket.on('draw-stroke', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string' || !isRecord(payload.stroke)) return;
+    if (!globalRateLimiter.consume(`draw:${socket.id}`, 120, 1000)) return;
+    if ('action' in payload.stroke && !globalRateLimiter.consume(`draw-fill:${socket.id}`, 6, 2000)) return;
+    rooms.updateDrawing(payload.roomKey, socket, payload.stroke as any);
   });
 
-  socket.on('clear-canvas', ({ roomKey }: { roomKey: string }) => {
-    rooms.updateDrawing(roomKey, socket, null);
+  socket.on('clear-canvas', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    rooms.updateDrawing(payload.roomKey, socket, null);
   });
 
-  socket.on('get-canvas', ({ roomKey }: { roomKey: string }) => {
-    rooms.restoreDrawing(roomKey, socket);
+  socket.on('get-canvas', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    rooms.restoreDrawing(payload.roomKey, socket);
   });
 
-  socket.on('report-bug', async (data) => {
+  socket.on('report-bug', async (data: unknown) => {
     const ip = getClientIp(socket);
     if (!globalRateLimiter.consume(`bug:${ip}`, 2, 120000) || !globalRateLimiter.consume(`bug:${socket.id}`, 2, 120000)) {
       socket.emit('bug-report-error', { message: 'Too many bug reports submitted. Please wait a couple minutes.' });
       return;
     }
     try {
-      const result = await evaluateBugReport(data);
+      const result = await evaluateBugReport(data as any);
       if (result.rejected) {
         socket.emit('bug-report-error', { message: result.reason || 'Bug report rejected as spam/invalid.' });
         return;
       }
+      const categorySlug = (result.category || 'Other').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const issue = await createGitHubIssue({
         title: result.formattedTitle!,
         body: result.formattedBody!,
-        labels: ['bug', (data?.category || 'other').toString().toLowerCase().replace(/\s+/g, '-')]
+        labels: ['bug', categorySlug || 'other'],
       });
       socket.emit('bug-report-success', { issueUrl: issue.html_url });
     } catch (err: any) {
@@ -351,9 +405,15 @@ io.on('connection', (socket: Socket) => {
     }
   });
 
-  socket.on('reconnect-room', ({ roomKey, playerNumber, sessionToken }: { roomKey: string; playerNumber: number; sessionToken?: string }) => {
-    if (typeof roomKey !== 'string') return;
-    rooms.reconnectRoom(roomKey, playerNumber, socket, io, sessionToken);
+  socket.on('reconnect-room', (payload: unknown) => {
+    if (!isRecord(payload) || typeof payload.roomKey !== 'string' || typeof payload.playerNumber !== 'number') return;
+    const ip = getClientIp(socket);
+    if (!globalRateLimiter.consume(`reconnect:${ip}`, 20, 60000)) {
+      socket.emit('reconnect-fail', { message: 'Too many reconnect attempts. Please wait a moment.' });
+      return;
+    }
+    const sessionToken = typeof payload.sessionToken === 'string' ? payload.sessionToken : undefined;
+    rooms.reconnectRoom(payload.roomKey, payload.playerNumber, socket, io, sessionToken);
   });
 
   socket.on('disconnect', () => {

@@ -6,6 +6,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import { io as ClientSocketIO, Socket as ClientSocket } from 'socket.io-client';
 import { createRoomManager } from '../roomManager.js';
 import * as blackHole from '../games/blackHole.js';
+import * as jigsaw from '../games/jigsaw.js';
 import { RateLimiter } from '../utils/rateLimiter.js';
 import { evaluateBugReport } from '../services/bugReportService.js';
 
@@ -175,7 +176,73 @@ describe('Security & Vulnerability Defenses', () => {
     });
 
     expect(report.rejected).toBe(false);
+    expect(report.category).toBe('Gameplay Bug');
     expect(report.formattedTitle).toContain('&lt;script&gt;alert(&quot;XSS&quot;)&lt;/script&gt;UI button is broken');
     expect(report.formattedBody).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  });
+
+  it('5. Access Control & Crash Resistance: blocks outsider noTurns moves, null payloads, invalid gridSize, AI hijacking, chat snooping, and room leaks', async () => {
+    const mockIo = {
+      to: () => ({ emit: () => {} }),
+      in: () => ({ emit: () => {} }),
+      emit: () => {},
+    } as any;
+    const makeSocket = (id: string) => {
+      const emits: Array<[string, any]> = [];
+      return {
+        id,
+        emits,
+        join: () => {},
+        leave: () => {},
+        to: () => ({ emit: () => {} }),
+        emit: (event: string, payload: any) => emits.push([event, payload]),
+      };
+    };
+
+    const rm = createRoomManager({
+      'black-hole': blackHole as any,
+      'jigsaw': jigsaw as any,
+    });
+
+    const host = makeSocket('host-1');
+    const outsider = makeSocket('outsider-1');
+
+    // Repeated createRoom cleans up the first room instead of leaking it
+    const firstRoom = rm.createRoom('jigsaw', host as any);
+    const secondRoom = rm.createRoom('jigsaw', host as any);
+    expect(firstRoom).not.toBe(secondRoom);
+
+    outsider.emits.length = 0;
+    rm.validateRoom(firstRoom, outsider as any);
+    expect(outsider.emits.some(([ev, p]) => ev === 'room-validation-error' && p.message === 'Room does not exist.')).toBe(true);
+
+    // Null/invalid makeMove payloads do not throw
+    await expect(rm.makeMove(null, outsider as any, mockIo)).resolves.toBeUndefined();
+
+    // Outsider cannot mutate noTurns game (jigsaw) or crash on player.player
+    outsider.emits.length = 0;
+    await expect(rm.makeMove({ roomKey: secondRoom, action: 'pickup', pieceId: 0 }, outsider as any, mockIo)).resolves.toBeUndefined();
+    expect(outsider.emits.some(([ev, p]) => ev === 'invalid-move' && p.message === 'You are not in this room.')).toBe(true);
+
+    // Invalid jigsaw gridSize is rejected at runtime
+    host.emits.length = 0;
+    rm.setJigsawOptions(secondRoom, host as any, { gridSize: 999 as any }, mockIo);
+    expect(host.emits).toHaveLength(0);
+
+    // Outsider cannot read room chat or manage AI
+    rm.sendChat(secondRoom, host as any, { text: 'secret room chat' }, mockIo);
+    outsider.emits.length = 0;
+    rm.getChatMessages(secondRoom, outsider as any);
+    expect(outsider.emits.some(([ev]) => ev === 'chat-history')).toBe(false);
+
+    const bhHost = makeSocket('bh-host');
+    const bhRoom = rm.createRoom('black-hole', bhHost as any);
+    rm.addAI(bhRoom, 'hard', outsider as any, mockIo);
+    expect(outsider.emits.some(([ev, p]) => ev === 'room-error' && p.message === 'Only the host can manage AI opponents.')).toBe(true);
+
+    // Non-string difficulty does not crash changeDifficulty
+    rm.addAI(bhRoom, 'hard', bhHost as any, mockIo);
+    expect(() => rm.changeDifficulty(bhRoom, 123 as any, bhHost as any, mockIo)).not.toThrow();
+    expect(() => rm.removeAI(bhRoom, outsider as any, mockIo)).not.toThrow();
   });
 });

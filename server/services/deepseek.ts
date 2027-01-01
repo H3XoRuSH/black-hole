@@ -1,8 +1,31 @@
+import { globalRateLimiter } from '../utils/rateLimiter.js';
+
 export interface DeepSeekChatOptions {
   messages: Array<{ role: string; content: string }>;
   temperature?: number;
   maxTokens?: number;
   thinking?: { type: 'enabled' | 'disabled'; budget_tokens?: number };
+}
+
+const MAX_TOKENS_CAP = 2500;
+const LLM_TIMEOUT_MS = 15_000;
+const LLM_MAX_CALLS_PER_MIN = Number(process.env.LLM_MAX_CALLS_PER_MIN) || 30;
+const LLM_MAX_CALLS_PER_HOUR = Number(process.env.LLM_MAX_CALLS_PER_HOUR) || 300;
+
+function enforceGlobalLLMBudget(): void {
+  if (
+    !globalRateLimiter.consume('llm:global:min', LLM_MAX_CALLS_PER_MIN, 60_000)
+    || !globalRateLimiter.consume('llm:global:hour', LLM_MAX_CALLS_PER_HOUR, 3_600_000)
+  ) {
+    throw new Error('Global AI budget limit reached. Please try again later.');
+  }
+}
+
+function clampMaxTokens(maxTokens?: number): number {
+  if (typeof maxTokens !== 'number' || !Number.isFinite(maxTokens) || maxTokens <= 0) {
+    return 1000;
+  }
+  return Math.min(Math.floor(maxTokens), MAX_TOKENS_CAP);
 }
 
 function getDeepSeekKey(): string | undefined {
@@ -31,13 +54,14 @@ async function deepSeekFetch(model: string, options: DeepSeekChatOptions): Promi
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${apiKey}`
     },
+    signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
     body: JSON.stringify({
       model,
       messages: options.messages,
       thinking: options.thinking ?? { type: 'disabled' },
       stream: false,
       temperature: options.temperature ?? 0.7,
-      max_tokens: options.maxTokens ?? 1000
+      max_tokens: clampMaxTokens(options.maxTokens)
     })
   });
 
@@ -67,12 +91,13 @@ async function openRouterFetch(model: string, options: DeepSeekChatOptions): Pro
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${apiKey}`
     },
+    signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
     body: JSON.stringify({
       model,
       messages: options.messages,
       stream: false,
       temperature: options.temperature ?? 0.7,
-      max_tokens: options.maxTokens ?? 1000,
+      max_tokens: clampMaxTokens(options.maxTokens),
     })
   });
 
@@ -90,6 +115,8 @@ async function openRouterFetch(model: string, options: DeepSeekChatOptions): Pro
 }
 
 async function callDeepSeekWithFallback(model: string, label: string, options: DeepSeekChatOptions): Promise<string> {
+  enforceGlobalLLMBudget();
+
   if (getDeepSeekKey()) {
     try {
       return await deepSeekFetch(model, options);

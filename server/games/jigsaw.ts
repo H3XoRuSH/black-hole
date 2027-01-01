@@ -107,7 +107,10 @@ export const onGameStart = (room: Room): void => {
   state.status = 'playing';
 };
 
+const ALLOWED_GRID_SIZES = new Set([4, 6, 8]);
+
 export const setGridSize = (room: Room, gridSize: 4 | 6 | 8): void => {
+  if (!ALLOWED_GRID_SIZES.has(gridSize)) return;
   const state: JigsawGameState = room.gameState;
   state.gridSize = gridSize;
   state.pieces = generatePieces(gridSize);

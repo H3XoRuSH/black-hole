@@ -171,7 +171,7 @@ function repairChain(pairs: [string, string][], count: number, startFrom?: strin
   return result;
 }
 
-export async function generateCompoundPairs(count: number, startFrom?: string): Promise<[string, string][]> {
+export async function generateCompoundPairs(count: number, startFrom?: string, depth = 0): Promise<[string, string][]> {
   const pickStarter = startFrom || starters[Math.floor(Math.random() * starters.length)];
 
   const userMsg = startFrom
@@ -194,9 +194,9 @@ export async function generateCompoundPairs(count: number, startFrom?: string): 
     if (pairs && pairs.length > 0) {
       const clean = pairs.filter(isValidPair);
       let repaired = repairChain(clean, count, startFrom);
-      if (repaired.length < count) {
+      if (repaired.length < count && depth < 1) {
         const lastWord = repaired.length > 0 ? repaired[repaired.length - 1][1] : startFrom;
-        const more = await generateCompoundPairs(count - repaired.length, lastWord);
+        const more = await generateCompoundPairs(count - repaired.length, lastWord, depth + 1);
         repaired = [...repaired, ...more];
       }
       return repaired.slice(0, count);

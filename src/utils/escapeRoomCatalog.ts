@@ -123,14 +123,9 @@ export const ESCAPE_ROOM_CATALOG: EscapeRoomCatalogEntry[] = [
 const ROOM_LOADERS: Record<string, () => Promise<{ default: EscapeRoomData }>> = {
   'the-midnight-express': () => import('../../server/data/escape-rooms/the-midnight-express.js'),
   'abandoned-lab': () => import('../../server/data/escape-rooms/abandoned-lab.js'),
-  'cinnabar-lab': () => import('../../server/data/escape-rooms/cinnabar-lab.js'),
-  'cockroach-nest': () => import('../../server/data/escape-rooms/cockroach-nest.js'),
   'house-that-draws-itself': () => import('../../server/data/escape-rooms/house-that-draws-itself.js'),
   'magician-alibi': () => import('../../server/data/escape-rooms/magician-alibi.js'),
-  'pharaohs-tomb': () => import('../../server/data/escape-rooms/pharaohs-tomb.js'),
-  'room-69420': () => import('../../server/data/escape-rooms/room-69420.js'),
   'the-bloodline': () => import('../../server/data/escape-rooms/the-bloodline.js'),
-  'the-meridian-engine': () => import('../../server/data/escape-rooms/the-meridian-engine.js'),
   'the-blackwood-masquerade': () => import('../../server/data/escape-rooms/the-blackwood-masquerade.js'),
 };
 

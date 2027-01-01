@@ -28,16 +28,7 @@
       content="Play free browser multiplayer games with friends: Connect Four, Battleship, Pictionary, Trivia, Escape Room, and more. No download or signup needed."
     />
     <meta name="twitter:image" content="https://arcade.bygab.dev/icon-512x512.png" />
-    <script>
-      (function() {
-        try {
-          var dark = localStorage.getItem('darkMode');
-          if (dark === 'true') {
-            document.documentElement.classList.add('dark');
-          }
-        } catch(e) {}
-      })();
-    </script>
+    <script src="/dark-mode-init.js"></script>
   </head>
   <body>
     <div id="app"></div>

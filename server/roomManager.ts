@@ -1,6 +1,6 @@
 import { explode, warningWindow } from './games/word-bomb.js';
 import { Socket, Server as SocketIOServer } from 'socket.io';
-import { randomUUID } from 'crypto';
+import { randomInt, randomUUID } from 'crypto';
 import type { DrawingStroke, Player, Room, TriviaGameState as TGS, ChatMessage } from '../src/types/shared.js';
 import { readFileSync } from 'fs';
 import path from 'path';
@@ -32,13 +32,19 @@ const generateRoomKey = (): string => {
   const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
   let key = '';
   for (let i = 0; i < 6; i++) {
-    key += characters.charAt(Math.floor(Math.random() * characters.length));
+    key += characters.charAt(randomInt(0, characters.length));
   }
   return key;
 };
 
+const MAX_ROOMS = 500;
+const IDLE_LOBBY_TTL_MS = 30 * 60 * 1000;
+const VALID_DIFFICULTIES = new Set(['easy', 'medium', 'hard']);
+const VALID_JIGSAW_GRID_SIZES = new Set([4, 6, 8]);
+
 export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
   const rooms = new Map<string, Room>();
+  const roomCreatedAt = new Map<string, number>();
   const socketRooms = new Map<string, { roomKey: string; playerNumber: number }>();
   // Key each grace period by the disconnected socket, even if seats swap on replay.
   const disconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -489,6 +495,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
 
   function closeRoom(roomKey: string, room: Room) {
     rooms.delete(roomKey);
+    roomCreatedAt.delete(roomKey);
     stopBombTimer(roomKey);
     stopBingoTimer(roomKey);
     stopTriviaTimers(roomKey);
@@ -506,8 +513,58 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     return room.gameState.players.some((p: Player) => disconnectTimers.has(p.id));
   }
 
+  function pruneIdleLobbies() {
+    const cutoff = Date.now() - IDLE_LOBBY_TTL_MS;
+    for (const [key, createdAt] of roomCreatedAt.entries()) {
+      const room = rooms.get(key);
+      if (room && !room.gameStarted && createdAt < cutoff) {
+        closeRoom(key, room);
+      }
+    }
+  }
+
+  function detachFromExistingRoom(socket: Socket, io?: SocketIOServer) {
+    const existing = socketRooms.get(socket.id);
+    if (!existing) return;
+    const oldRoom = rooms.get(existing.roomKey);
+    if (!oldRoom) {
+      socketRooms.delete(socket.id);
+      return;
+    }
+    if (io) {
+      manager.leaveRoom(existing.roomKey, socket, io);
+      return;
+    }
+    const playerIndex = oldRoom.gameState.players.findIndex((p: any) => p.id === socket.id);
+    if (playerIndex !== -1) {
+      const leavingPlayer = oldRoom.gameState.players[playerIndex];
+      if (oldRoom.gameStarted || leavingPlayer.player === 1) {
+        socket.leave?.(existing.roomKey);
+        closeRoom(existing.roomKey, oldRoom);
+      } else {
+        oldRoom.gameState.players.splice(playerIndex, 1);
+        oldRoom.gameState.players.forEach((p: any, idx: number) => {
+          p.player = idx + 1;
+          p.ready = false;
+          socketRooms.set(p.id, { roomKey: existing.roomKey, playerNumber: p.player });
+        });
+        socket.leave?.(existing.roomKey);
+      }
+    }
+    socketRooms.delete(socket.id);
+  }
+
   const manager = {
     createRoom(gameId: string, socket: Socket) {
+      detachFromExistingRoom(socket);
+      if (rooms.size >= MAX_ROOMS) {
+        pruneIdleLobbies();
+        if (rooms.size >= MAX_ROOMS) {
+          socket.emit('room-error', { message: 'Server is currently at room capacity. Please try again shortly.' });
+          return '';
+        }
+      }
+
       let roomKey = generateRoomKey();
       while (rooms.has(roomKey)) roomKey = generateRoomKey();
 
@@ -525,6 +582,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       initialGameState.players[0].name = initialGameState.players[0].name || 'Player 1';
       initialGameState.players[0].sessionToken = sessionToken;
       rooms.set(roomKey, { gameId, gameState: initialGameState, gameStarted: false, recap: undefined, recapConversations: new Map(), chatMessages: [] });
+      roomCreatedAt.set(roomKey, Date.now());
       socket.join(roomKey);
       socketRooms.set(socket.id, { roomKey, playerNumber: 1 });
       const room = rooms.get(roomKey)!;
@@ -554,6 +612,14 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       const maxPlayers = gameConfig?.maxPlayers ?? 2;
       if (room.gameState.players.length >= maxPlayers) {
         socket.emit('room-error', { message: 'Room is full.' });
+        return;
+      }
+      if (room.gameState.players.some((p: any) => p.id === socket.id)) {
+        return;
+      }
+      detachFromExistingRoom(socket, io);
+      if (!rooms.has(roomKey)) {
+        socket.emit('room-error', { message: 'Room does not exist.' });
         return;
       }
       const sessionToken = randomUUID();
@@ -826,6 +892,10 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     },
 
     async makeMove(data: any, socket: Socket, io: SocketIOServer) {
+      if (!data || typeof data !== 'object' || typeof data.roomKey !== 'string') {
+        socket.emit('invalid-move', { message: 'Invalid move payload.' });
+        return;
+      }
       const { roomKey } = data;
       if (!rooms.has(roomKey)) {
         socket.emit('invalid-move', { message: 'Room does not exist.' });
@@ -834,8 +904,12 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       const room = rooms.get(roomKey)!;
       const game = gamesRegistry[room.gameId];
       const player = room.gameState.players.find((p: any) => p.id === socket.id);
+      if (!player) {
+        socket.emit('invalid-move', { message: 'You are not in this room.' });
+        return;
+      }
       const isPlayingPhase = !room.gameState.phase || room.gameState.phase === 'playing';
-      if (!game?.noTurns && (!player || (isPlayingPhase && player.player !== room.gameState.currentPlayer))) {
+      if (!game?.noTurns && isPlayingPhase && player.player !== room.gameState.currentPlayer) {
         socket.emit('invalid-move', { message: 'Not your turn.' });
         return;
       }
@@ -1183,8 +1257,17 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         return;
       }
       const room = rooms.get(roomKey)!;
+      const host = room.gameState.players.find((p: any) => p.id === socket.id);
+      if (!host || host.player !== 1) {
+        socket.emit('room-error', { message: 'Only the host can manage AI opponents.' });
+        return;
+      }
       if (room.gameStarted) {
         socket.emit('room-error', { message: 'Game has already started.' });
+        return;
+      }
+      if (!VALID_DIFFICULTIES.has(difficulty)) {
+        socket.emit('room-error', { message: 'Invalid AI difficulty.' });
         return;
       }
       if (room.gameId === 'spot-it' || room.gameId === 'blazing-eights') {
@@ -1213,6 +1296,10 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     changeDifficulty(roomKey: string, difficulty: 'easy' | 'medium' | 'hard', socket: Socket, io: SocketIOServer) {
       if (!rooms.has(roomKey)) return;
       const room = rooms.get(roomKey)!;
+      if (room.gameStarted) return;
+      const host = room.gameState.players.find((p: any) => p.id === socket.id);
+      if (!host || host.player !== 1) return;
+      if (!VALID_DIFFICULTIES.has(difficulty)) return;
       const aiPlayer = room.gameState.players.find((p: any) => p.isAI);
       if (aiPlayer) {
         aiPlayer.difficulty = difficulty;
@@ -1226,6 +1313,8 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       if (!rooms.has(roomKey)) return;
       const room = rooms.get(roomKey)!;
       if (room.gameStarted) return;
+      const host = room.gameState.players.find((p: any) => p.id === socket.id);
+      if (!host || host.player !== 1) return;
       const playerIndex = room.gameState.players.findIndex((p: any) => p.isAI);
       if (playerIndex !== -1) {
         room.gameState.players.splice(playerIndex, 1);
@@ -1310,14 +1399,16 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     setPictionaryOptions(roomKey: string, socket: Socket, data: { timerDuration: number; roundsPerPlayer?: number }, io: SocketIOServer) {
       if (!rooms.has(roomKey)) return;
       const room = rooms.get(roomKey)!;
-      if (room.gameId !== 'pictionary') return;
+      if (room.gameId !== 'pictionary' || room.gameStarted) return;
       const host = room.gameState.players.find((p: any) => p.id === socket.id);
       if (!host || host.player !== 1) return;
-      const duration = Math.max(15, Math.min(180, data.timerDuration));
+      if (typeof data?.timerDuration !== 'number' || !Number.isFinite(data.timerDuration)) return;
+      const duration = Math.max(15, Math.min(180, Math.floor(data.timerDuration)));
       room.gameState.timerDuration = duration;
       room.gameState.timeRemaining = duration;
       if (data.roundsPerPlayer !== undefined) {
-        const rpp = Math.max(1, Math.min(10, data.roundsPerPlayer));
+        if (typeof data.roundsPerPlayer !== 'number' || !Number.isFinite(data.roundsPerPlayer)) return;
+        const rpp = Math.max(1, Math.min(10, Math.floor(data.roundsPerPlayer)));
         room.gameState.roundsPerPlayer = rpp;
       }
       broadcastGameState(roomKey, room, io);
@@ -1344,14 +1435,20 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     ) {
       if (!rooms.has(roomKey)) return;
       const room = rooms.get(roomKey)!;
-      if (room.gameId !== 'snakes-ladders') return;
+      if (room.gameId !== 'snakes-ladders' || room.gameStarted) return;
       const host = room.gameState.players.find((p: any) => p.id === socket.id);
       if (!host || host.player !== 1) return;
+      if (data?.boardType !== 'classic' && data?.boardType !== 'random') return;
+      if (
+        typeof data.gridSize !== 'number' || !Number.isFinite(data.gridSize)
+        || typeof data.snakesCount !== 'number' || !Number.isFinite(data.snakesCount)
+        || typeof data.laddersCount !== 'number' || !Number.isFinite(data.laddersCount)
+      ) return;
 
       room.gameState.boardType = data.boardType;
-      room.gameState.gridSize = Math.max(8, Math.min(12, data.gridSize));
-      room.gameState.snakesCount = Math.max(1, Math.min(25, data.snakesCount));
-      room.gameState.laddersCount = Math.max(1, Math.min(25, data.laddersCount));
+      room.gameState.gridSize = Math.max(8, Math.min(12, Math.floor(data.gridSize)));
+      room.gameState.snakesCount = Math.max(1, Math.min(25, Math.floor(data.snakesCount)));
+      room.gameState.laddersCount = Math.max(1, Math.min(25, Math.floor(data.laddersCount)));
 
       const game = gamesRegistry['snakes-ladders'] as any;
       if (game.recreateBoard) {
@@ -1368,9 +1465,10 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     ) {
       if (!rooms.has(roomKey)) return;
       const room = rooms.get(roomKey)!;
-      if (room.gameId !== 'jigsaw') return;
+      if (room.gameId !== 'jigsaw' || room.gameStarted) return;
       const host = room.gameState.players.find((p: any) => p.id === socket.id);
       if (!host || host.player !== 1) return;
+      if (!VALID_JIGSAW_GRID_SIZES.has(data?.gridSize)) return;
 
       const game = gamesRegistry['jigsaw'] as any;
       if (game.setGridSize) {
@@ -1390,6 +1488,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       if (room.gameId !== 'blazing-eights' || room.gameStarted) return;
       const host = room.gameState.players.find((p: any) => p.id === socket.id);
       if (!host || host.player !== 1) return;
+      if (typeof data?.turnTimerSeconds !== 'number' || !Number.isFinite(data.turnTimerSeconds)) return;
 
       const game = gamesRegistry['blazing-eights'] as any;
       if (game?.setTurnTimer) {
@@ -1423,6 +1522,8 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     getChatMessages(roomKey: string, socket: Socket) {
       if (!rooms.has(roomKey)) return;
       const room = rooms.get(roomKey)!;
+      const player = room.gameState.players.find((p: any) => p.id === socket.id);
+      if (!player) return;
       socket.emit('chat-history', room.chatMessages || []);
     },
 
@@ -1439,9 +1540,19 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       if (!stroke || typeof stroke !== 'object') return;
       const snapshot = 'action' in stroke;
       if (snapshot) {
-        if (stroke.action !== 'fill' || typeof stroke.image !== 'string' || !stroke.image.startsWith('data:image/png;base64,')) return;
-      } else if (!Array.isArray(stroke.points) || !stroke.points.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
-        || !Number.isFinite(stroke.width) || typeof stroke.color !== 'string') return;
+        if (
+          stroke.action !== 'fill'
+          || typeof stroke.image !== 'string'
+          || !stroke.image.startsWith('data:image/png;base64,')
+          || stroke.image.length > 512 * 1024
+        ) return;
+      } else if (
+        !Array.isArray(stroke.points)
+        || stroke.points.length > 2000
+        || !stroke.points.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
+        || !Number.isFinite(stroke.width) || stroke.width < 1 || stroke.width > 100
+        || typeof stroke.color !== 'string' || stroke.color.length > 32
+      ) return;
 
       // Undo and fill already send a full PNG, so only retain strokes since that image.
       const drawing = snapshot || !room.drawing ? { strokes: [], bytes: 0 } : room.drawing;

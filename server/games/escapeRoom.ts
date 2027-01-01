@@ -5,13 +5,27 @@ export type { Player, EscapeRoomGameState, Room };
 
 export const noTurns = true;
 
-const PORT = process.env.PORT || 3000;
-const API_URL = process.env.ESCAPE_ROOMS_API_URL || `http://localhost:${PORT}/api/escape-rooms`;
+const API_URL = process.env.ESCAPE_ROOMS_API_URL || '';
 
 let cachedAvailableRooms: { id: string; name: string; description: string; difficulty: string }[] = [];
 const cachedRoomsDetail: Record<string, EscapeRoomData> = {};
 
+function getLocalAvailableRooms(): { id: string; name: string; description: string; difficulty: string }[] {
+  return Object.values(escapeRooms)
+    .filter((r) => r.nodes.some((n) => n.isMeta))
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      description: r.description,
+      difficulty: r.difficulty,
+    }));
+}
+
 export const initializeEscapeRooms = async (): Promise<void> => {
+  if (!API_URL) {
+    cachedAvailableRooms = getLocalAvailableRooms();
+    return;
+  }
   try {
     const res = await fetch(API_URL);
     if (res.ok) {
@@ -22,14 +36,7 @@ export const initializeEscapeRooms = async (): Promise<void> => {
     }
   } catch (error) {
     console.warn('Failed to initialize escape rooms from API, falling back to local static data:', error);
-    cachedAvailableRooms = Object.values(escapeRooms)
-      .filter((r) => r.nodes.some((n) => n.isMeta))
-      .map((r) => ({
-        id: r.id,
-        name: r.name,
-        description: r.description,
-        difficulty: r.difficulty,
-      }));
+    cachedAvailableRooms = getLocalAvailableRooms();
   }
 };
 
@@ -108,18 +115,25 @@ export const onGameStart = async (room: Room): Promise<void> => {
 
   let roomData = cachedRoomsDetail[roomId];
   if (!roomData) {
-    try {
-      const res = await fetch(`${API_URL}/${roomId}`);
-      if (res.ok) {
-        roomData = await res.json() as EscapeRoomData;
-        cachedRoomsDetail[roomId] = roomData;
-        console.log(`Fetched escape room "${roomId}" from API successfully.`);
-      } else {
-        throw new Error(`Failed with status ${res.status}`);
+    if (API_URL) {
+      try {
+        const res = await fetch(`${API_URL}/${roomId}`);
+        if (res.ok) {
+          roomData = await res.json() as EscapeRoomData;
+          cachedRoomsDetail[roomId] = roomData;
+          console.log(`Fetched escape room "${roomId}" from API successfully.`);
+        } else {
+          throw new Error(`Failed with status ${res.status}`);
+        }
+      } catch (error) {
+        console.warn(`Failed to fetch escape room "${roomId}" from API, falling back to local:`, error);
+        roomData = escapeRooms[roomId];
       }
-    } catch (error) {
-      console.warn(`Failed to fetch escape room "${roomId}" from API, falling back to local:`, error);
+    } else {
       roomData = escapeRooms[roomId];
+      if (roomData) {
+        cachedRoomsDetail[roomId] = roomData;
+      }
     }
   }
 
