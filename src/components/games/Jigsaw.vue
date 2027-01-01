@@ -24,7 +24,7 @@
               <line x1="7" y1="7" x2="7.01" y2="7" />
             </svg>
           </div>
-          <h1 class="text-xl sm:text-3xl font-black uppercase text-neo-text tracking-tighter text-center truncate">
+          <h1 class="text-xl sm:text-3xl font-black uppercase text-neo-text tracking-tight text-center leading-tight">
             Jigsaw Puzzle
           </h1>
         </div>

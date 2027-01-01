@@ -16,7 +16,7 @@
 
         <div class="pattern-title-wrap flex items-center justify-center flex-grow space-x-2.5">
           <img src="/icons/pattern-hunt.svg" alt="" class="pattern-title-icon w-7 h-7 sm:w-8 sm:h-8 flex-shrink-0" />
-          <h1 class="pattern-title text-2xl sm:text-3xl font-black uppercase text-neo-text tracking-tighter text-center">
+          <h1 class="pattern-title text-2xl sm:text-3xl font-black uppercase text-neo-text tracking-tight text-center">
             Pattern Hunt
           </h1>
         </div>

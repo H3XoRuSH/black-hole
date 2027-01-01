@@ -2,7 +2,7 @@
   <div class="flex flex-col items-center justify-start min-h-full bg-transparent p-4 sm:py-12 select-none">
     <!-- Header Section -->
     <header class="text-center mb-6 sm:mb-8 max-w-md w-full animate-slide-up">
-      <h1 class="text-4xl sm:text-5xl font-black text-neo-text uppercase tracking-tighter mb-2">
+      <h1 class="text-[clamp(1.875rem,8.8vw,2.25rem)] sm:text-[2.625rem] leading-tight font-black text-neo-text uppercase tracking-tight mb-2">
         {{ gameName }}
       </h1>
       <p class="text-neo-text/80 text-sm font-bold uppercase tracking-wider">Game Lobby</p>

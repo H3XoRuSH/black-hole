@@ -377,17 +377,19 @@ header {
 h1 {
   gap: 14px;
   margin-right: auto;
-  font: italic 1000 clamp(34px, 4vw, 56px)/1 'Arial Black', sans-serif;
-  letter-spacing: -.065em;
+  font: 900 clamp(34px, 4vw, 56px)/1 var(--font-display);
+  font-stretch: 105%;
+  letter-spacing: -.02em;
   text-transform: uppercase;
   white-space: nowrap;
 }
 h1 img { height: auto; }
 h1 span {
+  transform: translateY(.07em) skewX(-9deg);
   color: white;
-  -webkit-text-stroke: .115em #181527;
+  -webkit-text-stroke: .12em #181527;
   paint-order: stroke fill;
-  filter: drop-shadow(2px 4px #181527);
+  text-shadow: .04em .13em #181527;
 }
 h1 b { margin-left: .07em; color: var(--gold); font-weight: inherit; }
 .arcade button { cursor: pointer; font-weight: 700; }
@@ -453,7 +455,7 @@ input::placeholder { text-transform: none; letter-spacing: normal; color: inheri
 @media (max-width: 760px) {
   .arcade { padding: 0 16px; }
   header { padding: 20px 0; gap: 18px 6px; }
-  h1 { font-size: clamp(21px, 7vw, 36px); gap: 8px; }
+  h1 { font-size: clamp(20px, 10vw - 9px, 36px); gap: 8px; }
   h1 img { width: 1.55em; }
   .join { order: 1; width: 100%; flex-wrap: wrap; }
   .join p { position: static; width: 100%; }

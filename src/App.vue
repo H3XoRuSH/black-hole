@@ -7,7 +7,7 @@
           <img src="/icon-512x512.png" class="absolute w-32 h-32 object-contain rounded-full animate-pulse" alt="Arcade Logo" />
         </div>
         <div class="flex flex-col items-center space-y-2">
-          <p class="text-neo-text font-black text-lg uppercase tracking-wider">
+          <p class="text-neo-text font-display font-black text-lg uppercase tracking-wider">
             Gab's Arcade
           </p>
           <p class="text-neo-text/50 text-sm font-bold flex items-center gap-1.5">

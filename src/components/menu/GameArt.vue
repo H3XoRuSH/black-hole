@@ -190,5 +190,5 @@ svg { position: relative; width: 100%; }
   opacity: .32;
 }
 .sprite { filter: drop-shadow(3px 4px #191529); }
-text { font-family: 'Arial Black', sans-serif; font-weight: 900; text-anchor: middle; }
+text { font-family: var(--font-display); font-weight: 900; text-anchor: middle; }
 </style>

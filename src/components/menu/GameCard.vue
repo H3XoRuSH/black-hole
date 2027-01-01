@@ -81,7 +81,12 @@ export default defineComponent({
 .game:disabled { cursor: wait; }
 .art { align-self: start; grid-column: 1/-1; border-bottom: 3px solid var(--ink); }
 .details { display: grid; gap: 5px; padding: 15px 6px 15px 15px; }
-strong { font: 900 19px/1.1 'Arial Black', sans-serif; letter-spacing: -.045em; }
+strong {
+  font: 800 20px/1.1 var(--font-display);
+  font-stretch: 88%;
+  letter-spacing: -.02em;
+  text-wrap: balance;
+}
 .players, .play { display: flex; align-items: center; gap: 5px; font-weight: bold; }
 .players { font-size: 13px; opacity: .8; }
 .play {
@@ -95,7 +100,7 @@ strong { font: 900 19px/1.1 'Arial Black', sans-serif; letter-spacing: -.045em; 
   background: var(--gold);
   color: #181527;
 }
-.description { font-size: 14px; margin-top: 5px; }
+.description { font-size: 15px; font-weight: 500; margin-top: 5px; }
 .list { grid-template-columns: 24% 1fr auto; }
 .list .art { grid-column: 1; height: 100%; border: 0; border-right: 3px solid var(--ink); }
 .list .details { padding-right: 20px; }
@@ -118,8 +123,8 @@ strong { font: 900 19px/1.1 'Arial Black', sans-serif; letter-spacing: -.045em; 
 @media (max-width: 520px) {
   .grid { grid-template-columns: 1fr; grid-template-rows: auto 1fr; position: relative; }
   .grid .details { padding: 12px 8px; }
-  .grid strong { font-size: 16px; }
-  .grid .players { font-size: 11px; gap: 3px; }
+  .grid strong { font-size: 17px; }
+  .grid .players { font-size: 12px; gap: 3px; }
   .grid .play { position: absolute; top: 6px; right: 6px; margin: 0; min-width: 24px; height: 24px; border-radius: 6px; }
   .play svg { width: 12px; }
 }

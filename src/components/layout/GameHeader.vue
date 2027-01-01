@@ -19,7 +19,7 @@
       <div class="flex items-center justify-center flex-grow min-w-0 space-x-2">
         <div v-if="activeGame?.icon" class="w-6 h-6 sm:w-8 sm:h-8 flex-shrink-0" :style="{ color: activeGame.color }" v-html="activeGame.icon"></div>
         <h1
-          class="text-xl sm:text-3xl font-black uppercase text-neo-text tracking-tighter text-center truncate"
+          class="text-xl sm:text-3xl font-black uppercase text-neo-text tracking-tight text-center leading-tight"
         >
           {{ title }}
         </h1>

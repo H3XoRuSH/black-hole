@@ -16,7 +16,7 @@
       </button>
 
       <div class="flex flex-col items-center justify-center min-w-0 flex-1">
-        <h1 class="text-lg sm:text-2xl font-black uppercase text-neo-text tracking-tighter truncate max-w-full">
+        <h1 class="text-lg sm:text-2xl font-black uppercase text-neo-text tracking-tight text-center leading-tight max-w-full">
           Snakes &amp; Ladders
         </h1>
         <span class="text-[10px] sm:text-xs text-neo-text/60 font-bold uppercase tracking-wider truncate max-w-full">
