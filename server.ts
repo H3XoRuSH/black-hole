@@ -366,17 +366,14 @@ io.on('connection', (socket: Socket) => {
   socket.on('draw-stroke', (payload: unknown) => {
     if (!isRecord(payload) || typeof payload.roomKey !== 'string' || !isRecord(payload.stroke)) return;
     if (!globalRateLimiter.consume(`draw:${socket.id}`, 120, 1000)) return;
-    if ('action' in payload.stroke && !globalRateLimiter.consume(`draw-fill:${socket.id}`, 6, 2000)) return;
-    rooms.updateDrawing(payload.roomKey, socket, payload.stroke as any);
-  });
-
-  socket.on('clear-canvas', (payload: unknown) => {
-    if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
-    rooms.updateDrawing(payload.roomKey, socket, null);
+    if (typeof payload.roundId !== 'string') return;
+    if (payload.stroke.action === 'fill' && !globalRateLimiter.consume(`draw-fill:${socket.id}`, 6, 2000)) return;
+    rooms.updateDrawing(payload.roomKey, socket, payload.roundId, payload.stroke as any);
   });
 
   socket.on('get-canvas', (payload: unknown) => {
     if (!isRecord(payload) || typeof payload.roomKey !== 'string') return;
+    if (!globalRateLimiter.consume(`restore:${socket.id}`, 5, 1000)) return;
     rooms.restoreDrawing(payload.roomKey, socket);
   });
 

@@ -1,3 +1,4 @@
+import { blankDrawing, height, record, replay, width } from '../../../src/utils/pictionaryDrawing.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createInitialState,
@@ -11,15 +12,8 @@ import type { PictionaryGameState } from '../pictionary.js';
 import { createRoom, createSocketMock } from './helpers.js';
 
 const stateWithPlayers = (overrides: Partial<PictionaryGameState> = {}): PictionaryGameState => ({
-  phase: 'lobby',
-  currentDrawer: 1,
-  currentWord: '',
-  wordChoices: [],
-  roundNumber: 0,
-  totalRounds: 0,
-  roundsPerPlayer: 2,
-  scores: {},
-  winner: '',
+  ...createInitialState('p1'),
+  deadline: Date.now() + 60000,
   players: [
     { id: 'p1', player: 1, ready: false, name: 'Alice' },
     { id: 'p2', player: 2, ready: false, name: 'Bob' },
@@ -69,7 +63,7 @@ describe('makeMove - choose-word', () => {
     const state = stateWithPlayers({ phase: 'choosing', wordChoices: ['cat', 'dog', 'bird'] });
     const room = createRoom('pictionary', state);
     const socket = createSocketMock('p1');
-    expect(makeMove(room, socket, { action: 'choose-word', wordIndex: 1 })).toBe(true);
+    expect(makeMove(room, socket, { roundId: state.roundId, action: 'choose-word', wordIndex: 1 })).toBe(true);
     expect(state.currentWord).toBe('dog');
     expect(state.phase).toBe('drawing');
     expect(state.drawerReady).toBe(true);
@@ -80,7 +74,7 @@ describe('makeMove - choose-word', () => {
     const state = stateWithPlayers({ phase: 'choosing', wordChoices: ['cat', 'dog', 'bird'] });
     const room = createRoom('pictionary', state);
     const socket = createSocketMock('p2');
-    expect(makeMove(room, socket, { action: 'choose-word', wordIndex: 0 })).toBe(false);
+    expect(makeMove(room, socket, { roundId: state.roundId, action: 'choose-word', wordIndex: 0 })).toBe(false);
     expect(socket.emitted).toContainEqual(expect.objectContaining({ event: 'invalid-move' }));
   });
 
@@ -88,7 +82,7 @@ describe('makeMove - choose-word', () => {
     const state = stateWithPlayers({ phase: 'choosing', wordChoices: ['cat', 'dog', 'bird'] });
     const room = createRoom('pictionary', state);
     const socket = createSocketMock('p1');
-    expect(makeMove(room, socket, { action: 'choose-word', wordIndex: 5 })).toBe(false);
+    expect(makeMove(room, socket, { roundId: state.roundId, action: 'choose-word', wordIndex: 5 })).toBe(false);
   });
 });
 
@@ -100,21 +94,21 @@ describe('makeMove - guess', () => {
     const state = drawingState();
     const room = createRoom('pictionary', state);
     const socket = createSocketMock('p1');
-    expect(makeMove(room, socket, { action: 'guess', guess: 'cat' })).toBe(false);
+    expect(makeMove(room, socket, { roundId: state.roundId, action: 'guess', guess: 'cat' })).toBe(false);
   });
 
   it('rejects an empty guess', () => {
     const state = drawingState();
     const room = createRoom('pictionary', state);
     const socket = createSocketMock('p2');
-    expect(makeMove(room, socket, { action: 'guess', guess: '   ' })).toBe(false);
+    expect(makeMove(room, socket, { roundId: state.roundId, action: 'guess', guess: '   ' })).toBe(false);
   });
 
   it('awards a point for a correct guess and ends the round', () => {
     const state = drawingState();
     const room = createRoom('pictionary', state);
     const socket = createSocketMock('p2');
-    expect(makeMove(room, socket, { action: 'guess', guess: 'CAT' })).toBe(true);
+    expect(makeMove(room, socket, { roundId: state.roundId, action: 'guess', guess: 'CAT' })).toBe(true);
     expect(state.scores[2]).toBe(1);
     expect(state.scores[1]).toBe(1);
     expect(state.phase).toBe('reveal');
@@ -124,7 +118,7 @@ describe('makeMove - guess', () => {
     const state = drawingState();
     const room = createRoom('pictionary', state);
     const socket = createSocketMock('p2');
-    expect(makeMove(room, socket, { action: 'guess', guess: 'dog' })).toBe(true);
+    expect(makeMove(room, socket, { roundId: state.roundId, action: 'guess', guess: 'dog' })).toBe(true);
     expect(state.guessesThisRound).toContain('dog');
     expect(state.phase).toBe('drawing');
   });
@@ -135,7 +129,7 @@ describe('makeMove - next-round', () => {
     const state = stateWithPlayers({ phase: 'reveal', roundNumber: 1, totalRounds: 4 });
     const room = createRoom('pictionary', state);
     const socket = createSocketMock('p1');
-    expect(makeMove(room, socket, { action: 'next-round' })).toBe(true);
+    expect(makeMove(room, socket, { roundId: state.roundId, action: 'next-round' })).toBe(true);
     expect(state.currentDrawer).toBe(2);
     expect(state.phase).toBe('choosing');
   });
@@ -149,7 +143,7 @@ describe('makeMove - next-round', () => {
     });
     const room = createRoom('pictionary', state);
     const socket = createSocketMock('p1');
-    expect(makeMove(room, socket, { action: 'next-round' })).toBe(true);
+    expect(makeMove(room, socket, { roundId: state.roundId, action: 'next-round' })).toBe(true);
     expect(state.phase).toBe('game-over');
     expect(state.winner).toContain('Alice');
   });
@@ -158,7 +152,7 @@ describe('makeMove - next-round', () => {
     const state = stateWithPlayers({ phase: 'reveal', roundNumber: 1, totalRounds: 4 });
     const room = createRoom('pictionary', state);
     const socket = createSocketMock('p2');
-    expect(makeMove(room, socket, { action: 'next-round' })).toBe(false);
+    expect(makeMove(room, socket, { roundId: state.roundId, action: 'next-round' })).toBe(false);
   });
 });
 
@@ -186,4 +180,41 @@ describe('revealNextLetter & timeUp', () => {
     timeUp(room);
     expect(state.phase).toBe('reveal');
   });
+});
+
+it('expires before processing a late guess even when the timer callback is delayed', () => {
+  const state = stateWithPlayers({ phase: 'drawing', drawerReady: true, deadline: Date.now(), currentWord: 'cat' });
+  const room = createRoom('pictionary', state);
+  makeMove(room, createSocketMock('p2'), { roundId: state.roundId, action: 'guess', guess: 'cat' });
+  expect(state).toMatchObject({ phase: 'reveal', scores: {}, solver: null, timeRemaining: 0 });
+});
+
+it('declares tied leaders and prevents early advancement', () => {
+  const state = stateWithPlayers({ phase: 'drawing', roundNumber: 2, totalRounds: 2, scores: { 1: 1, 2: 1 } });
+  const room = createRoom('pictionary', state);
+  const advance = () => makeMove(room, createSocketMock('p1'), { roundId: state.roundId, action: 'next-round' });
+  expect(advance()).toBe(false);
+  timeUp(room);
+  expect(advance()).toBe(true);
+  expect(state.winner).toBe('Tie between Alice & Bob!');
+});
+
+it('checkpoints older gestures and replays the remaining undo history', () => {
+  const drawing = blankDrawing('round');
+  const pixels = new Uint32Array(width * height);
+  record(drawing, { action: 'fill', point: { x: 1, y: 1 }, color: '#ff0000' });
+  for (let i = 0; i < 15; i++) {
+    const line = { action: 'line' as const, color: '#000000', width: 1, points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] };
+    record(drawing, { ...line, start: true });
+    record(drawing, { ...line, start: false });
+  }
+  expect(drawing.groups).toHaveLength(15);
+  expect(drawing.checkpoint?.byteLength).toBe(pixels.byteLength);
+  replay(drawing, pixels);
+  expect(pixels[0]).toBe(0xff000000);
+  expect(pixels.at(-1)).toBe(0xff000000);
+  for (let i = 0; i < 15; i++) record(drawing, { action: 'undo' });
+  expect(record(drawing, { action: 'undo' })).toBe(false);
+  replay(drawing, pixels);
+  expect(pixels.every((value) => value === 0xff0000ff)).toBe(true);
 });

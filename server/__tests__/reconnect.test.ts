@@ -270,11 +270,42 @@ describe('started room reconnect window', () => {
     for (const ship of [...a.p2Ships, ...b.p1Ships]) expect(ship.coordinates).toEqual([]);
   });
 
+  it.each([59999, 60000])('resolves Pictionary once at %i ms and rejects previous round events', async (elapsed) => {
+    const { manager, roomKey, seats, io, emit, leave } = start('pictionary');
+    const starts = emit.mock.calls.filter(([event]) => event === 'room-started');
+    const { roundId, wordChoices } = starts[0][1].gameState;
+    expect(starts[1][1].gameState.wordChoices).toEqual([]);
+    const latest = () => emit.mock.calls.filter(([event]) => event === 'game-state').at(-1)![1];
+    const move = (index: number, action: string) =>
+      manager.makeMove({ roomKey, roundId, action, wordIndex: 0, guess: wordChoices[0] }, seats[index], io);
+    await move(0, 'choose-word');
+    expect(latest().currentWord).toMatch(/^[ _]+$/);
+    expect(latest().revealPositions).toBeUndefined();
+    vi.advanceTimersByTime(elapsed);
+    await move(1, 'guess');
+    vi.advanceTimersByTime(1);
+    await move(1, 'guess');
+    const score = elapsed < 60000 ? 1 : 0;
+    expect(latest()).toMatchObject({ phase: 'reveal', wordChoices: [], nextDrawer: 2, solver: score ? 2 : null, scores: { 1: score, 2: score } });
+    await move(0, 'next-round');
+    await move(0, 'next-round');
+    expect(latest()).toMatchObject({ roundNumber: 2, currentDrawer: 2 });
+    const next = latest().roundId;
+    await manager.makeMove({ roomKey, roundId: next, action: 'choose-word', wordIndex: 0 }, seats[1], io);
+    manager.updateDrawing(roomKey, seats[1], roundId, { action: 'clear' });
+    manager.restoreDrawing(roomKey, seats[0]);
+    expect(seats[0].emit).toHaveBeenLastCalledWith('canvas-snapshot', { roundId: next, sequence: 0, groups: [] });
+    leave(0);
+  });
+
   it('restores drawing strokes and elapsed time, hiding the answer from guessers', async () => {
-    const { manager, roomKey, seats, io, drop, reconnect } = start('pictionary');
-    await manager.makeMove({ roomKey, action: 'choose-word', wordIndex: 0 }, seats[0], io);
-    const stroke = { color: '#000000', width: 4, points: [{ x: 1, y: 2 }, { x: 5, y: 5 }] };
-    manager.updateDrawing(roomKey, seats[0], stroke);
+    const { manager, roomKey, seats, io, drop, reconnect, emit } = start('pictionary');
+    const { roundId } = emit.mock.calls.find(([event]) => event === 'room-started')![1].gameState;
+    await manager.makeMove({ roomKey, roundId, action: 'choose-word', wordIndex: 0 }, seats[0], io);
+    const stroke = { action: 'line' as const, start: true, color: '#000000', width: 4, points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] };
+    manager.updateDrawing(roomKey, seats[1], roundId, stroke);
+    manager.updateDrawing(roomKey, seats[0], roundId, { ...stroke, points: [{ x: 2, y: 1 }] });
+    manager.updateDrawing(roomKey, seats[0], roundId, stroke);
     drop(0);
     drop(1);
     vi.advanceTimersByTime(2000);
@@ -286,11 +317,14 @@ describe('started room reconnect window', () => {
     expect(guesser.wordHistory).toBeUndefined();
     expect(drawer.timeRemaining).toBe(drawer.timerDuration - 2);
     manager.restoreDrawing(roomKey, seats[1]);
-    expect(seats[1].emit).toHaveBeenCalledWith('draw-stroke', { stroke });
-    manager.updateDrawing(roomKey, seats[0], null);
+    expect(seats[1].emit).toHaveBeenCalledWith('canvas-snapshot', { roundId, sequence: 1, groups: [[stroke]] });
+    manager.updateDrawing(roomKey, seats[0], roundId, { action: 'clear' });
     seats[1].emit.mockClear();
     manager.restoreDrawing(roomKey, seats[1]);
-    expect(seats[1].emit).not.toHaveBeenCalled();
+    expect(seats[1].emit).toHaveBeenCalledWith('canvas-snapshot', { roundId, sequence: 2, groups: [[stroke], [{ action: 'clear' }]] });
+    manager.updateDrawing(roomKey, seats[0], roundId, { action: 'undo' });
+    manager.restoreDrawing(roomKey, seats[1]);
+    expect(seats[1].emit).toHaveBeenLastCalledWith('canvas-snapshot', { roundId, sequence: 3, groups: [[stroke]] });
     drop(0);
     vi.advanceTimersByTime(30000);
     expect(vi.getTimerCount()).toBe(0);

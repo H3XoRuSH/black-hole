@@ -1,27 +1,11 @@
-import type { Player, Room } from '../../src/types/shared.js';
+import { randomUUID } from 'node:crypto';
+import type { Player, Room, PictionaryGameState as PublicState } from '../../src/types/shared.js';
 import { pickWords, shuffleArray } from './pictionaryWords.js';
 
 export const noTurns = true;
 
-export interface PictionaryGameState {
-  phase: 'lobby' | 'choosing' | 'drawing' | 'reveal' | 'game-over';
-  currentDrawer: number;
-  currentWord: string;
-  wordChoices: string[];
-  roundNumber: number;
-  totalRounds: number;
-  roundsPerPlayer: number;
-  scores: Record<number, number>;
-  winner: string;
-  players: Player[];
-  currentPlayer: number;
-  totalMoves: number;
+export interface PictionaryGameState extends PublicState {
   wordHistory: string[];
-  guessesThisRound: string[];
-  drawerReady: boolean;
-  timerDuration: number;
-  timeRemaining: number;
-  revealedLetters: number[];
   revealPositions: number[];
 }
 
@@ -36,6 +20,10 @@ function getNextDrawer(currentPlayer: number, players: Player[]): number {
 export const createInitialState = (playerId: string): PictionaryGameState => {
   return {
     phase: 'lobby',
+    roundId: '',
+    deadline: 0,
+    solver: null,
+    nextDrawer: null,
     currentDrawer: 1,
     currentWord: '',
     wordChoices: [],
@@ -60,6 +48,10 @@ export const createInitialState = (playerId: string): PictionaryGameState => {
 export const resetState = (players: Player[]): PictionaryGameState => {
   return {
     phase: 'lobby',
+    roundId: '',
+    deadline: 0,
+    solver: null,
+    nextDrawer: null,
     currentDrawer: 1,
     currentWord: '',
     wordChoices: [],
@@ -92,6 +84,12 @@ export const onGameStart = (room: Room): void => {
 
 function prepareRound(gameState: PictionaryGameState): void {
   gameState.roundNumber++;
+  gameState.roundId = randomUUID();
+  gameState.deadline = 0;
+  gameState.solver = null;
+  gameState.nextDrawer = gameState.roundNumber < gameState.totalRounds
+    ? getNextDrawer(gameState.currentDrawer, gameState.players)
+    : null;
   gameState.wordChoices = pickWords(3, gameState.wordHistory);
   gameState.currentWord = '';
   gameState.guessesThisRound = [];
@@ -106,6 +104,7 @@ function prepareRound(gameState: PictionaryGameState): void {
 function startDrawing(gameState: PictionaryGameState): void {
   gameState.drawerReady = true;
   gameState.phase = 'drawing';
+  gameState.deadline = Date.now() + gameState.timerDuration * 1000;
   gameState.timeRemaining = gameState.timerDuration;
   const letterPositions = gameState.currentWord.split('').map((ch, i) => ch !== ' ' ? i : -1).filter((i) => i !== -1);
   const numReveals = Math.max(1, letterPositions.length - 1);
@@ -143,13 +142,14 @@ function endGame(gameState: PictionaryGameState): void {
 export function timeUp(room: Room): void {
   const gameState = room.gameState as PictionaryGameState;
   if (gameState.phase !== 'drawing') return;
+  gameState.timeRemaining = 0;
   gameState.phase = 'reveal';
 }
 
 export const makeMove = (
   room: Room,
   socket: any,
-  data: { action: string; guess?: string; wordIndex?: number }
+  data: { roundId: string; action: string; guess?: string; wordIndex?: number }
 ): boolean => {
   const gameState = room.gameState as PictionaryGameState;
   const player = gameState.players.find((p: any) => p.id === socket.id);
@@ -163,6 +163,12 @@ export const makeMove = (
     return false;
   }
 
+  if (data.roundId !== gameState.roundId) return false;
+  if (gameState.phase === 'drawing' && Date.now() >= gameState.deadline) {
+    timeUp(room);
+    return true;
+  }
+
   if (data.action === 'choose-word') {
     if (player.player !== gameState.currentDrawer) {
       socket.emit('invalid-move', { message: 'Only the drawer can choose a word.' });
@@ -173,7 +179,7 @@ export const makeMove = (
       return false;
     }
     const idx = data.wordIndex;
-    if (idx === undefined || idx < 0 || idx >= gameState.wordChoices.length) {
+    if (idx === undefined || !Number.isInteger(idx) || idx < 0 || idx >= gameState.wordChoices.length) {
       socket.emit('invalid-move', { message: 'Invalid word choice.' });
       return false;
     }
@@ -193,7 +199,8 @@ export const makeMove = (
       socket.emit('invalid-move', { message: 'You cannot guess — you are drawing!' });
       return false;
     }
-    const guess = (data.guess || '').trim().toLowerCase();
+    if (typeof data.guess !== 'string' || data.guess.length > 100) return false;
+    const guess = data.guess.trim().toLowerCase();
     if (!guess) {
       socket.emit('invalid-move', { message: 'Empty guess.' });
       return false;
@@ -205,6 +212,7 @@ export const makeMove = (
     gameState.guessesThisRound.push(guess);
 
     if (guess === gameState.currentWord.toLowerCase()) {
+      gameState.solver = player.player;
       gameState.phase = 'reveal';
       gameState.guessesThisRound = [];
       gameState.scores[player.player] = (gameState.scores[player.player] || 0) + 1;
@@ -216,6 +224,7 @@ export const makeMove = (
   }
 
   if (data.action === 'next-round') {
+    if (gameState.phase !== 'reveal') return false;
     if (player.player !== gameState.currentDrawer) {
       socket.emit('invalid-move', { message: 'Only the drawer can advance.' });
       return false;

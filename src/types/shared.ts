@@ -201,12 +201,28 @@ export interface ChatMessage {
   timestamp: number;
 }
 
+export interface DrawingPoint { x: number; y: number }
 export type DrawingStroke
-  = { action: 'fill'; image: string }
-    | { points: { x: number; y: number }[]; color: string; width: number };
+  = | { action: 'line'; points: DrawingPoint[]; color: string; width: number; start: boolean }
+    | { action: 'fill'; point: DrawingPoint; color: string }
+    | { action: 'clear' }
+    | { action: 'undo' };
+
+export interface DrawingUpdate {
+  roundId: string;
+  sequence: number;
+  stroke: DrawingStroke;
+}
+
+export interface DrawingSnapshot {
+  roundId: string;
+  sequence: number;
+  checkpoint?: ArrayBuffer;
+  groups: DrawingStroke[][];
+}
 
 export interface Room {
-  drawing?: { strokes: DrawingStroke[]; bytes: number };
+  drawing?: DrawingSnapshot;
   triviaHistory?: Map<string, TriviaQuestion[]>;
   gameId: string;
   gameState: any;
@@ -281,6 +297,11 @@ export interface TriviaGameState {
 }
 
 export interface PictionaryGameState {
+  roundId: string;
+  deadline: number;
+  solver: number | null;
+  nextDrawer: number | null;
+  revealedLetters: number[];
   phase: 'lobby' | 'choosing' | 'drawing' | 'reveal' | 'game-over';
   currentDrawer: number;
   currentWord: string;
@@ -293,7 +314,6 @@ export interface PictionaryGameState {
   players: Player[];
   currentPlayer: number;
   totalMoves: number;
-  wordHistory: string[];
   guessesThisRound: string[];
   drawerReady: boolean;
   timerDuration: number;

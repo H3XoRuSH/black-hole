@@ -1,6 +1,6 @@
 <template>
   <div v-if="isValidGame"
-    class="flex-grow flex flex-col items-center min-h-full p-2 sm:p-4 md:p-6 pb-16 sm:pb-6 pb-safe select-none"
+    class="flex-grow flex flex-col items-center min-h-full p-2 sm:p-4 pb-20 sm:pb-20 select-none"
   >
     <!-- Top Bar -->
     <div class="w-full max-w-2xl flex items-center justify-between mb-2 flex-shrink-0">
@@ -41,7 +41,7 @@
       >
         <span class="w-2.5 h-2.5 rounded-full border border-black shrink-0" :class="getDotClass(p.player)"></span>
         <span class="max-w-[96px] sm:max-w-[140px] truncate">{{ p.name || playerLabel(p.player) }}</span>
-        <span v-if="p.player === gameState.currentDrawer && !gameOver" class="text-[10px] ml-0.5 uppercase tracking-wider text-neo-accent font-black shrink-0">Drawing</span>
+        <span v-if="p.player === gameState.currentDrawer && !gameOver" class="text-[10px] ml-0.5 uppercase tracking-wider text-neo-accent font-black shrink-0">{{ gameState.phase === 'choosing' ? 'Choosing' : 'Drawer' }}</span>
         <span class="font-mono ml-1 shrink-0">{{ gameState.scores?.[p.player] || 0 }}</span>
       </div>
     </div>
@@ -51,7 +51,7 @@
       <div class="flex items-center justify-center space-x-2">
         <div class="flex-1 h-3 bg-white dark:bg-neo-card-bg border-2 border-black rounded-none overflow-hidden">
           <div
-            class="h-full rounded-none transition-all duration-1000 ease-linear"
+            class="h-full rounded-none motion-safe:transition-all duration-1000 ease-linear"
             :class="timerPercent > 50 ? 'bg-emerald-500' : timerPercent > 25 ? 'bg-neo-secondary' : 'bg-neo-accent'"
             :style="{ width: timerPercent + '%' }"
           />
@@ -63,7 +63,8 @@
     </div>
 
     <!-- Main Content -->
-    <div class="flex-grow flex flex-col items-center w-full max-w-2xl min-h-0">
+    <div class="flex-grow flex flex-col items-center w-full max-w-2xl shrink-0"
+      :class="{ 'live-round': gameState.phase === 'drawing' }">
       <!-- Game Over -->
 
       <div v-if="gameOver" class="w-full max-w-md bg-white dark:bg-neo-card-bg neo-border neo-shadow p-6 text-center space-y-6 flex flex-col items-center justify-center rounded-none text-neo-text my-4 sm:my-6 animate-slide-up">
@@ -74,17 +75,17 @@
         </div>
         <div class="text-center">
           <h2 class="text-2xl font-black text-neo-text tracking-wide uppercase">Game Over</h2>
-          <p class="text-sm text-neo-text/75 font-bold mt-1">Final Scores</p>
+          <p class="text-sm text-neo-text/75 font-bold mt-1">{{ gameState.winner }}</p>
         </div>
         <div class="w-full max-w-xs space-y-2">
           <div
-            v-for="(p, idx) in sortedPlayers"
+            v-for="p in sortedPlayers"
             :key="p.player"
             class="flex items-center justify-between gap-2 px-4 py-3 rounded-none border-2 border-black font-bold uppercase tracking-wide transition-all duration-100"
-            :class="idx === 0 ? 'bg-neo-secondary text-black neo-shadow-sm' : 'bg-white dark:bg-neo-card-bg text-neo-text opacity-85'"
+            :class="rank(p.player) === 1 ? 'bg-neo-secondary text-black neo-shadow-sm' : 'bg-white dark:bg-neo-card-bg text-neo-text opacity-85'"
           >
             <div class="flex items-center space-x-2.5 min-w-0 flex-1">
-              <span class="font-mono text-sm font-black w-4 text-neo-text/50 shrink-0">#{{ idx + 1 }}</span>
+              <span class="font-mono text-sm font-black w-4 text-neo-text/50 shrink-0">#{{ rank(p.player) }}</span>
               <span class="w-2.5 h-2.5 rounded-full border border-black shrink-0" :class="getDotClass(p.player)"></span>
               <span class="font-bold text-sm text-neo-text truncate">{{ p.name || playerLabel(p.player) }}</span>
             </div>
@@ -119,7 +120,7 @@
         <!-- Word Display -->
         <div v-if="gameState.drawerReady && gameState.phase === 'drawing'" class="w-full mb-2 flex-shrink-0">
           <div class="bg-white dark:bg-neo-card-bg text-neo-text neo-border-2 rounded-none px-4 py-2 text-center">
-            <span class="text-xs text-neo-accent font-black uppercase tracking-wider">{{ amDrawer ? 'Your Word' : 'Word' }}</span>
+            <span class="text-xs text-neo-accent font-black uppercase tracking-wider">{{ amDrawer ? 'You draw' : 'You guess / ' + drawerName + ' draws' }}</span>
             <p class="text-xl font-mono font-black mt-0.5 flex flex-wrap justify-center gap-x-0.5">
               <span v-for="(ch, i) in gameState.currentWord" :key="i" :class="ch === ' ' ? 'w-3' : ''">{{ ch }}</span>
             </p>
@@ -127,21 +128,19 @@
         </div>
 
         <!-- Canvas -->
-        <div class="w-full flex-shrink-0 rounded-none overflow-hidden border-4 border-black bg-white mb-2 relative flex items-center justify-center" :class="{ 'cursor-crosshair': amDrawer && gameState.drawerReady }">
+        <div v-if="gameState.phase !== 'choosing'" class="paper w-full max-w-[min(100%,66dvh)] flex-shrink-0 border-4 border-black bg-white mb-2">
           <canvas
             ref="canvasRef"
             width="600"
             height="400"
-            class="w-full max-h-[42dvh] sm:max-h-none h-auto max-w-full touch-none object-contain"
-            style="aspect-ratio: 600/400; display: block;"
-            @mousedown="onCanvasMouseDown"
-            @mousemove="onCanvasMouseMove"
-            @mouseup="onCanvasMouseUp"
-            @mouseleave="onCanvasMouseUp"
-            @touchstart.prevent="onCanvasTouchStart"
-            @touchmove.prevent="onCanvasTouchMove"
-            @touchend.prevent="onCanvasTouchEnd"
-            @touchcancel.prevent="onCanvasTouchEnd"
+            class="block w-full h-auto"
+            :class="{ 'touch-none cursor-crosshair': amDrawer && gameState.phase === 'drawing' }"
+            :aria-label="drawerName + ' drawing'"
+            @pointerdown="begin"
+            @pointermove="move"
+            @pointerup="finish"
+            @pointercancel="finish"
+            @lostpointercapture="finish"
           />
         </div>
 
@@ -151,7 +150,7 @@
         </div>
 
         <!-- Drawing Tools (Drawer Only) -->
-        <div v-if="amDrawer && gameState.drawerReady && gameState.phase === 'drawing'" class="w-full flex items-center justify-center gap-2 py-2 flex-shrink-0 flex-wrap">
+        <div v-if="amDrawer && gameState.drawerReady && gameState.phase === 'drawing'" class="tools w-full flex items-center justify-center gap-2 py-2 flex-shrink-0 flex-wrap">
           <!-- Click-outside backdrop for color picker -->
           <div
             v-if="colorPickerOpen"
@@ -199,7 +198,7 @@
               <div class="mt-2 pt-2 border-t border-black flex items-center gap-2">
                 <label class="relative w-10 h-10 sm:w-8 sm:h-8 rounded-none border-2 border-black hover:border-neo-accent transition-colors cursor-pointer overflow-hidden flex-shrink-0">
                   <input
-                    type="color"
+                    type="color" aria-label="Custom color"
                     :value="selectedColor"
                     @input="onNativeColorInput"
                     class="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
@@ -221,7 +220,7 @@
               class="text-xs px-3 sm:px-2.5 py-2 sm:py-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 flex items-center justify-center rounded-none border-2 border-black font-black transition-all cursor-pointer touch-manipulation"
               :class="!fillMode && !eraserMode ? 'bg-neo-accent text-white' : 'bg-white dark:bg-neo-card-bg text-neo-text hover:bg-neo-secondary'"
               title="Brush"
-              aria-label="Brush"
+              aria-label="Brush" :aria-pressed="!fillMode && !eraserMode"
             >
               <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-3.5 sm:w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
@@ -233,7 +232,7 @@
               class="text-xs px-3 sm:px-2.5 py-2 sm:py-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 flex items-center justify-center rounded-none border-2 border-black font-black transition-all cursor-pointer touch-manipulation"
               :class="fillMode ? 'bg-neo-accent text-white' : 'bg-white dark:bg-neo-card-bg text-neo-text hover:bg-neo-secondary'"
               title="Fill"
-              aria-label="Fill bucket"
+              aria-label="Fill bucket" :aria-pressed="fillMode"
             >
               <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-3.5 sm:w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
@@ -245,7 +244,7 @@
               class="text-xs px-3 sm:px-2.5 py-2 sm:py-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 flex items-center justify-center rounded-none border-2 border-black font-black transition-all cursor-pointer touch-manipulation"
               :class="eraserMode ? 'bg-neo-accent text-white' : 'bg-white dark:bg-neo-card-bg text-neo-text hover:bg-neo-secondary'"
               title="Eraser"
-              aria-label="Eraser"
+              aria-label="Eraser" :aria-pressed="eraserMode"
             >
               <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-3.5 sm:w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M20 11H4m16 0a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2v-6a2 2 0 012-2m16 0V7a2 2 0 00-2-2H6a2 2 0 00-2 2v4" />
@@ -254,7 +253,7 @@
             <button
               type="button"
               @click="undoStroke"
-              :disabled="canvasHistory.length === 0"
+              :disabled="!canUndo"
               class="text-xs px-3 sm:px-2.5 py-2 sm:py-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 flex items-center justify-center rounded-none border-2 border-black font-black transition-all cursor-pointer bg-white dark:bg-neo-card-bg text-neo-text hover:bg-neo-secondary disabled:opacity-40 disabled:cursor-not-allowed touch-manipulation"
               title="Undo"
               aria-label="Undo"
@@ -299,10 +298,15 @@
           </button>
         </div>
 
-        <!-- Timer Expired / Reveal Phase -->
-        <div v-if="gameState.phase === 'reveal'" class="flex-shrink-0 text-center py-2">
-          <p class="text-emerald-600 dark:text-emerald-400 font-black text-lg uppercase tracking-wide">The word was:</p>
+        <!-- Round result -->
+        <div v-if="gameState.phase === 'reveal'" role="status" class="flex-shrink-0 text-center py-2 font-bold">
+          <p class="text-emerald-600 dark:text-emerald-400 font-black text-lg uppercase tracking-wide">{{ gameState.solver ? 'Solved!' : 'Time is up' }}</p>
           <p class="text-2xl font-black mt-1 uppercase text-neo-text">{{ gameState.currentWord }}</p>
+          <p v-if="gameState.solver">{{ drawerName }} drew it (+1) and {{ nameOf(gameState.solver) }} guessed it (+1)</p>
+          <p v-else>No points this round</p>
+          <p v-if="gameState.nextDrawer" class="mt-1 uppercase text-sm">
+            {{ gameState.nextDrawer === player ? 'You draw next' : nameOf(gameState.nextDrawer) + ' draws next' }}
+          </p>
           <button
             v-if="amDrawer"
             @click="nextRound"
@@ -317,10 +321,13 @@
         <form
           v-if="!amDrawer && gameState.drawerReady && gameState.phase === 'drawing'"
           @submit.prevent="submitGuess"
-          class="w-full flex-shrink-0 flex items-center gap-2 py-2 sticky bottom-0 bg-neo-bg/95 backdrop-blur-xs z-10"
+          class="w-full flex-shrink-0 flex items-center gap-2 py-2 sticky bottom-0 max-[840px]:pr-16 bg-neo-bg/95 backdrop-blur-xs z-10"
         >
           <input
+            ref="guessInput"
             v-model="userGuess"
+            aria-label="Your guess"
+            maxlength="100"
             type="text"
             placeholder="Type your guess..."
             enterkeyhint="send"
@@ -362,7 +369,8 @@ import { defineComponent, PropType, ref, watch, computed, onMounted, onBeforeUnm
 import { Socket } from 'socket.io-client';
 import { useGame } from '../../composables/useGame.js';
 import { useConfetti } from '../../composables/useConfetti.js';
-import type { PictionaryGameState as GameState } from '../../types/shared.js';
+import { blankDrawing, paint, record, replay } from '../../utils/pictionaryDrawing.js';
+import type { DrawingPoint, DrawingSnapshot, DrawingStroke, DrawingUpdate, PictionaryGameState as GameState } from '../../types/shared.js';
 import WaitingIndicator from '../ui/WaitingIndicator.vue';
 import HowToPlayModal from '../modals/HowToPlayModal.vue';
 
@@ -378,28 +386,9 @@ export default defineComponent({
     connectionStatus: String,
   },
   setup(props) {
-    const gameState = ref<GameState>(
-      props.initialGameState || {
-        phase: 'lobby',
-        currentDrawer: 1,
-        currentWord: '',
-        wordChoices: [],
-        roundNumber: 0,
-        totalRounds: 0,
-        scores: {},
-        winner: '',
-        players: [],
-        currentPlayer: 1,
-        totalMoves: 0,
-        wordHistory: [],
-        guessesThisRound: [],
-        drawerReady: false,
-        timerDuration: 60,
-        timeRemaining: 60,
-      }
-    );
-
-    const waiting = ref(false);
+    const gameState = ref<GameState>(props.initialGameState);
+    const guessInput = ref<HTMLInputElement>();
+    const waiting = ref(!!gameState.value.players.find((p) => p.player === props.player)?.ready && !!gameState.value.winner);
     const isHowToPlayOpen = ref(false);
     const openHowToPlay = () => {
       isHowToPlayOpen.value = true;
@@ -410,14 +399,13 @@ export default defineComponent({
 
     const canvasRef = ref<HTMLCanvasElement | null>(null);
     const userGuess = ref('');
-    const isDrawing = ref(false);
+    const canUndo = ref(false);
     const colorPickerOpen = ref(false);
     const eraserMode = ref(false);
     const fillMode = ref(false);
     const selectedColor = ref('#000000');
     const selectedSize = ref(4);
     const recentColors = ref<string[]>([]);
-    const canvasHistory = ref<string[]>([]);
     const confirmClear = ref(false);
     let confirmClearTimer: ReturnType<typeof setTimeout> | null = null;
     const colors = ['#000000', '#ffffff', '#dc2626', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#8b5cf6', '#ec4899', '#6b7280'];
@@ -428,217 +416,92 @@ export default defineComponent({
       return Math.max(0, Math.min(100, (rem / dur) * 100));
     });
 
-    let drawStrokeHandler: any = null;
-    let clearCanvasHandler: any = null;
-    let pendingImage: HTMLImageElement | null = null;
+    let drawing = blankDrawing(gameState.value.roundId);
+    const image = new ImageData(600, 400);
+    const pixels = new Uint32Array(image.data.buffer);
+    let pointer: number | null = null;
+    let points: DrawingPoint[] = [];
+    let start = true;
+    let lastSent = 0;
 
-    const getCtx = () => {
-      const canvas = canvasRef.value;
-      if (!canvas) return null;
-      return canvas.getContext('2d');
-    };
-
-    const getCanvasPos = (clientX: number, clientY: number): { x: number; y: number } => {
-      const canvas = canvasRef.value;
-      if (!canvas) return { x: 0, y: 0 };
-      const rect = canvas.getBoundingClientRect();
-      return {
-        x: (clientX - rect.left) * (canvas.width / rect.width),
-        y: (clientY - rect.top) * (canvas.height / rect.height),
-      };
-    };
-
-    const emitStroke = (points: { x: number; y: number }[], color: string, width: number) => {
-      props.socket?.emit('draw-stroke', {
-        roomKey: props.roomKey,
-        stroke: { points, color, width },
-      });
-    };
-
-    const drawStroke = (points: { x: number; y: number }[], color: string, width: number) => {
-      const ctx = getCtx();
-      if (!ctx || points.length < 2) return;
-      ctx.beginPath();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.moveTo(points[0].x, points[0].y);
-      for (let i = 1; i < points.length; i++) {
-        ctx.lineTo(points[i].x, points[i].y);
-      }
-      ctx.stroke();
-    };
-
-    const pushCanvasHistory = () => {
-      const canvas = canvasRef.value;
-      if (!canvas) return;
-      canvasHistory.value = [...canvasHistory.value.slice(-14), canvas.toDataURL()];
-    };
-
-    const undoStroke = () => {
-      const prev = canvasHistory.value.pop();
-      const ctx = getCtx();
-      const canvas = canvasRef.value;
-      if (!prev || !ctx || !canvas) return;
-      const img = new Image();
-      img.onload = () => {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0);
-        emitFill(selectedColor.value);
-      };
-      img.src = prev;
-    };
-
-    const startStroke = (clientX: number, clientY: number) => {
-      if (!amDrawer.value || !gameState.value.drawerReady || gameState.value.phase !== 'drawing') return;
-      colorPickerOpen.value = false;
-      confirmClear.value = false;
-      pushCanvasHistory();
-      if (fillMode.value) {
-        floodFill(clientX, clientY);
-        return;
-      }
-      isDrawing.value = true;
-      lastEmitTime = Date.now();
-      const pos = getCanvasPos(clientX, clientY);
-      currentBatch = [pos];
-      const ctx = getCtx();
-      if (!ctx) return;
-      ctx.beginPath();
-      ctx.strokeStyle = eraserMode.value ? '#ffffff' : selectedColor.value;
-      ctx.lineWidth = selectedSize.value;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.moveTo(pos.x, pos.y);
-    };
-
-    const EMIT_THROTTLE_MS = 30;
-    let currentBatch: { x: number; y: number }[] = [];
-    let lastEmitTime = 0;
-
-    const moveStroke = (clientX: number, clientY: number) => {
-      if (!isDrawing.value) return;
-      const ctx = getCtx();
-      if (!ctx) return;
-      const pos = getCanvasPos(clientX, clientY);
-      ctx.lineTo(pos.x, pos.y);
-      ctx.stroke();
-      currentBatch.push(pos);
-      const now = Date.now();
-      if (now - lastEmitTime >= EMIT_THROTTLE_MS) {
-        lastEmitTime = now;
-        if (currentBatch.length >= 2) {
-          const color = eraserMode.value ? '#ffffff' : selectedColor.value;
-          emitStroke(currentBatch, color, selectedSize.value);
-          currentBatch = [currentBatch[currentBatch.length - 1]];
-        }
-      }
-    };
-
-    const endStroke = () => {
-      if (!isDrawing.value) return;
-      isDrawing.value = false;
-      if (currentBatch.length >= 2) {
-        const color = eraserMode.value ? '#ffffff' : selectedColor.value;
-        emitStroke(currentBatch, color, selectedSize.value);
-      }
-      currentBatch = [];
-    };
-
-    function floodFill(clientX: number, clientY: number) {
-      const ctx = getCtx();
-      const canvas = canvasRef.value;
-      if (!ctx || !canvas) return;
-      const pos = getCanvasPos(clientX, clientY);
-      const x = Math.round(pos.x);
-      const y = Math.round(pos.y);
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const data = imageData.data;
-      const w = canvas.width;
-
-      const targetIdx = (y * w + x) * 4;
-      const targetR = data[targetIdx];
-      const targetG = data[targetIdx + 1];
-      const targetB = data[targetIdx + 2];
-      const targetA = data[targetIdx + 3];
-
-      const fillColor = eraserMode.value ? '#ffffff' : selectedColor.value;
-      const fillR = parseInt(fillColor.slice(1, 3), 16);
-      const fillG = parseInt(fillColor.slice(3, 5), 16);
-      const fillB = parseInt(fillColor.slice(5, 7), 16);
-
-      if (targetR === fillR && targetG === fillG && targetB === fillB && targetA === 255) return;
-
-      const tolerance = 40;
-      const matchTarget = (pr: number, pg: number, pb: number, pa: number) => {
-        return Math.abs(pr - targetR) <= tolerance
-          && Math.abs(pg - targetG) <= tolerance
-          && Math.abs(pb - targetB) <= tolerance
-          && pa >= targetA - tolerance;
-      };
-
-      const visited = new Uint8Array(w * canvas.height);
-      const queue: [number, number][] = [[x, y]];
-
-      while (queue.length > 0) {
-        const [cx, cy] = queue.pop()!;
-        if (cx < 0 || cx >= w || cy < 0 || cy >= canvas.height) continue;
-        const idx = cy * w + cx;
-        if (visited[idx]) continue;
-        visited[idx] = 1;
-        const pi = idx * 4;
-        if (!matchTarget(data[pi], data[pi + 1], data[pi + 2], data[pi + 3])) continue;
-        data[pi] = fillR;
-        data[pi + 1] = fillG;
-        data[pi + 2] = fillB;
-        data[pi + 3] = 255;
-        queue.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
-      }
-
-      ctx.putImageData(imageData, 0, 0);
-      emitFill(fillColor);
+    function render() {
+      canvasRef.value?.getContext('2d')?.putImageData(image, 0, 0);
+      canUndo.value = drawing.groups.length > 0;
     }
 
-    const emitFill = (_color: string) => {
-      const canvas = canvasRef.value;
-      if (!canvas) return;
-      const dataUrl = canvas.toDataURL();
-      props.socket?.emit('draw-stroke', {
-        roomKey: props.roomKey,
-        stroke: { action: 'fill', image: dataUrl },
-      });
-    };
+    function restore(snapshot: DrawingSnapshot) {
+      if (snapshot.roundId !== drawing.roundId || snapshot.sequence < drawing.sequence) return;
+      drawing = snapshot;
+      replay(drawing, pixels);
+      render();
+    }
 
-    const onCanvasMouseDown = (e: MouseEvent) => {
-      if (e.button !== 0) return;
-      startStroke(e.clientX, e.clientY);
-    };
-    const onCanvasMouseMove = (e: MouseEvent) => moveStroke(e.clientX, e.clientY);
-    const onCanvasMouseUp = () => endStroke();
+    function requestDrawing() {
+      props.socket.emit('get-canvas', { roomKey: props.roomKey });
+    }
 
-    const onCanvasTouchStart = (e: TouchEvent) => {
-      const t = e.touches[0];
-      if (!t) return;
-      startStroke(t.clientX, t.clientY);
-    };
-    const onCanvasTouchMove = (e: TouchEvent) => {
-      const t = e.touches[0];
-      if (!t) return;
-      moveStroke(t.clientX, t.clientY);
-    };
-    const onCanvasTouchEnd = () => endStroke();
+    function receive({ roundId, sequence, stroke }: DrawingUpdate) {
+      if (roundId !== drawing.roundId || sequence <= drawing.sequence) return;
+      if (sequence !== drawing.sequence + 1 || !record(drawing, stroke)) {
+        requestDrawing();
+        return;
+      }
+      if (stroke.action === 'undo') replay(drawing, pixels);
+      else paint(pixels, stroke);
+      render();
+    }
 
-    const clearCanvas = () => {
-      const ctx = getCtx();
-      const canvas = canvasRef.value;
-      if (!ctx || !canvas) return;
-      pushCanvasHistory();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      props.socket?.emit('clear-canvas', { roomKey: props.roomKey });
-    };
+    function send(stroke: DrawingStroke) {
+      if (!props.socket.connected || !amDrawer.value || gameState.value.phase !== 'drawing') return;
+      props.socket.emit('draw-stroke', { roomKey: props.roomKey, roundId: drawing.roundId, stroke });
+    }
+
+    function position(event: PointerEvent) {
+      const rect = canvasRef.value!.getBoundingClientRect();
+      return {
+        x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
+        y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)),
+      };
+    }
+
+    function flush() {
+      if (!start && points.length < 2) return;
+      send({ action: 'line', points, start, color: eraserMode.value ? '#ffffff' : selectedColor.value, width: selectedSize.value });
+      start = false;
+      points = [points[points.length - 1]];
+      lastSent = performance.now();
+    }
+
+    function begin(event: PointerEvent) {
+      if (event.button !== 0 || pointer !== null || !amDrawer.value || gameState.value.phase !== 'drawing') return;
+      colorPickerOpen.value = false;
+      confirmClear.value = false;
+      if (fillMode.value) {
+        send({ action: 'fill', point: position(event), color: selectedColor.value });
+        return;
+      }
+      pointer = event.pointerId;
+      canvasRef.value!.setPointerCapture(pointer);
+      points = [position(event)];
+      start = true;
+      flush();
+    }
+
+    function move(event: PointerEvent) {
+      if (pointer !== event.pointerId) return;
+      points.push(position(event));
+      if (points.length >= 16 || performance.now() - lastSent >= 20) flush();
+    }
+
+    function finish(event: PointerEvent) {
+      if (pointer !== event.pointerId) return;
+      if (event.type === 'pointerup') move(event);
+      flush();
+      pointer = null;
+      points = [];
+    }
+
+    const undoStroke = () => send({ action: 'undo' });
 
     const requestClearCanvas = () => {
       if (!confirmClear.value) {
@@ -651,13 +514,14 @@ export default defineComponent({
       }
       if (confirmClearTimer) clearTimeout(confirmClearTimer);
       confirmClear.value = false;
-      clearCanvas();
+      send({ action: 'clear' });
     };
 
     const chooseWord = (wordIndex: number) => {
       colorPickerOpen.value = false;
       props.socket?.emit('make-move', {
         roomKey: props.roomKey,
+        roundId: gameState.value.roundId,
         action: 'choose-word',
         wordIndex,
       });
@@ -668,15 +532,18 @@ export default defineComponent({
       if (!guess || gameState.value.winner || !props.socket) return;
       props.socket?.emit('make-move', {
         roomKey: props.roomKey,
+        roundId: gameState.value.roundId,
         action: 'guess',
         guess,
       });
       userGuess.value = '';
+      guessInput.value?.focus();
     };
 
     const nextRound = () => {
       props.socket?.emit('make-move', {
         roomKey: props.roomKey,
+        roundId: gameState.value.roundId,
         action: 'next-round',
       });
     };
@@ -715,36 +582,35 @@ export default defineComponent({
       }, 2000);
     };
 
-    const amDrawer = ref(false);
-
+    const amDrawer = computed(() => gameState.value.currentDrawer === props.player);
     const confetti = useConfetti();
 
-    watch(() => gameState.value.currentDrawer, (drawer) => {
-      amDrawer.value = drawer === props.player;
-    }, { immediate: true });
-
-    watch(() => gameState.value.phase, (phase) => {
+    function resetTools() {
+      pointer = null;
+      points = [];
+      userGuess.value = '';
       colorPickerOpen.value = false;
       confirmClear.value = false;
-      if (phase === 'choosing') {
-        pendingImage = null;
-        recentColors.value = [];
-        canvasHistory.value = [];
-        eraserMode.value = false;
-        fillMode.value = false;
-        const ctx = getCtx();
-        const canvas = canvasRef.value;
-        if (ctx && canvas) {
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-        }
-      }
-    });
+      recentColors.value = [];
+      eraserMode.value = false;
+      fillMode.value = false;
+      selectedColor.value = '#000000';
+      selectedSize.value = 4;
+      if (colorRecentTimer) clearTimeout(colorRecentTimer);
+    }
+
+    watch(() => gameState.value.roundId, (id) => {
+      drawing = blankDrawing(id);
+      resetTools();
+      restore(drawing);
+    }, { flush: 'sync' });
+    watch(() => gameState.value.phase, resetTools);
+    watch(canvasRef, () => render());
 
     watch(
       () => gameState.value?.winner,
       (winner) => {
-        if (winner) {
+        if (winner && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
           confetti.fire();
         }
       }
@@ -762,63 +628,30 @@ export default defineComponent({
         if (newState.totalMoves === 0) {
           waiting.value = false;
         }
-        amDrawer.value = newState.currentDrawer === props.player;
       },
     });
 
+    function reconnect({ gameState: state }: { gameState: GameState }) {
+      gameState.value = state;
+      waiting.value = !!state.winner && !!state.players.find((p) => p.player === props.player)?.ready;
+      resetTools();
+      requestDrawing();
+    }
+
     onMounted(() => {
-      const ctx = getCtx();
-      if (ctx && canvasRef.value) {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvasRef.value.width, canvasRef.value.height);
-      }
-
-      drawStrokeHandler = (data: { stroke: { points?: { x: number; y: number }[]; color?: string; width?: number; action?: string; image?: string } }) => {
-        if (data.stroke.action === 'fill' && data.stroke.image) {
-          const img = new Image();
-          pendingImage = img;
-          img.onload = () => {
-            if (pendingImage !== img) return;
-            pendingImage = null;
-            const ctx2 = getCtx();
-            const canvas2 = canvasRef.value;
-            if (!ctx2 || !canvas2) return;
-            ctx2.save();
-            ctx2.globalCompositeOperation = 'destination-over';
-            ctx2.drawImage(img, 0, 0);
-            ctx2.restore();
-          };
-          getCtx()?.clearRect(0, 0, canvasRef.value!.width, canvasRef.value!.height);
-          img.src = data.stroke.image;
-          return;
-        }
-        if (data.stroke.points && data.stroke.color && data.stroke.width) {
-          drawStroke(data.stroke.points, data.stroke.color, data.stroke.width);
-        }
-      };
-
-      clearCanvasHandler = () => {
-        pendingImage = null;
-        const ctx = getCtx();
-        const canvas = canvasRef.value;
-        if (!ctx || !canvas) return;
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      };
-
-      props.socket?.on('draw-stroke', drawStrokeHandler);
-      props.socket?.on('clear-canvas', clearCanvasHandler);
-      if (gameState.value.phase === 'drawing' || gameState.value.phase === 'reveal') {
-        props.socket?.emit('get-canvas', { roomKey: props.roomKey });
-      }
+      props.socket.on('canvas-update', receive);
+      props.socket.on('canvas-snapshot', restore);
+      props.socket.on('reconnect-success', reconnect);
+      restore(drawing);
+      if (['drawing', 'reveal'].includes(gameState.value.phase)) requestDrawing();
     });
 
     onBeforeUnmount(() => {
       if (confirmClearTimer) clearTimeout(confirmClearTimer);
       if (colorRecentTimer) clearTimeout(colorRecentTimer);
-      if (drawStrokeHandler) props.socket?.off('draw-stroke', drawStrokeHandler);
-      if (clearCanvasHandler) props.socket?.off('clear-canvas', clearCanvasHandler);
-      pendingImage = null;
+      props.socket.off('canvas-update', receive);
+      props.socket.off('canvas-snapshot', restore);
+      props.socket.off('reconnect-success', reconnect);
     });
 
     return {
@@ -836,14 +669,12 @@ export default defineComponent({
       eraserMode,
       fillMode,
       recentColors,
-      canvasHistory,
+      canUndo, guessInput,
       confirmClear,
       colors,
       amDrawer,
       confetti,
-      onCanvasMouseDown, onCanvasMouseMove, onCanvasMouseUp,
-      onCanvasTouchStart, onCanvasTouchMove, onCanvasTouchEnd,
-      clearCanvas, requestClearCanvas, undoStroke, chooseWord, submitGuess, nextRound, handlePlayAgain, selectColor, selectPaletteColor, onNativeColorInput,
+      begin, move, finish, requestClearCanvas, undoStroke, chooseWord, submitGuess, nextRound, handlePlayAgain, selectColor, selectPaletteColor, onNativeColorInput,
       ...game,
     };
   },
@@ -872,6 +703,12 @@ export default defineComponent({
 
   },
   methods: {
+    rank(num: number) {
+      return 1 + this.players.filter((p) => this.gameState.scores[p.player] > this.gameState.scores[num]).length;
+    },
+    nameOf(num: number) {
+      return this.players.find((p) => p.player === num)?.name || this.playerLabel(num);
+    },
     playerLabel(num: number) {
       return `Player ${num}`;
     },
@@ -882,3 +719,35 @@ export default defineComponent({
   },
 });
 </script>
+
+<style scoped>
+.tools button[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+}
+
+@media (pointer: coarse) {
+  .tools button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 600px) and (max-height: 500px) {
+  .live-round {
+    display: grid;
+    grid-template-columns: 46% 1fr;
+    align-content: start;
+    column-gap: 12px;
+  }
+
+  .paper {
+    grid-area: 1 / 1 / 3 / 2;
+    max-width: 100%;
+  }
+
+  .tools {
+    padding-right: 56px;
+  }
+}
+</style>

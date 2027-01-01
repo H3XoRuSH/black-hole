@@ -1,3 +1,4 @@
+import { blankDrawing, record } from '../src/utils/pictionaryDrawing.js';
 import { hintInterval, prepareNextQuestion, publicTriviaState, revealHint } from './games/trivia.js';
 import { explode, warningWindow } from './games/word-bomb.js';
 import { Socket, Server as SocketIOServer } from 'socket.io';
@@ -178,8 +179,10 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         return;
       }
       const gs = currentRoom.gameState as any;
-      const elapsed = (gs.timerDuration || 60) * 1000 - gs.timeRemaining * 1000 + 1000;
-      gs.timeRemaining = Math.max(0, gs.timeRemaining - 1);
+      const remaining = gs.deadline - Date.now();
+      if (remaining <= 0) return;
+      const elapsed = duration - remaining;
+      gs.timeRemaining = Math.ceil(remaining / 1000);
       if (mod?.revealNextLetter && elapsed >= nextRevealAt && gs.revealedLetters?.length < totalReveals) {
         mod.revealNextLetter(gs);
         nextRevealAt += revealInterval;
@@ -198,7 +201,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
           broadcastGameState(roomKey, currentRoom, io);
         }
       }
-    }, duration);
+    }, Math.max(0, gameState.deadline - Date.now()));
     pictionaryTimers.set(roomKey, timer);
     pictionaryTimers.set(roomKey + '-interval', interval as any);
   }
@@ -301,6 +304,8 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     }
     if (room.gameId === 'pictionary') {
       delete gs.wordHistory;
+      delete gs.revealPositions;
+      if (gs.currentDrawer !== playerNum || gs.phase !== 'choosing') gs.wordChoices = [];
       const isDrawer = gs.currentDrawer === playerNum;
       const isOver = gs.phase === 'reveal' || gs.phase === 'game-over';
       if (!isDrawer && !isOver) {
@@ -312,7 +317,6 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         } else {
           gs.currentWord = '';
         }
-        gs.wordChoices = [];
       }
       return gs;
     }
@@ -1042,7 +1046,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         return;
       }
       const trivia = room.gameId === 'trivia' ? room.gameState as TGS : undefined;
-      if (room.gameId === 'word-bomb' && !room.gameState.winner) return;
+      if (['word-bomb', 'pictionary'].includes(room.gameId) && !room.gameState.winner) return;
       if (trivia && (trivia.phase !== 'game-over' || trivia.triviaOptions.isGeneratingAi)) return;
       player.ready = true;
       io.to(roomKey).emit('player-ready', { player: player.player });
@@ -1098,6 +1102,9 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
           }
           clearTimeout(aiTimers.get(roomKey));
           aiTimers.delete(roomKey);
+          const drawingOptions = room.gameId === 'pictionary'
+            ? { timerDuration: room.gameState.timerDuration, roundsPerPlayer: room.gameState.roundsPerPlayer }
+            : undefined;
           const prevGridSize = room.gameId === 'jigsaw' ? room.gameState.gridSize : undefined;
           const prevBlazingTimer = room.gameId === 'blazing-eights' ? room.gameState.turnTimerSeconds : undefined;
           room.gameState = room.gameId === 'blazing-eights'
@@ -1109,6 +1116,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
             const jigsawMod = gamesRegistry['jigsaw'] as any;
             if (jigsawMod?.setGridSize) jigsawMod.setGridSize(room, prevGridSize);
           }
+          if (drawingOptions) Object.assign(room.gameState, drawingOptions);
           room.drawing = undefined;
           room.gameState.moveHistory = [];
           room.recap = undefined;
@@ -1465,48 +1473,25 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       socket.emit('chat-history', room.chatMessages || []);
     },
 
-    updateDrawing(roomKey: string, socket: Socket, stroke: DrawingStroke | null) {
+    updateDrawing(roomKey: string, socket: Socket, roundId: string, input: DrawingStroke) {
       const room = rooms.get(roomKey);
       if (room?.gameId !== 'pictionary' || room.gameState.phase !== 'drawing') return;
       const seat = socketRooms.get(socket.id);
-      if (seat?.roomKey !== roomKey || seat.playerNumber !== room.gameState.currentDrawer) return;
-      if (stroke === null) {
-        room.drawing = undefined;
-        socket.to(roomKey).emit('clear-canvas');
-        return;
-      }
-      if (!stroke || typeof stroke !== 'object') return;
-      const snapshot = 'action' in stroke;
-      if (snapshot) {
-        if (
-          stroke.action !== 'fill'
-          || typeof stroke.image !== 'string'
-          || !stroke.image.startsWith('data:image/png;base64,')
-          || stroke.image.length > 512 * 1024
-        ) return;
-      } else if (
-        !Array.isArray(stroke.points)
-        || stroke.points.length > 2000
-        || !stroke.points.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
-        || !Number.isFinite(stroke.width) || stroke.width < 1 || stroke.width > 100
-        || typeof stroke.color !== 'string' || stroke.color.length > 32
-      ) return;
-
-      // Undo and fill already send a full PNG, so only retain strokes since that image.
-      const drawing = snapshot || !room.drawing ? { strokes: [], bytes: 0 } : room.drawing;
-      const bytes = Buffer.byteLength(JSON.stringify(stroke));
-      if (drawing.bytes + bytes > 4 * 1024 * 1024) return;
-      drawing.bytes += bytes;
-      drawing.strokes.push(stroke);
-      room.drawing = drawing;
-      socket.to(roomKey).emit('draw-stroke', { stroke });
+      if (seat?.roomKey !== roomKey || seat.playerNumber !== room.gameState.currentDrawer
+        || roundId !== room.gameState.roundId || Date.now() >= room.gameState.deadline) return;
+      const stroke = validateStroke(input);
+      if (!stroke) return;
+      const drawing = room.drawing ??= blankDrawing(roundId);
+      if (!record(drawing, stroke)) return;
+      const update = { roundId, sequence: drawing.sequence, stroke };
+      socket.to(roomKey).emit('canvas-update', update);
+      socket.emit('canvas-update', update);
     },
 
     restoreDrawing(roomKey: string, socket: Socket) {
       const room = rooms.get(roomKey);
-      if (!room?.drawing || socketRooms.get(socket.id)?.roomKey !== roomKey) return;
-      socket.emit('clear-canvas');
-      for (const stroke of room.drawing.strokes) socket.emit('draw-stroke', { stroke });
+      if (room?.gameId !== 'pictionary' || socketRooms.get(socket.id)?.roomKey !== roomKey) return;
+      socket.emit('canvas-snapshot', room.drawing ?? blankDrawing(room.gameState.roundId));
     },
 
     getSocketRoom(socketId: string) {
@@ -1514,4 +1499,22 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
     },
   };
   return manager;
+}
+
+function validateStroke(input: DrawingStroke): DrawingStroke | undefined {
+  const point = (p: { x: number; y: number }) => p && Number.isFinite(p.x) && Number.isFinite(p.y)
+    && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
+  const action = input?.action;
+  if (action === 'clear' || action === 'undo') return { action };
+  if (action !== 'line' && action !== 'fill') return;
+  const { color } = input;
+  if (typeof color !== 'string' || !/^#[a-f0-9]{6}$/i.test(color)) return;
+  if (action === 'fill') {
+    if (point(input.point)) return { action, color, point: { x: input.point.x, y: input.point.y } };
+    return;
+  }
+  const { points, width, start } = input;
+  if (typeof start !== 'boolean' || !Number.isInteger(width) || width < 1 || width > 40
+    || !Array.isArray(points) || !points.length || points.length > 16 || !points.every(point)) return;
+  return { action, color, width, start, points: points.map(({ x, y }) => ({ x, y })) };
 }
