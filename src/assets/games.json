@@ -528,5 +528,35 @@
         "desc": "You start with three lives. Watch for the low time warning. When it explodes, the holder loses a life and the next player gets a new prefix. At zero lives you sit out. The last player left wins!"
       }
     ]
+  },
+  {
+    "id": "starwake",
+    "name": "Starwake",
+    "minPlayers": 1,
+    "maxPlayers": 8,
+    "tags": ["single", "multiplayer"],
+    "description": "Fly a pocket-sized starfighter through endless waves. Same skies, separate ships. Who can rack up the most points?",
+    "route": "/starwake/lobby",
+    "status": "active",
+    "color": "#386445",
+    "icon": "<svg viewBox='0 0 24 24' fill='currentColor'><path d='M3 9h5L5 3h4l7 6h4l4 3-4 3h-4l-7 6H5l3-6H3zM0 10h2v4H0z'/></svg>",
+    "rules": [
+      {
+        "title": "Fly and dodge",
+        "desc": "The host presses Play to start everyone together. Drag to steer. Your cannon fires automatically. You have three lives."
+      },
+      {
+        "title": "Collect upgrades",
+        "desc": "Catch a triple arrow for spread fire or a diamond for a shield. Each lasts six seconds. A boss appears every third wave."
+      },
+      {
+        "title": "Race for points",
+        "desc": "Everyone flies the same endless course on their own screen. Drones earn 100, armored ships 250 and bosses 2000."
+      },
+      {
+        "title": "Lock in your score",
+        "desc": "Fly until you lose all three lives or hold Surrender for two seconds to finish early. Release to cancel. Once everyone finishes, highest score wins. Remaining lives break ties."
+      }
+    ]
   }
 ]

@@ -15,8 +15,11 @@ import * as snakes from '../games/snakesLadders.js';
 import * as spotIt from '../games/spotIt.js';
 import * as blazing from '../games/blazingEights.js';
 import * as bomb from '../games/word-bomb.js';
+import * as starwake from '../games/starwake.js';
+import { launch, step } from '../../src/utils/starwake.js';
 
 const games = {
+  starwake,
   'black-hole': blackHole,
   'connect-four': connectFour,
   'dots-and-boxes': dots,
@@ -87,6 +90,94 @@ describe('started room reconnect window', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('keeps Starwake spawns identical despite different steering and kills', () => {
+    function course(y: number) {
+      const r = launch(321);
+      const events = [];
+      for (let i = 0; i < 18 * 900; i++) {
+        r.shield = 100;
+        step(r, { x: 40, y });
+        for (const f of r.foes) if (f.born === i) events.push([i, f.base, f.size]);
+        for (const d of r.drops) if (d.x > 324) events.push([i, d.y, d.shield]);
+      }
+      expect(r.wave).toBe(19);
+      return { events, score: r.score };
+    }
+    const a = course(72);
+    const b = course(135);
+    expect(a.events).toEqual(b.events);
+    expect(a.events.filter(e => e[2] === 17)).toHaveLength(6);
+    expect(a.score).not.toBe(b.score);
+  });
+
+  it('ranks eight flights by score then lives and restores the shared seed', async () => {
+    const { manager, roomKey, seats, io, emit, drop, reconnect } = start('starwake', 8);
+    const starts = emit.mock.calls.filter(([event]) => event === 'room-started');
+    expect(starts).toHaveLength(8);
+    const seed = starts[0][1].gameState.seed;
+    expect(starts.every(([, payload]) => payload.gameState.seed === seed)).toBe(true);
+    const play = { roomKey, seed, action: 'play' };
+    emit.mockClear();
+    await manager.makeMove(play, seats[1], io);
+    await manager.makeMove({ roomKey, seed, tick: 24, lives: 3, score: 100 }, seats[0], io);
+    vi.advanceTimersByTime(120000);
+    expect(emit).not.toHaveBeenCalled();
+    await manager.makeMove(play, seats[0], io);
+    const startsAt = Date.now();
+    expect(emit).toHaveBeenCalledWith('game-state', expect.objectContaining({ startsAt }));
+    vi.advanceTimersByTime(500);
+    await manager.makeMove(play, seats[0], io);
+    expect(emit).toHaveBeenCalledTimes(1);
+    drop(2);
+    expect(reconnect(2).gameState).toMatchObject({ seed, startsAt });
+    vi.advanceTimersByTime(120000);
+    for (const [i, seat] of seats.entries()) {
+      await manager.makeMove({ roomKey, seed, action: 'surrender', tick: 7200, lives: i === 7 ? 2 : 1,
+        score: i >= 6 ? 500 : 100 }, seat, io);
+    }
+    expect(emit.mock.calls.at(-1)?.[1].winner).toBe('Player 8 wins!');
+  });
+
+  it('locks the latest score on surrender and lets other pilots continue', async () => {
+    const { manager, roomKey, seats, io, emit, drop, reconnect } = start('starwake', 2);
+    const seed = emit.mock.calls.find(([event]) => event === 'room-started')![1].gameState.seed;
+    const race = { roomKey, seed };
+    await manager.makeMove({ ...race, action: 'play' }, seats[0], io);
+    vi.advanceTimersByTime(5000);
+    await manager.makeMove({ ...race, tick: 120, lives: 3, score: 100 }, seats[0], io);
+    const final = { ...race, action: 'surrender', tick: 121, lives: 3, score: 200 };
+    await manager.makeMove(final, seats[0], io);
+    expect(emit.mock.calls.at(-1)?.[1].winner).toBe('');
+    emit.mockClear();
+    await manager.makeMove(final, seats[0], io);
+    await manager.makeMove({ ...race, tick: 240, lives: 2, score: 500 }, seats[0], io);
+    expect(emit).not.toHaveBeenCalled();
+    drop(0);
+    expect(reconnect(0).gameState.flights[1]).toMatchObject({ surrendered: true, score: 200, tick: 121 });
+    await manager.makeMove({ ...race, tick: 300, lives: 0, score: 250 }, seats[1], io);
+    expect(emit.mock.calls.at(-1)?.[1].winner).toBe('Player 2 wins!');
+  });
+
+  it('resets solo flights and accepts surrender on a previously synced tick past the old limits', async () => {
+    const { manager, roomKey, seats, io, emit } = start('starwake', 1);
+    const seed = emit.mock.calls.find(([event]) => event === 'room-started')![1].gameState.seed;
+    await manager.makeMove({ roomKey, seed, action: 'play' }, seats[0], io);
+    vi.advanceTimersByTime(10000);
+    await manager.makeMove({ roomKey, seed, tick: 360, lives: 0, score: 100 }, seats[0], io);
+    expect(emit.mock.calls.at(-1)?.[1].winner).toBe('Final score: 100');
+    await manager.newGame(roomKey, seats[0], io);
+    expect(emit.mock.calls.at(-1)?.[1].flights[1].lives).toBe(3);
+    const next = emit.mock.calls.at(-1)?.[1];
+    expect(next.startsAt).toBeNull();
+    await manager.makeMove({ roomKey, seed: next.seed, action: 'play' }, seats[0], io);
+    vi.advanceTimersByTime(600000);
+    const flight = { roomKey, seed: next.seed, tick: 36000, score: 40500, lives: 1 };
+    await manager.makeMove(flight, seats[0], io);
+    expect(emit.mock.calls.at(-1)?.[1].flights[1].wave).toBe(41);
+    await manager.makeMove({ ...flight, action: 'surrender' }, seats[0], io);
+    expect(emit.mock.calls.at(-1)?.[1].winner).toBe('Final score: 40500');
   });
 
   it('restores only the personal Pattern Hunt card and the remaining lockout before the first point', async () => {

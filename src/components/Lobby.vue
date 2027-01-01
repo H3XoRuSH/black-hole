@@ -582,6 +582,7 @@ const gamePreloaders: Record<string, () => Promise<any>> = {
   'checkers': () => import('./games/Checkers.vue'),
   'bingo': () => import('./games/Bingo.vue'),
   'trivia': () => import('./games/Trivia.vue'),
+  'starwake': () => import('./games/Starwake.vue'),
   'word-bomb': () => import('./games/WordBomb.vue'),
   'infinite-word-chain': () => import('./games/InfiniteWordChain.vue'),
   'pictionary': () => import('./games/Pictionary.vue'),

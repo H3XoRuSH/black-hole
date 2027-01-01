@@ -71,7 +71,13 @@
     </svg>
     <svg viewBox="0 0 240 136" fill="#fffcef" stroke="#191529" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
       <g class="sprite">
-        <g v-if="id === 'black-hole'" transform="rotate(-20 120 68)">
+        <g v-if="id === 'starwake'" transform="rotate(-18 120 68)">
+          <path fill="#ffac39" d="M83 53H51v9H28v12h24v9h31z"/>
+          <path d="M77 52h23L85 26h26l32 26h20v8h20v16h-20v8h-20l-32 26H85l15-26H77z"/>
+          <path fill="#65efff" d="M124 60h27v16h-27z"/>
+          <path d="M89 64v8m110-4h15M48 24h12m-6-6v12m116 76h12m-6-6v12"/>
+        </g>
+        <g v-else-if="id === 'black-hole'" transform="rotate(-20 120 68)">
           <circle cx="120" cy="68" r="46" fill="#ff9be4"/>
           <circle cx="120" cy="68" r="37" fill="#191529"/>
           <path fill="#ffda60" d="M80 56C-28 85 258 85 160 56c139 38-217 52-80 0Z"/>
@@ -184,6 +190,7 @@ const colors: Record<string, string> = {
   'battleship': '#ff927c', 'checkers': '#ffc55d', 'trivia': '#ff90cf',
   'infinite-word-chain': '#79e0dc', 'pictionary': '#b598ff', 'bingo': '#83baff',
   'escape-room': '#fd936a', 'snakes-ladders': '#ffda71', 'spot-it': '#ff9cc5',
+  'starwake': '#ade778',
   'blazing-eights': '#68e4b5', 'word-bomb': '#ff967a', 'jigsaw': '#9c94ff',
 };
 </script>

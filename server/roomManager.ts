@@ -285,6 +285,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
   function getFilteredState(room: Room, playerNum: number) {
     const gs = { ...room.gameState };
     delete gs.moveHistory;
+    if (room.gameId === 'starwake') gs.serverNow = Date.now();
     if (room.gameId === 'word-bomb') {
       delete gs.fuseEndsAt;
       delete gs.usedWords;
@@ -897,6 +898,11 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         }
         const success = await game.makeMove(room, socket, data);
         if (rooms.get(roomKey) !== room || room.gameState !== state) return;
+        if (room.gameId === 'starwake') {
+          if (!success) return;
+          broadcastGameState(roomKey, room, io);
+          return;
+        }
         if (success) {
           if (!room.gameState.moveHistory) {
             room.gameState.moveHistory = [];
@@ -1077,7 +1083,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         return;
       }
       const trivia = room.gameId === 'trivia' ? room.gameState as TGS : undefined;
-      if (['word-bomb', 'pictionary', 'bingo', 'spot-it'].includes(room.gameId) && !room.gameState.winner) return;
+      if (['starwake', 'word-bomb', 'pictionary', 'bingo', 'spot-it'].includes(room.gameId) && !room.gameState.winner) return;
       if (trivia && (trivia.phase !== 'game-over' || trivia.triviaOptions.isGeneratingAi)) return;
       player.ready = true;
       io.to(roomKey).emit('player-ready', { player: player.player });
@@ -1118,7 +1124,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
             }
             if (rooms.get(roomKey)?.gameState !== trivia) return;
           }
-          if (playerCount === 2 && !trivia) {
+          if (playerCount === 2 && !trivia && room.gameId !== 'starwake') {
             const p1 = room.gameState.players.find((p: any) => p.player === 1);
             const p2 = room.gameState.players.find((p: any) => p.player === 2);
             if (p1 && p2) {
@@ -1252,7 +1258,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         socket.emit('room-error', { message: 'Invalid AI difficulty.' });
         return;
       }
-      if (room.gameId === 'spot-it' || room.gameId === 'blazing-eights') {
+      if (room.gameId === 'starwake' || room.gameId === 'spot-it' || room.gameId === 'blazing-eights') {
         socket.emit('room-error', { message: 'AI opponents are not available for this game.' });
         return;
       }

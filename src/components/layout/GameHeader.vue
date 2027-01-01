@@ -51,6 +51,7 @@
 
     <!-- Players VS Status Card -->
     <div
+      v-if="currentPlayer != null"
       class="w-full bg-white dark:bg-neo-card-bg p-2 sm:p-3.5 neo-border neo-shadow-sm flex items-stretch justify-between text-xs sm:text-base mb-2 sm:mb-3 text-neo-text rounded-none"
     >
       <div
@@ -91,7 +92,7 @@
     </div>
 
     <!-- Status & Info Indicator -->
-    <div class="text-center min-h-[42px] sm:min-h-[56px] flex flex-col justify-center">
+    <div v-if="currentPlayer != null" class="text-center min-h-[42px] sm:min-h-[56px] flex flex-col justify-center">
       <div v-if="gameOver" class="text-base sm:text-lg font-black uppercase tracking-wide break-words" :class="winnerTextClass">
         Game Over! {{ winner }}
       </div>
@@ -166,10 +167,7 @@ export default defineComponent({
       type: String,
       required: true,
     },
-    currentPlayer: {
-      type: Number,
-      required: true,
-    },
+    currentPlayer: Number,
     player: {
       type: Number,
       required: true,

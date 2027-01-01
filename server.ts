@@ -12,6 +12,7 @@ import * as battleship from './server/games/battleship.js';
 import * as checkers from './server/games/checkers.js';
 import * as bingo from './server/games/bingo.js';
 import * as trivia from './server/games/trivia.js';
+import * as starwake from './server/games/starwake.js';
 import * as wordBomb from './server/games/word-bomb.js';
 import * as infiniteWordChain from './server/games/infinite-word-chain.js';
 import * as pictionary from './server/games/pictionary.js';
@@ -175,6 +176,7 @@ const rooms = createRoomManager({
   'checkers': checkers as any,
   'bingo': bingo as any,
   'trivia': trivia as any,
+  starwake,
   'word-bomb': wordBomb as any,
   'infinite-word-chain': infiniteWordChain as any,
   'pictionary': pictionary as any,

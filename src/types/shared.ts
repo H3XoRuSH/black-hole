@@ -593,3 +593,20 @@ export interface WordBombGameState {
   winner: number | null;
   totalMoves: number;
 }
+
+export interface Flight {
+  surrendered?: boolean;
+  tick: number;
+  score: number;
+  lives: number;
+  wave: number;
+}
+
+export interface StarwakeState {
+  players: Player[];
+  seed: number;
+  startsAt: number | null;
+  serverNow: number;
+  flights: Record<number, Flight>;
+  winner: string;
+}

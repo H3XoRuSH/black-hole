@@ -10,6 +10,7 @@ const Battleship = () => import('../components/games/Battleship.vue');
 const Checkers = () => import('../components/games/Checkers.vue');
 const Bingo = () => import('../components/games/Bingo.vue');
 const Trivia = () => import('../components/games/Trivia.vue');
+const Starwake = () => import('../components/games/Starwake.vue');
 const WordBomb = () => import('../components/games/WordBomb.vue');
 const InfiniteWordChain = () => import('../components/games/InfiniteWordChain.vue');
 const Pictionary = () => import('../components/games/Pictionary.vue');
@@ -102,6 +103,20 @@ const routes: Array<RouteRecordRaw> = [
     component: Trivia,
     props: true,
     meta: { title: 'Trivia - Gab\'s Arcade' },
+  },
+  {
+    path: '/starwake/lobby',
+    name: 'StarwakeLobby',
+    component: Lobby,
+    props: { gameId: 'starwake', gameName: 'Starwake' },
+    meta: { title: 'Starwake - Gab\'s Arcade' },
+  },
+  {
+    path: '/starwake/game/:roomKey',
+    name: 'StarwakeGame',
+    component: Starwake,
+    props: true,
+    meta: { title: 'Starwake - Gab\'s Arcade' },
   },
   {
     path: '/word-bomb/lobby',
