@@ -156,9 +156,9 @@ export default defineComponent({
         { label: 'Multiplayer', value: 'multiplayer' },
       ],
       viewModes: [
-        { label: 'Carousel', value: 'carousel', icon: '<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="7" y="4" width="10" height="16" rx="2" /><rect x="2" y="6" width="3" height="12" rx="1" opacity="0.6" /><rect x="19" y="6" width="3" height="12" rx="1" opacity="0.6" /></svg>' },
+        { label: 'Carousel', value: 'carousel', icon: '<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="7" y="4" width="10" height="16" /><rect x="2" y="6" width="3" height="12" opacity="0.6" /><rect x="19" y="6" width="3" height="12" opacity="0.6" /></svg>' },
         { label: 'List', value: 'list', icon: '<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" stroke-width="2.5" /></svg>' },
-        { label: 'Grid', value: 'grid', icon: '<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><rect x="14" y="14" width="6" height="6" rx="1" /></svg>' },
+        { label: 'Grid', value: 'grid', icon: '<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6" height="6" /><rect x="14" y="4" width="6" height="6" /><rect x="4" y="14" width="6" height="6" /><rect x="14" y="14" width="6" height="6" /></svg>' },
       ],
     };
   },
@@ -401,7 +401,6 @@ h1 b { margin-left: .07em; color: var(--gold); font-weight: inherit; }
 .join p { position: absolute; top: 110%; right: 0; }
 .code, .enter, .search, .views, .theme, .filters button {
   border: 3px solid var(--ink);
-  border-radius: 9px;
   background: var(--paper);
   box-shadow: 3px 3px #181527;
   height: 44px;
@@ -436,7 +435,6 @@ input::placeholder { text-transform: none; letter-spacing: normal; color: inheri
 .tools { gap: 16px; margin: 28px 0; }
 .filters { gap: 10px; margin-right: auto; }
 .filters button { padding: 0 17px; }
-.views button { border-radius: 5px; }
 .views button[aria-pressed=true], .filters button[aria-pressed=true] {
   color: #181527;
   background: var(--gold);

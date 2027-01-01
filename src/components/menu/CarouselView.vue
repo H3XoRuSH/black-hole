@@ -102,7 +102,6 @@ function finishSwipe(event: TouchEvent) {
   flex: none;
   cursor: pointer;
   border: 2px solid var(--ink);
-  border-radius: 9px;
   overflow: hidden;
   background: var(--paper);
 }

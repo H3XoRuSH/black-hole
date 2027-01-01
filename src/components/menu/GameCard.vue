@@ -69,7 +69,6 @@ export default defineComponent({
   background: var(--paper);
   border: 3px solid var(--ink);
   box-shadow: 5px 5px #181527;
-  border-radius: 14px;
   overflow: hidden;
   cursor: pointer;
   align-items: center;
@@ -93,7 +92,6 @@ strong {
   justify-content: center;
   border: 2px solid;
   box-shadow: 2px 2px;
-  border-radius: 8px;
   background: var(--gold);
   color: #181527;
 }
@@ -161,7 +159,7 @@ strong {
   .grid .details { padding: 12px 8px; }
   .grid strong { font-size: 17px; }
   .grid .players { font-size: 12px; gap: 3px; }
-  .grid .play { position: absolute; top: 6px; right: 6px; margin: 0; min-width: 24px; height: 24px; border-radius: 6px; }
+  .grid .play { position: absolute; top: 6px; right: 6px; margin: 0; min-width: 24px; height: 24px; }
   .play svg { width: 12px; }
 }
 </style>
