@@ -1,16 +1,49 @@
 <template>
-  <div class="flex flex-col items-center justify-start min-h-full bg-transparent p-4 sm:py-12 select-none">
-    <!-- Header Section -->
-    <header class="text-center mb-6 sm:mb-8 max-w-md w-full animate-slide-up">
-      <h1 class="text-[clamp(1.875rem,8.8vw,2.25rem)] sm:text-[2.625rem] leading-tight font-black text-neo-text uppercase tracking-tight mb-2">
-        {{ gameName }}
-      </h1>
-      <p class="text-neo-text/80 text-sm font-bold uppercase tracking-wider">Game Lobby</p>
+  <div class="lobby">
+    <header>
+      <img src="/arcade-token.svg" width="58" height="58" alt="Gab's Arcade" />
+      <div>
+        <p>Game lobby</p>
+        <h1>{{ gameName }}</h1>
+      </div>
+      <router-link v-if="roomKey" to="/menu" class="leave">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+          <path d="M10 4H3v16h7m5-14 6 6-6 6m6-6H8"/>
+        </svg>
+        {{ isHost ? 'Close room' : 'Leave room' }}
+      </router-link>
     </header>
 
-    <!-- Main Card -->
-    <div class="w-full max-w-md bg-white dark:bg-neo-card-bg neo-border neo-shadow p-5 sm:p-8 text-center rounded-none text-neo-text animate-scale-in" style="animation-delay: 0.1s">
-      <div v-if="roomKey">
+    <div v-if="roomKey" class="room">
+      <section class="invite">
+        <GameArt :id="gameId" />
+        <div class="share">
+          <h2>Room code</h2>
+          <div class="code-row">
+            <button @click="copyRoomKey" :aria-label="'Copy room code ' + roomKey" class="copy">
+              <strong>{{ roomKey }}</strong>
+              <span aria-live="polite">
+                <svg v-if="!copied" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                  <path d="M9 9h12v12H9zM5 15H3V3h12v2"/>
+                </svg>
+                {{ copied ? 'Copied!' : 'Copy' }}
+              </span>
+            </button>
+            <!-- Show QR Code Button -->
+            <button
+              @click="openQRModal"
+              class="qr bg-white dark:bg-neo-card-bg text-neo-text flex items-center justify-center rounded-none flex-shrink-0 cursor-pointer"
+              title="Show QR Code"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="setup">
         <!-- Connection Status Banner -->
         <div
           v-if="connectionStatus"
@@ -21,57 +54,8 @@
           </svg>
           <span>{{ connectionStatus }}</span>
         </div>
-
-        <p class="text-xs text-neo-text/75 uppercase tracking-wider font-black mb-3">
-          Share this Room Code
-        </p>
-
-        <!-- Room Code & QR Code Button Container -->
-        <div class="flex items-center gap-3 mb-8 sm:mb-9">
-          <!-- Copy Room Code Button -->
-          <button
-            @click="copyRoomKey"
-            class="relative group cursor-pointer flex-grow flex items-center justify-between bg-neo-muted/10 hover:bg-neo-muted/20 neo-btn rounded-none px-4 h-16 text-neo-text"
-          >
-            <div class="flex items-center w-full">
-              <!-- Room Code text centered inside the button (pl-9 offsets the copy button to keep it centered) -->
-              <span class="flex-grow text-center font-extrabold font-mono text-lg xs:text-xl sm:text-3xl tracking-wider sm:tracking-widest pl-9">
-                {{ roomKey }}
-              </span>
-              <div class="p-1.5 bg-white dark:bg-neo-card-bg text-neo-text rounded-none neo-border-2 group-hover:scale-105 transition-transform duration-100 flex-shrink-0">
-                <!-- Copy Icon -->
-                <svg v-if="!copied" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
-                </svg>
-                <!-- Check Icon -->
-                <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-              </div>
-            </div>
-
-            <!-- Copy Tooltip -->
-            <span class="absolute -bottom-7 left-1/2 -translate-x-1/2 text-[9px] font-black uppercase tracking-wider text-neo-text/50 group-hover:text-neo-accent transition-colors duration-200 whitespace-nowrap">
-              {{ copied ? 'Copied!' : 'Click to copy' }}
-            </span>
-          </button>
-
-          <!-- Show QR Code Button -->
-          <button
-            @click="openQRModal"
-            class="h-16 w-16 bg-white dark:bg-neo-card-bg text-neo-text flex items-center justify-center neo-btn rounded-none flex-shrink-0 cursor-pointer"
-            title="Show QR Code"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-            </svg>
-          </button>
-        </div>
-
-        <!-- Players List -->
-        <div class="mt-5 border-t border-neo-border pt-5 text-left">
-          <h4 class="text-xs font-black uppercase tracking-wider text-neo-text mb-3">Players ({{ players.length }}/{{ maxPlayers }})</h4>
-          <div class="space-y-2.5 mb-6 max-h-72 overflow-y-auto players-scroll">
+        <h2>Players <span>{{ players.length }} / {{ maxPlayers }}</span></h2>
+        <div class="space-y-3 max-h-72 overflow-y-auto players-scroll" aria-live="polite">
             <!-- Dynamic Players List -->
             <div
               v-for="p in players"
@@ -80,7 +64,7 @@
             >
               <div class="flex items-center space-x-3 min-w-0 flex-1">
                 <div
-                  class="w-8 h-8 rounded-full flex items-center justify-center font-black text-sm flex-shrink-0 border-2 border-black text-black"
+                  class="slot rounded-none flex items-center justify-center font-black text-sm flex-shrink-0 border-2 border-black text-black"
                   :class="p.player === 1 ? 'bg-neo-secondary' : 'bg-neo-accent'"
                 >
                   P{{ p.player }}
@@ -94,18 +78,19 @@
                         @blur="submitRename"
                         @keyup.escape="cancelRename"
                         ref="nameInput"
-                        class="text-sm font-bold bg-white dark:bg-neo-card-bg neo-border-2 rounded-none px-2 py-1 w-28 focus:outline-none focus:bg-neo-secondary text-black dark:text-white"
+                        aria-label="Player name"
+                        class="text-sm font-bold bg-white dark:bg-neo-card-bg neo-border-2 rounded-none px-2 py-1 min-w-0 w-full text-black dark:text-white"
                         maxlength="10"
                         autofocus
                       />
                     </template>
                     <template v-else-if="p.isAI">
-                      <p class="text-sm font-bold text-neo-text truncate max-w-[120px]">
+                      <p class="font-bold text-neo-text truncate">
                         Computer
                       </p>
                     </template>
                     <template v-else>
-                      <p class="text-sm font-bold text-neo-text truncate max-w-[120px]">
+                      <p class="font-bold text-neo-text truncate">
                         {{ p.name || (p.player === 1 ? 'Host' : `Player ${p.player}`) }}
                       </p>
                       <button
@@ -119,9 +104,10 @@
                         </svg>
                       </button>
                     </template>
-                    <span v-if="p.id === socket?.id" class="text-[10px] text-neo-text/50 font-bold flex-shrink-0">(You)</span>
                   </div>
-                  <p class="text-[10px] text-neo-text/60">Player {{ p.player }}</p>
+                  <p v-if="p.player === 1 || p.id === socket?.id" class="text-xs font-bold opacity-70">
+                    {{ p.player === 1 ? (p.id === socket?.id ? 'Host (you)' : 'Host') : 'You' }}
+                  </p>
                 </div>
                </div>
                <div>
@@ -130,6 +116,7 @@
                      <select
                        :value="p.difficulty || 'hard'"
                        @change="changeDifficulty($event)"
+                       aria-label="Computer difficulty"
                        class="text-xs font-bold py-1 px-2.5 bg-white dark:bg-neo-card-bg neo-border rounded-none cursor-pointer text-neo-text"
                      >
                        <option value="easy">Easy</option>
@@ -148,7 +135,7 @@
                    </div>
                    <span
                      v-else
-                     class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider neo-border-2"
+                     class="inline-flex items-center px-2.5 py-0.5 rounded-none text-xs font-black uppercase tracking-wider neo-border-2"
                      :class="{
                        'bg-cyan-400 text-black': p.difficulty === 'easy',
                        'bg-yellow-400 text-black': p.difficulty === 'medium',
@@ -161,13 +148,13 @@
                  <template v-else>
                    <span
                      v-if="p.ready"
-                     class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-500 text-black border-2 border-black"
+                     class="inline-flex items-center px-2.5 py-0.5 rounded-none text-xs font-black bg-emerald-500 text-black border-2 border-black"
                    >
                      Ready
                    </span>
                    <span
                      v-else
-                     class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-400 text-black border-2 border-black"
+                     class="inline-flex items-center px-2.5 py-0.5 rounded-none text-xs font-black bg-gray-200 text-black border-2 border-black"
                    >
                      Not Ready
                    </span>
@@ -175,29 +162,15 @@
                </div>
              </div>
 
-             <!-- Wait placeholder for available player slots -->
-             <div
-               v-for="i in Math.max(0, maxPlayers - players.length)"
-               :key="'waiting-' + i"
-               class="flex items-center justify-between p-2.5 sm:p-3 bg-transparent border-2 border-dashed border-neo-border/50 text-neo-text/60 rounded-none mb-2.5 min-w-0"
-             >
-               <div class="flex items-center space-x-3 min-w-0 flex-1">
-                 <div class="w-8 h-8 rounded-full bg-transparent border-2 border-dashed border-neo-border/50 flex items-center justify-center text-neo-text/60 text-sm font-black flex-shrink-0">
-                   ?
-                 </div>
-                 <div class="min-w-0 flex-1">
-                   <p class="text-xs sm:text-sm font-black italic flex items-center space-x-1 uppercase tracking-wide truncate">
-                     <span>Waiting</span><span class="hidden xs:inline"> for player</span><WaitingIndicator />
-                   </p>
-                   <p class="text-[10px]">Player {{ players.length + i }}</p>
-                 </div>
-               </div>
-               <div class="flex-shrink-0">
+            <div v-if="players.length < maxPlayers" class="vacancy">
+              <span class="slot">?</span>
+              <span class="flex items-center gap-1 font-bold">Waiting<WaitingIndicator /></span>
+               <div class="ml-auto flex-shrink-0">
                  <button
                    v-if="isHost && players.length === 1 && supportsAI"
                    @click="addAIOpponent('hard')"
                    :disabled="aiPending"
-                   class="text-[10px] sm:text-xs font-black py-1.5 px-2 sm:px-3 bg-neo-accent text-white rounded-none neo-btn tracking-wider uppercase flex items-center gap-1 disabled:opacity-60 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0"
+                   class="ai tracking-wider uppercase flex items-center gap-1 disabled:opacity-60 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0"
                  >
                    <template v-if="aiPending">
                      <WaitingIndicator /> <span class="hidden xs:inline">Adding...</span><span class="inline xs:hidden">...</span>
@@ -206,7 +179,7 @@
                      <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
                        <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
                      </svg>
-                     <span><span class="hidden sm:inline">PLAY </span>VS AI</span>
+                     <span>Play vs AI</span>
                    </template>
                  </button>
                </div>
@@ -506,29 +479,6 @@
             </span>
           </div>
 
-          <!-- Toggle Ready and Start Game buttons -->
-          <div class="space-y-2.5 pt-4 border-t border-neo-border">
-            <button
-              @click="toggleReady"
-              class="w-full font-black py-3 px-4 rounded-none transition-all duration-100 text-sm cursor-pointer neo-btn uppercase tracking-wider"
-              :class="isReady
-                ? 'bg-neo-secondary text-black'
-                : 'bg-emerald-500 text-black'"
-            >
-              {{ isReady ? 'Mark as Not Ready' : 'Mark as Ready' }}
-            </button>
-
-            <button
-              v-if="isHost"
-              @click="startGame"
-              :disabled="!canStartGame"
-              class="w-full font-black py-3 px-4 rounded-none transition-all duration-100 text-sm text-white bg-neo-accent neo-btn uppercase tracking-wider disabled:bg-gray-300 dark:disabled:bg-slate-700 disabled:text-gray-500 dark:disabled:text-slate-500 disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0 disabled:cursor-not-allowed"
-            >
-              Start Game
-            </button>
-          </div>
-        </div>
-
           <!-- Jigsaw Options (host only) -->
           <div v-if="gameId === 'jigsaw' && isHost" class="py-4 border-t-4 border-black">
             <h4 class="text-sm font-black uppercase tracking-wider text-neo-text mb-3">Difficulty</h4>
@@ -546,12 +496,27 @@
               </button>
             </div>
           </div>
-      </div>
-
+        <div class="actions">
+          <p v-if="isReady && players.length < minPlayers">Waiting for {{ minPlayers - players.length }} more {{ minPlayers - players.length === 1 ? 'player' : 'players' }}.</p>
+          <p v-else-if="isReady && players.some(p => p.id !== socket?.id && !p.ready)">Waiting for everyone to ready up.</p>
+          <p v-else-if="isReady && !isHost">Waiting for the host to start.</p>
+          <button @click="toggleReady" :aria-pressed="isReady" class="ready">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+              <path :d="isReady ? 'M5 5l14 14M19 5 5 19' : 'M3 12l6 6L21 5'" />
+            </svg>
+            {{ isReady ? 'Cancel ready' : 'Ready up' }}
+          </button>
+          <button v-if="isHost" @click="startGame" :disabled="!canStartGame" class="start">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M3 1v16l13-8z"/></svg>
+            Start game
+          </button>
+        </div>
+      </section>
+    </div>
       <!-- If no room key (e.g. direct url navigation or player disconnected) -->
-      <div v-else class="py-4">
+      <div v-else class="notice text-center p-6">
         <div v-if="connectionStatus" class="mb-6">
-          <div class="inline-flex p-3 bg-red-50 dark:bg-red-900/40 text-red-600 dark:text-red-400 rounded-full mb-4">
+          <div class="inline-flex p-3 bg-red-50 dark:bg-red-900/40 text-red-600 dark:text-red-400 rounded-none mb-4">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
@@ -565,24 +530,10 @@
           </svg>
           <p class="text-sm text-gray-500 dark:text-gray-400">No active game room detected.</p>
         </div>
-        <router-link to="/menu" class="inline-block bg-gray-800 hover:bg-gray-900 dark:bg-slate-600 dark:hover:bg-slate-500 text-white font-bold py-2.5 px-6 rounded-xl transition-all duration-200 mt-2">
+        <router-link to="/menu" class="inline-block bg-gray-800 hover:bg-gray-900 dark:bg-slate-600 dark:hover:bg-slate-500 text-white font-bold py-2.5 px-6 rounded-none transition-all duration-200 mt-2">
           Back to Main Menu
         </router-link>
       </div>
-
-      <!-- Leave / Cancel Button (only shown if room exists) -->
-      <div v-if="roomKey" class="mt-4 sm:mt-6 pt-3 border-t-2 border-neo-border">
-        <router-link
-          to="/menu"
-          class="inline-block w-full text-neo-text/50 hover:text-rose-500 dark:hover:text-rose-400 text-xs font-bold text-center py-2 rounded-none transition-colors duration-200"
-        >
-          {{ isHost ? 'Cancel & Close Room' : 'Leave Room' }}
-        </router-link>
-      </div>
-    </div>
-
-    <!-- Bottom Spacer to force scrollbar container breathing room -->
-    <div class="h-8 sm:h-12 w-full flex-shrink-0"></div>
   </div>
 
   <!-- Escape Room Selector Modal -->
@@ -615,6 +566,7 @@
 </template>
 
 <script lang="ts">
+import GameArt from './menu/GameArt.vue';
 import { defineComponent, PropType } from 'vue';
 import { Socket } from 'socket.io-client';
 import WaitingIndicator from './ui/WaitingIndicator.vue';
@@ -641,7 +593,7 @@ const gamePreloaders: Record<string, () => Promise<any>> = {
 };
 
 export default defineComponent({
-  components: { WaitingIndicator, BaseModal, EscapeRoomSelector },
+  components: { GameArt, WaitingIndicator, BaseModal, EscapeRoomSelector },
   emits: ['update-connection-status', 'update-player', 'update-room-key'],
   props: {
     socket: {
@@ -1072,6 +1024,119 @@ export default defineComponent({
 </script>
 
 <style scoped>
+.lobby {
+  --ink: #181527;
+  --paper: #fffdf8;
+  --gold: #ffdc45;
+  color: var(--ink);
+  width: min(924px, 100% - 48px);
+  margin: 0 auto;
+  padding: clamp(32px, 11vh, 132px) 0 48px;
+}
+.dark .lobby { --ink: #f7f3ff; --paper: #292640; }
+header, .leave, .code-row, .copy, .copy span, .vacancy, .actions button, h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header { gap: 16px; margin-bottom: 28px; }
+header p, h2, .leave, .actions button, .copy span {
+  font-weight: 800;
+  text-transform: uppercase;
+}
+header p { font-size: 13px; letter-spacing: .12em; }
+h1 {
+  font: 900 clamp(36px, 5vw, 56px)/1 var(--font-display);
+  text-transform: uppercase;
+  transform: skewX(-9deg);
+  color: var(--gold);
+  -webkit-text-stroke: .12em #181527;
+  paint-order: stroke fill;
+  text-shadow: .04em .12em #181527;
+  margin-top: 4px;
+}
+.leave { margin-left: auto; white-space: nowrap; padding: 10px 0; font-size: 14px; }
+.leave:hover { text-decoration: underline; }
+.room, .notice {
+  border: 3px solid;
+  background: var(--paper);
+  box-shadow: 7px 7px #181527;
+}
+.room { display: grid; grid-template-columns: 42% minmax(0, 1fr); }
+.invite { border-right: 3px solid; }
+.art { border-bottom: 3px solid var(--ink); }
+.share { padding: 22px 24px 28px; }
+h2 { font: 850 24px/1.2 var(--font-display); margin-bottom: 16px; }
+h2 span { margin-left: auto; font-size: 18px; }
+.share h2 { font-size: 17px; margin-bottom: 10px; }
+.copy, .qr, .actions button, .ai {
+  border: 3px solid var(--ink);
+  box-shadow: 3px 3px #181527;
+  cursor: pointer;
+  transition: transform .12s, box-shadow .12s;
+  justify-content: center;
+  min-height: 54px;
+}
+.copy { flex: 1; background: var(--gold); color: #181527; gap: 16px; }
+.copy strong { font: 900 27px monospace; letter-spacing: .08em; }
+.copy span { gap: 5px; font-size: 12px; }
+.qr { width: 54px; }
+.setup { display: flex; flex-direction: column; padding: 30px; min-width: 0; }
+.players-scroll { margin-bottom: 22px; flex-shrink: 0; }
+.players-scroll > div { min-height: 68px; gap: 10px; }
+.slot {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  font: 850 18px var(--font-display);
+}
+.vacancy { border: 2px dashed color-mix(in srgb, var(--ink) 45%, transparent); padding: 12px; }
+.vacancy .slot { border: 2px dashed; opacity: .65; }
+.ai { min-height: 36px; font-size: 12px; font-weight: 800; border-width: 2px; padding: 0 10px; }
+.actions { display: flex; gap: 14px; flex-wrap: wrap; margin-top: auto; }
+.actions p { width: 100%; font-size: 14px; font-weight: 700; }
+.actions button { flex: 1; color: #181527; background: var(--gold); }
+.actions .ready[aria-pressed=true] { color: inherit; background: var(--paper); }
+.actions .start { background: #44e3a6; }
+.actions button:disabled { background: #dcdce3; color: #585769; box-shadow: none; cursor: not-allowed; }
+:is(.copy,.qr,.actions button,.ai):enabled:hover { transform: translate(-1px,-1px); box-shadow: 4px 4px #181527; }
+:is(.copy,.qr,.actions button,.ai):enabled:active { transform: translate(3px,3px); box-shadow: none; }
+.lobby :focus-visible { outline: 3px solid #8954ef; outline-offset: 2px; }
+@media (max-width: 900px) {
+  .share, .setup { padding: 20px; }
+  .copy strong { font-size: 22px; }
+  .copy { gap: 8px; }
+  .actions button { font-size: 14px; }
+}
+@media (max-width: 760px) {
+  .lobby { width: min(500px, 100% - 36px); padding-top: 24px; }
+  header { gap: 10px; margin-bottom: 20px; }
+  header img { width: 38px; flex: none; }
+  header p, .leave { font-size: 11px; }
+  .leave { flex-direction: column; gap: 2px; }
+  h1 { font-size: clamp(21px, 6.8vw, 34px); line-height: 1.1; }
+  .room { display: block; box-shadow: 5px 5px #181527; }
+  .invite { border: none; }
+  .art { aspect-ratio: 2.9; }
+  .art :deep(svg:not(.backdrop)) { position: absolute; width: 62%; }
+  .share { padding-bottom: 4px; }
+  h2 { font-size: 20px; margin-bottom: 10px; }
+  .share h2 { font-size: 14px; }
+  .players-scroll > div { padding: 9px; min-height: 60px; gap: 6px; }
+  .slot { width: 32px; height: 32px; font-size: 14px; }
+  .ai { padding: 0 6px; font-size: 11px; }
+  .actions { gap: 10px; }
+  .actions button { gap: 5px; min-height: 48px; }
+}
+@media (max-width: 400px) {
+  .share, .setup { padding: 14px; }
+  .share { padding-bottom: 4px; }
+  .players-scroll { font-size: 14px; }
+  .copy strong { font-size: 20px; }
+  .actions button { font-size: 12px; }
+  .copy svg, .ai svg { display: none; }
+}
 @keyframes dice-spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
