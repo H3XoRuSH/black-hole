@@ -214,11 +214,13 @@ export const handleTurnTimeout = (room: Room): boolean => {
   if (!state.hands) state.hands = {};
   if (!state.hands[activePlayerNum]) state.hands[activePlayerNum] = [];
 
+  let penaltyDrawn = false;
   // Penalty draw if they haven't already drawn on this turn
   if (!state.pendingDrawnCardId) {
     const drawn = drawOneFromPile(state);
     if (drawn) {
       state.hands[activePlayerNum].push(drawn);
+      penaltyDrawn = true;
     }
   }
 
@@ -228,6 +230,7 @@ export const handleTurnTimeout = (room: Room): boolean => {
     player: activePlayerNum,
     playerName: activeName,
     type: 'timeout-draw',
+    penaltyDrawn,
   };
   state.currentPlayer = getNextPlayerNumber(state.players, activePlayerNum, state.direction, 1);
   state.turnDeadline
@@ -261,6 +264,12 @@ export const makeMove = (room: Room, socket: any, data: any): boolean => {
   const hand = state.hands?.[playerNum];
   if (!hand) {
     socket.emit('invalid-move', { message: 'Your hand is not initialized.' });
+    return false;
+  }
+
+  if ((state.turnDeadline !== null && Date.now() >= state.turnDeadline)
+    || (data?.expectedMoves !== undefined && data.expectedMoves !== state.totalMoves)) {
+    socket.emit('invalid-move', { message: 'That turn has ended.' });
     return false;
   }
 
@@ -468,6 +477,7 @@ export const getFilteredState = (
 
   return {
     ...publicState,
+    serverNow: Date.now(),
     pendingDrawnCardId: playerNum === gameState.currentPlayer ? gameState.pendingDrawnCardId : null,
     discardPile: recentDiscards,
     myHand: hands?.[playerNum] ? [...hands[playerNum]] : [],

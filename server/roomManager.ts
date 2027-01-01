@@ -98,10 +98,15 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
 
     const deadline = room.gameState.turnDeadline || Date.now() + seconds * 1000;
     room.gameState.turnDeadline = deadline;
-    const delay = Math.max(500, deadline - Date.now());
+    const delay = Math.max(0, deadline - Date.now());
 
     const timer = setTimeout(() => {
+      if (blazingEightsTimers.get(roomKey) !== timer) return;
       blazingEightsTimers.delete(roomKey);
+      if (Date.now() < deadline) {
+        scheduleBlazingEightsTimer(roomKey, room, io);
+        return;
+      }
       const currentRoom = rooms.get(roomKey);
       if (!currentRoom || !currentRoom.gameStarted || currentRoom.gameState.winner) return;
       const mod = gamesRegistry['blazing-eights'] as any;

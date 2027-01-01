@@ -485,11 +485,11 @@
       },
       {
         "title": "Playing & Drawing",
-        "desc": "On your turn, play a card matching the active suit or top rank, or drop a Wild 8 or Swap anytime. If you can't play, draw 1 card — play it immediately if it matches, or pass."
+        "desc": "Match the active suit or top rank, play a Wild 8 or Swap, or draw one card. After drawing, only the new card can be played. You can pass instead. If it does not match, your turn ends automatically."
       },
       {
         "title": "Wild 8 & Swap",
-        "desc": "Wild 8 lets you choose the new active suit. Swap (⇄) trades your entire remaining hand with the next player — if Swap is your last card, you win immediately!"
+        "desc": "Wild 8 lets you choose the new active suit. Swap trades your remaining cards with the next player in the current direction and keeps the active suit. Playing your last card wins immediately, before any swap, skip, reversal or forced draw."
       },
       {
         "title": "Action Face Cards",
@@ -497,7 +497,7 @@
       },
       {
         "title": "Optional Turn Timer",
-        "desc": "Turn timer is off by default. The host can enable a 15s or 30s turn timer in the lobby — missing the timer adds 1 penalty card and passes your turn."
+        "desc": "The host can set a 15 or 30 second timer. When time runs out you pass and draw one card unless you already drew this turn."
       }
     ]
   },

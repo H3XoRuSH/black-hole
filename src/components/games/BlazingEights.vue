@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="isValidGame"
-    class="blazing-page flex-grow flex flex-col items-center min-h-full p-2 sm:p-4 pb-16 sm:pb-4 pb-safe select-none bg-transparent"
+    class="blazing-page flex-grow flex flex-col items-center min-h-full p-2 sm:p-4 pb-24 sm:pb-24 select-none bg-transparent"
   >
     <!-- Header (matches SnakesLadders / SpotIt shared layout) -->
     <div class="w-full max-w-3xl flex items-center justify-between gap-2 mb-2 flex-shrink-0">
@@ -104,9 +104,10 @@
       </div>
 
       <!-- Player Order Strip -->
-      <div class="flex flex-nowrap items-center gap-1 overflow-x-auto pb-1">
+      <div ref="seats" class="flex flex-nowrap items-center gap-1 overflow-x-auto pb-1">
         <template v-for="(p, idx) in orderedPlayers" :key="'seat-' + p.player">
           <div
+            :aria-current="gameState.currentPlayer === p.player && !gameOver ? 'true' : undefined"
             class="flex items-center gap-1.5 px-2.5 py-1.5 border-2 border-black text-xs font-black shrink-0 transition-colors"
             :class="[
               gameState.currentPlayer === p.player && !gameOver
@@ -119,6 +120,7 @@
               class="w-2.5 h-2.5 rounded-full border border-black shrink-0"
               :style="{ backgroundColor: getPlayerColor(p.player) }"
             ></span>
+            <span v-if="gameState.currentPlayer === p.player && !gameOver">▶</span>
             <span class="max-w-[84px] truncate">{{ p.name || `P${p.player}` }}</span>
             <span
               class="px-1.5 py-0.5 text-[10px] font-mono border border-black leading-none"
@@ -139,15 +141,15 @@
     </div>
 
     <!-- Center Table Arena -->
-    <div class="w-full max-w-3xl bg-white/85 dark:bg-neo-card-bg neo-border neo-shadow p-3 sm:p-5 mb-3 flex-shrink-0">
-      <div class="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-8">
+    <div class="w-full max-w-3xl bg-white/85 dark:bg-neo-card-bg neo-border neo-shadow p-2 sm:p-5 mb-3 flex-shrink-0">
+      <div class="flex items-center justify-center gap-3 sm:gap-8">
         <!-- Draw Pile + Pass Button -->
         <div class="flex items-center gap-3">
           <button
             type="button"
             @click="drawCard"
             :disabled="!canDraw"
-            class="relative w-24 h-36 sm:w-28 sm:h-40 neo-border rounded-none flex flex-col items-center justify-center gap-1.5 transition-transform select-none touch-manipulation"
+            class="relative w-[21vw] max-w-28 h-28 sm:w-28 sm:h-40 neo-border rounded-none flex flex-col items-center justify-center gap-1.5 transition-transform select-none touch-manipulation"
             :class="[
               canDraw
                 ? 'bg-zinc-900 text-white cursor-pointer hover:-translate-y-1 active:translate-y-0 neo-shadow-sm ring-2 ring-neo-secondary'
@@ -155,7 +157,7 @@
             ]"
             :aria-label="`Draw card (${gameState.drawPileCount} remaining)`"
           >
-            <div class="w-16 h-24 sm:w-20 sm:h-28 border-2 border-dashed border-neo-secondary/60 flex flex-col items-center justify-center p-1">
+            <div class="w-4/5 h-20 sm:w-20 sm:h-28 border-2 border-dashed border-neo-secondary/60 flex flex-col items-center justify-center p-1">
               <span class="text-2xl sm:text-3xl font-black text-neo-secondary leading-none">8</span>
               <span class="text-[9px] font-black uppercase tracking-widest text-white/80 mt-1">
                 {{ canDraw ? 'Draw' : 'Deck' }}
@@ -165,31 +167,21 @@
               {{ gameState.drawPileCount }}
             </span>
           </button>
-
-          <!-- Pass Button (only shown after drawing a playable card) -->
-          <button
-            v-if="isMyTurn && gameState.pendingDrawnCardId && !gameOver"
-            type="button"
-            @click="passTurn"
-            class="px-3.5 py-2.5 bg-neo-accent text-black font-black uppercase text-xs neo-btn rounded-none touch-manipulation"
-          >
-            Pass Turn
-          </button>
         </div>
 
-        <!-- Active Suit Indicator -->
-        <div class="flex flex-col items-center gap-1.5">
-          <span class="text-[10px] font-black uppercase tracking-widest text-neo-text/60">Active Suit</span>
+        <div class="flex flex-col items-center gap-1 min-w-0 text-neo-text font-black">
+          <span class="text-[10px] uppercase tracking-widest">Active suit</span>
           <div
-            class="flex items-center gap-2 px-3.5 py-2 border-3 border-black text-white font-black uppercase text-xs sm:text-sm neo-shadow-sm"
+            class="flex items-center gap-1 px-1 sm:px-3 py-1.5 border-2 border-black text-white text-xs sm:text-base neo-shadow-sm"
             :style="{ backgroundColor: suitMeta(gameState.activeSuit).color }"
           >
-            <span class="text-lg leading-none">{{ suitMeta(gameState.activeSuit).symbol }}</span>
-            <span>{{ suitMeta(gameState.activeSuit).label }}</span>
+            <span class="suit-glyph text-2xl leading-none">{{ suitMeta(gameState.activeSuit).symbol }}</span>
+            {{ suitMeta(gameState.activeSuit).label }}
           </div>
-          <span class="text-[10px] font-bold text-neo-text/60">
-            {{ gameState.direction === 1 ? 'Next ↻' : 'Next ↺' }} {{ nextSeatName }}
-          </span>
+          <template v-if="!gameOver">
+            <span class="text-[10px] uppercase mt-1">Next {{ gameState.direction === 1 ? '↻' : '↺' }}</span>
+            <span class="text-xs sm:text-sm text-center break-all max-w-28">{{ nextSeatName }}</span>
+          </template>
         </div>
 
         <!-- Discard Pile -->
@@ -197,7 +189,7 @@
           <!-- Previous card peek underneath -->
           <div
             v-if="previousDiscard"
-            class="absolute -left-2 -top-1 w-24 h-36 sm:w-28 sm:h-40 border-3 border-black opacity-40 -rotate-6 pointer-events-none"
+            class="absolute -left-2 -top-1 w-[21vw] max-w-28 h-28 sm:w-28 sm:h-40 border-3 border-black opacity-40 -rotate-6 pointer-events-none"
             :style="{ backgroundColor: cardSurfaceColor(previousDiscard) }"
           ></div>
 
@@ -205,12 +197,12 @@
           <div
             v-if="gameState.topCard"
             :key="gameState.topCard.id"
-            class="relative w-24 h-36 sm:w-28 sm:h-40 neo-border neo-shadow-sm flex flex-col justify-between p-2 text-white animate-pop-in"
+            class="relative w-[21vw] max-w-28 h-28 sm:w-28 sm:h-40 neo-border neo-shadow-sm flex flex-col justify-between p-1 sm:p-2 text-white animate-pop-in"
             :style="{ backgroundColor: cardSurfaceColor(gameState.topCard) }"
           >
             <div class="flex items-center justify-between text-xs sm:text-sm font-black leading-none">
               <span>{{ cardCornerLabel(gameState.topCard) }}</span>
-              <span>{{ cardSuitSymbol(gameState.topCard) }}</span>
+              <span class="suit-glyph text-xl sm:text-3xl leading-none">{{ cardSuitSymbol(gameState.topCard) }}</span>
             </div>
 
             <div class="flex flex-col items-center justify-center text-center">
@@ -219,7 +211,7 @@
               </span>
               <span
                 v-if="cardActionTag(gameState.topCard)"
-                class="mt-1 px-1.5 py-0.5 bg-black/80 text-neo-secondary text-[9px] font-black uppercase tracking-wider"
+                class="mt-1 px-1 py-0.5 bg-black/80 text-neo-secondary text-[8px] sm:text-[9px] font-black uppercase"
               >
                 {{ cardActionTag(gameState.topCard) }}
               </span>
@@ -227,22 +219,22 @@
 
             <div class="flex items-center justify-between text-xs sm:text-sm font-black leading-none rotate-180">
               <span>{{ cardCornerLabel(gameState.topCard) }}</span>
-              <span>{{ cardSuitSymbol(gameState.topCard) }}</span>
+              <span class="suit-glyph text-xl sm:text-3xl leading-none">{{ cardSuitSymbol(gameState.topCard) }}</span>
             </div>
           </div>
         </div>
       </div>
 
       <!-- Last Action Ticker -->
-      <div class="mt-3 pt-2.5 border-t-2 border-neo-border/30 text-center text-xs sm:text-sm font-bold text-neo-text min-h-[1.5rem]">
+      <div role="status" class="mt-4 pt-2.5 border-t-2 border-neo-border/30 text-center text-xs sm:text-sm font-bold text-neo-text min-h-[1.5rem]">
         {{ actionFeedText }}
       </div>
     </div>
 
     <!-- Player's Hand Tray -->
-    <div class="w-full max-w-3xl flex-grow flex flex-col">
+    <div class="hand-area w-full max-w-3xl flex-grow flex flex-col">
       <div class="flex items-center justify-between gap-2 mb-2">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-1">
           <h2 class="text-xs sm:text-sm font-black uppercase tracking-wider text-neo-text">
             Your Hand ({{ myHand.length }})
           </h2>
@@ -256,31 +248,50 @@
 
         <button
           type="button"
-          @click="sortHand = !sortHand"
-          class="text-[10px] sm:text-xs font-black uppercase px-2.5 py-1 border-2 border-black bg-white dark:bg-neo-card-bg text-neo-text cursor-pointer hover:bg-neo-secondary hover:text-black transition-colors"
+          @click="toggleSort"
+          :aria-pressed="sortHand"
+          class="text-[10px] sm:text-xs font-black uppercase shrink-0 min-h-11 px-2.5 py-1 border-2 border-black bg-white dark:bg-neo-card-bg text-neo-text cursor-pointer hover:bg-neo-secondary hover:text-black transition-colors"
         >
           {{ sortHand ? 'Sorted' : 'Sort Hand' }}
         </button>
       </div>
 
-      <div class="bg-white/60 dark:bg-neo-card-bg/60 neo-border p-2.5 sm:p-3 flex flex-wrap justify-center gap-2 sm:gap-2.5 min-h-[140px]">
+      <div
+        ref="tray"
+        class="bg-white/60 dark:bg-neo-card-bg/60 neo-border px-3 py-5 flex items-center gap-3 overflow-x-auto"
+        role="group"
+        aria-label="Your cards"
+      >
+        <button
+          v-if="isMyTurn && gameState.pendingDrawnCardId && remainingSeconds !== 0"
+          type="button"
+          @click="passTurn"
+          class="min-h-11 px-3 shrink-0 bg-neo-accent text-black font-black uppercase text-xs neo-btn touch-manipulation"
+        >
+          Pass
+        </button>
         <button
           v-for="card in displayedHand"
           :key="card.id"
           type="button"
+          :data-card-id="card.id"
+          @focus="selectedId = focusedId = card.id"
+          @blur="focusedId = null"
+          @mouseenter="hoveredId = card.id"
+          @mouseleave="hoveredId = null"
           @click="onCardClick(card)"
           :disabled="!isCardInteractive(card)"
-          class="hand-card relative w-[74px] h-[110px] sm:w-[88px] sm:h-[128px] border-3 border-black flex flex-col justify-between p-1.5 sm:p-2 text-white text-left transition-all duration-150 select-none touch-manipulation"
+          class="hand-card shrink-0 relative w-[74px] h-[110px] sm:w-[88px] sm:h-[128px] border-3 border-black flex flex-col justify-between p-1.5 sm:p-2 text-white text-left transition-all duration-150 select-none touch-manipulation"
           :class="[
             isCardInteractive(card)
               ? 'cursor-pointer -translate-y-1.5 hover:-translate-y-3 neo-shadow-sm ring-2 ring-neo-secondary'
               : isMyTurn && !gameOver
-                ? 'opacity-45 cursor-not-allowed translate-y-0.5'
+                ? 'shadow-[inset_0_0_0_100px_rgba(0,0,0,0.32)] cursor-not-allowed translate-y-0.5'
                 : 'opacity-95 cursor-default',
             gameState.pendingDrawnCardId === card.id ? 'ring-4 ring-neo-accent' : ''
           ]"
           :style="{ backgroundColor: cardSurfaceColor(card) }"
-          :aria-label="describeCard(card)"
+          :aria-label="[describeCard(card), previewFor(card)].filter(Boolean).join('. ')"
         >
           <span
             v-if="gameState.pendingDrawnCardId === card.id"
@@ -289,27 +300,28 @@
             New
           </span>
 
-          <div class="flex items-center justify-between text-[11px] sm:text-xs font-black leading-none">
-            <span>{{ cardCornerLabel(card) }}</span>
-            <span>{{ cardSuitSymbol(card) }}</span>
-          </div>
-
-          <div class="flex flex-col items-center justify-center text-center">
-            <span class="text-2xl sm:text-3xl font-black leading-none drop-shadow-[1px_1px_0px_rgba(0,0,0,0.45)]">
-              {{ cardCenterGlyph(card) }}
+          <span class="flex items-center justify-between font-black text-2xl sm:text-3xl leading-none">
+            {{ cardCornerLabel(card) }}
+            <span
+              v-if="isCardInteractive(card)"
+              aria-hidden="true"
+              class="bg-neo-secondary text-black text-sm leading-5 w-5 text-center border border-black"
+            >✓</span>
+          </span>
+          <span class="suit-glyph text-[40px] sm:text-[48px] leading-none text-center">
+            {{ cardSuitSymbol(card) }}
+          </span>
+          <span class="flex flex-col items-center gap-0.5 font-black uppercase leading-none">
+            <span v-if="card.suit !== 'wild'" class="text-[10px] sm:text-xs">
+              {{ suitMeta(card.suit).label }}
             </span>
             <span
               v-if="cardActionTag(card)"
-              class="mt-0.5 px-1 py-0.5 bg-black/80 text-neo-secondary text-[8px] font-black uppercase tracking-wide leading-none"
+              class="px-1 py-0.5 bg-black/80 text-neo-secondary text-[9px] tracking-wide"
             >
               {{ cardActionTag(card) }}
             </span>
-          </div>
-
-          <div class="flex items-center justify-between text-[11px] sm:text-xs font-black leading-none rotate-180">
-            <span>{{ cardCornerLabel(card) }}</span>
-            <span>{{ cardSuitSymbol(card) }}</span>
-          </div>
+          </span>
         </button>
 
         <div
@@ -320,11 +332,14 @@
         </div>
       </div>
 
+      <div class="min-h-6 text-center text-sm font-black text-neo-text mt-1" aria-live="polite">
+        {{ previewText }}
+      </div>
       <!-- Compact Action Legend -->
-      <div class="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] sm:text-[11px] font-bold text-neo-text/65">
+      <div class="action-legend mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] sm:text-[11px] font-bold text-neo-text/65">
         <span><strong class="text-neo-text">8</strong> Wild Suit</span>
         <span><strong class="text-neo-text">⇄</strong> Swap Hands</span>
-        <span><strong class="text-neo-text">K</strong> All Draw +1</span>
+        <span><strong class="text-neo-text">K</strong> Opponents +1</span>
         <span><strong class="text-neo-text">Q</strong> Reverse</span>
         <span><strong class="text-neo-text">J</strong> Skip</span>
       </div>
@@ -334,7 +349,7 @@
     <BaseModal
       :is-open="!!pendingWildCard"
       title="Wild 8 — Choose Suit"
-      subtitle="Pick the active suit for the next player"
+      :subtitle="remainingSeconds === null ? 'Choose the active suit' : remainingSeconds + 's left to choose'"
       max-width="max-w-sm"
       @close="pendingWildCard = null"
     >
@@ -347,8 +362,9 @@
           class="flex flex-col items-center justify-center gap-1 py-4 px-3 text-white font-black uppercase text-sm neo-btn rounded-none cursor-pointer touch-manipulation"
           :style="{ backgroundColor: suitMeta(suit).color }"
         >
-          <span class="text-3xl leading-none">{{ suitMeta(suit).symbol }}</span>
+          <span class="suit-glyph text-[42px] leading-none">{{ suitMeta(suit).symbol }}</span>
           <span>{{ suitMeta(suit).label }}</span>
+          <span class="text-xs normal-case">{{ suitCounts[suit] }} in hand</span>
         </button>
       </div>
     </BaseModal>
@@ -363,7 +379,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, PropType, ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { defineComponent, PropType, ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { Socket } from 'socket.io-client';
 import { useGame } from '../../composables/useGame.js';
 import { useConfetti } from '../../composables/useConfetti.js';
@@ -380,7 +396,7 @@ const SUIT_INFO: Record<BlazingEightsSuit, { symbol: string; label: string; colo
   hearts: { symbol: '♥', label: 'Hearts', color: '#dc2626', order: 0 },
   spades: { symbol: '♠', label: 'Spades', color: '#2563eb', order: 1 },
   clubs: { symbol: '♣', label: 'Clubs', color: '#15803d', order: 2 },
-  diamonds: { symbol: '♦', label: 'Diamonds', color: '#d97706', order: 3 },
+  diamonds: { symbol: '♦', label: 'Diamonds', color: '#ad5004', order: 3 },
 };
 
 const RANK_ORDER: Record<string, number> = {
@@ -447,7 +463,12 @@ export default defineComponent({
     const isHowToPlayOpen = ref(false);
     const pendingWildCard = ref<BlazingEightsCard | null>(null);
     const sortHand = ref(false);
-    const waiting = ref(false);
+    const seats = ref<HTMLElement>();
+    const tray = ref<HTMLElement>();
+    const selectedId = ref<string | null>(null);
+    const focusedId = ref<string | null>(null);
+    const hoveredId = ref<string | null>(null);
+    const waiting = ref(Boolean(gameState.value.winner && gameState.value.players.find((p) => p.player === props.player)?.ready));
     const nowMs = ref(Date.now());
     let ticker: ReturnType<typeof setInterval> | null = null;
 
@@ -460,28 +481,34 @@ export default defineComponent({
       gameState,
       gameOver: () => !!gameState.value?.winner,
       lobbyRoute: '/blazing-eights/lobby',
-      onGameState: (newState: GameState) => {
-        const hadWinner = !!gameState.value?.winner;
-        gameState.value = newState;
-
-        if (newState.totalMoves === 0) {
-          waiting.value = false;
-          pendingWildCard.value = null;
-        }
-
-        if (newState.currentPlayer !== props.player) {
-          pendingWildCard.value = null;
-        }
-
-        if (newState.winner && !hadWinner) {
-          setTimeout(() => confetti.fire(), 250);
-        }
-      },
       onPlayerReady: (data: { player: number }) => {
         if (data.player === props.player) {
           waiting.value = true;
         }
       },
+    });
+
+    // Reconnect snapshots arrive through App even when this route stays mounted.
+    watch(() => props.initialGameState, (state) => {
+      gameState.value = state;
+    });
+
+    watch(gameState, (state, previous) => {
+      nowMs.value = Date.now();
+      pendingWildCard.value = null;
+      selectedId.value = focusedId.value = hoveredId.value = null;
+      if (state.winner) waiting.value = Boolean(state.players.find((p) => p.player === props.player)?.ready);
+      if (!state.totalMoves) {
+        waiting.value = false;
+        sortHand.value = false;
+        if (tray.value) tray.value.scrollLeft = 0;
+      }
+      if (state.winner && !previous.winner && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        confetti.fire();
+      }
+    });
+    watch(() => props.connectionStatus, () => {
+      pendingWildCard.value = null;
     });
 
     onMounted(() => {
@@ -499,10 +526,21 @@ export default defineComponent({
     const isMyTurn = computed(() => !gameOver.value && gameState.value?.currentPlayer === props.player);
     const myHand = computed<BlazingEightsCard[]>(() => gameState.value?.myHand || []);
 
+    const suitCounts = computed(() => {
+      const counts = { hearts: 0, spades: 0, clubs: 0, diamonds: 0 };
+      for (const card of myHand.value) {
+        if (card.suit !== 'wild') counts[card.suit]++;
+      }
+      return counts;
+    });
+
     const displayedHand = computed<BlazingEightsCard[]>(() => {
+      const pending = gameState.value.pendingDrawnCardId;
       const cards = [...myHand.value];
-      if (!sortHand.value) return cards;
+      if (!sortHand.value && !pending) return cards;
       return cards.sort((a, b) => {
+        if (a.id === pending || b.id === pending) return Number(b.id === pending) - Number(a.id === pending);
+        if (!sortHand.value) return 0;
         const suitA = a.suit === 'wild' ? 99 : SUIT_INFO[a.suit].order;
         const suitB = b.suit === 'wild' ? 99 : SUIT_INFO[b.suit].order;
         if (suitA !== suitB) return suitA - suitB;
@@ -510,9 +548,37 @@ export default defineComponent({
       });
     });
 
+    const revealCard = async (id: string | null) => {
+      await nextTick();
+      if (!tray.value || !id) return;
+      if (id === gameState.value.pendingDrawnCardId) {
+        tray.value.scrollLeft = 0;
+        return;
+      }
+      const card = Array.from(tray.value.querySelectorAll<HTMLElement>('[data-card-id]'))
+        .find((element) => element.dataset.cardId === id);
+      card?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    };
+
+    watch(() => gameState.value.pendingDrawnCardId, revealCard, { immediate: true });
+    const toggleSort = () => {
+      sortHand.value = !sortHand.value;
+      revealCard(gameState.value.pendingDrawnCardId ?? selectedId.value);
+    };
+
     const orderedPlayers = computed(() =>
       [...(gameState.value?.players || [])].sort((a, b) => a.player - b.player)
     );
+
+    watch(() => gameState.value.currentPlayer, async () => {
+      await nextTick();
+      const strip = seats.value;
+      const current = strip?.querySelector<HTMLElement>('[aria-current]');
+      if (strip && current) {
+        strip.scrollLeft += current.getBoundingClientRect().left - strip.getBoundingClientRect().left
+          - (strip.clientWidth - current.offsetWidth) / 2;
+      }
+    }, { immediate: true });
 
     const activePlayerName = computed(() => {
       const active = gameState.value?.players?.find((p) => p.player === gameState.value.currentPlayer);
@@ -538,7 +604,13 @@ export default defineComponent({
       if (!gameState.value?.turnDeadline || !gameState.value?.turnTimerSeconds || gameOver.value) {
         return null;
       }
-      return Math.max(0, Math.ceil((gameState.value.turnDeadline - nowMs.value) / 1000));
+      const { serverNow, receivedAt, turnDeadline } = gameState.value;
+      const offset = serverNow && receivedAt ? serverNow - receivedAt : 0;
+      return Math.max(0, Math.ceil((turnDeadline - nowMs.value - offset) / 1000));
+    });
+
+    watch(remainingSeconds, (seconds) => {
+      if (seconds === 0) pendingWildCard.value = null;
     });
 
     const isCardPlayable = (card: BlazingEightsCard): boolean => {
@@ -551,21 +623,35 @@ export default defineComponent({
     };
 
     const isCardInteractive = (card: BlazingEightsCard): boolean => {
-      if (!isMyTurn.value || gameOver.value) return false;
+      if (!isMyTurn.value || remainingSeconds.value === 0) return false;
       if (gameState.value.pendingDrawnCardId) {
         return card.id === gameState.value.pendingDrawnCardId && isCardPlayable(card);
       }
       return isCardPlayable(card);
     };
 
-    const canDraw = computed(() => isMyTurn.value && !gameOver.value && !gameState.value.pendingDrawnCardId);
+    const canDraw = computed(() => isMyTurn.value && remainingSeconds.value !== 0 && !gameState.value.pendingDrawnCardId);
 
     const handHintText = computed(() => {
       if (gameState.value.pendingDrawnCardId) {
-        return 'Play drawn card or pass';
+        return 'After drawing, only the new card or Pass is allowed.';
       }
       const hasAnyPlayable = myHand.value.some((c) => isCardPlayable(c));
-      return hasAnyPlayable ? 'Tap a highlighted card or draw' : 'No match — tap Deck to draw';
+      return hasAnyPlayable ? 'Play a checked card or draw' : 'No match — draw a card';
+    });
+
+    const previewFor = (card: BlazingEightsCard) => {
+      if (!isCardInteractive(card)) return '';
+      if (myHand.value.length === 1) return 'Last card · Play to win';
+      if (card.rank === 'swap') return `Trade hands with ${nextSeatName.value}`;
+      if (card.rank === 'J' || (card.rank === 'Q' && orderedPlayers.value.length === 2)) {
+        return `Skip ${nextSeatName.value}`;
+      }
+      return '';
+    };
+    const previewText = computed(() => {
+      const card = myHand.value.find((c) => c.id === (focusedId.value ?? hoveredId.value));
+      return card ? previewFor(card) : '';
     });
 
     const actionFeedText = computed(() => {
@@ -582,9 +668,10 @@ export default defineComponent({
         return `${act.playerName} passed their turn.`;
       }
       if (act.type === 'timeout-draw') {
-        return `⏱️ ${act.playerName} ran out of time and drew a penalty card!`;
+        return `${act.playerName} ran out of time and ${act.penaltyDrawn ? 'drew one card' : 'passed'}.`;
       }
       if (act.type === 'play' && act.card) {
+        if (gameOver.value) return `${act.playerName} went out with ${act.card.rank === '8' ? 'Wild 8' : describeCard(act.card)}.`;
         if (act.card.rank === '8' && act.chosenSuit) {
           const s = SUIT_INFO[act.chosenSuit];
           return `${act.playerName} played Wild 8 → ${s.symbol} ${s.label}!`;
@@ -596,7 +683,7 @@ export default defineComponent({
           return `⇄ ${act.playerName} played Swap!`;
         }
         if (act.card.rank === 'K') {
-          return `🤠 ${act.playerName} played Quick Draw (K) — all opponents drew +1!`;
+          return `${act.playerName} played K · ${act.quickDrawCount} opponent${act.quickDrawCount === 1 ? '' : 's'} drew one card each.`;
         }
         if (act.card.rank === 'Q') {
           if (act.skippedPlayerName) {
@@ -614,7 +701,8 @@ export default defineComponent({
     });
 
     const emitMove = (payload: Record<string, any>) => {
-      props.socket.emit('make-move', { roomKey: props.roomKey, ...payload });
+      if (!props.socket.connected || remainingSeconds.value === 0) return;
+      props.socket.emit('make-move', { roomKey: props.roomKey, expectedMoves: gameState.value.totalMoves, ...payload });
     };
 
     const onCardClick = (card: BlazingEightsCard) => {
@@ -627,7 +715,7 @@ export default defineComponent({
     };
 
     const confirmWildSuit = (suit: BlazingEightsSuit) => {
-      if (!pendingWildCard.value) return;
+      if (!pendingWildCard.value || !isCardInteractive(pendingWildCard.value)) return;
       const cardId = pendingWildCard.value.id;
       pendingWildCard.value = null;
       emitMove({ action: 'play', cardId, chosenSuit: suit });
@@ -688,7 +776,7 @@ export default defineComponent({
 
     const describeCard = (card: BlazingEightsCard): string => {
       if (card.rank === '8') return 'Wild 8 — pick any suit';
-      if (card.rank === 'swap') return 'Swap Hands — trade hands with next player';
+      if (card.rank === 'swap') return 'Swap Hands';
       const s = card.suit !== 'wild' ? SUIT_INFO[card.suit].label : '';
       const tag = cardActionTag(card);
       return `${card.rank} of ${s}${tag ? ` (${tag})` : ''}`;
@@ -700,11 +788,20 @@ export default defineComponent({
       isHowToPlayOpen,
       pendingWildCard,
       sortHand,
+      seats,
+      tray,
+      toggleSort,
+      selectedId,
+      focusedId,
+      hoveredId,
+      previewFor,
+      previewText,
       waiting,
       isValidGame,
       gameOver,
       isMyTurn,
       myHand,
+      suitCounts,
       displayedHand,
       orderedPlayers,
       activePlayerName,
@@ -735,14 +832,33 @@ export default defineComponent({
 </script>
 
 <style scoped>
+.suit-glyph {
+  font-family: "Segoe UI Symbol", "Apple Symbols", sans-serif;
+  font-weight: normal;
+}
+
 .hand-card:focus-visible {
   outline: 3px solid var(--color-neo-secondary);
   outline-offset: 2px;
 }
 
+/* Keep the legend and controls clear of the fixed chat toggle. */
+@media (min-height: 681px) and (max-height: 820px) and (max-width: 920px) {
+  .action-legend {
+    padding-right: 4rem;
+  }
+}
+
+@media (max-height: 680px) and (max-width: 920px) {
+  .hand-area {
+    padding-right: 4rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .hand-card {
-    transition: none;
+  .blazing-page * {
+    animation: none !important;
+    transition: none !important;
   }
 }
 </style>

@@ -376,3 +376,56 @@ describe('Blazing Eights draw, pass, timeout, and filtering', () => {
     expect(filteredP1.drawPileCount).toBe(state.drawPile?.length);
   });
 });
+
+describe('Blazing Eights turn boundaries', () => {
+  const top: BlazingEightsCard = { id: 'top', suit: 'clubs', rank: '4' };
+  const keep: BlazingEightsCard = { id: 'keep', suit: 'hearts', rank: '7' };
+  const other: BlazingEightsCard = { id: 'other', suit: 'spades', rank: '2' };
+
+  it('wraps a Jack from the last seat past seat one', () => {
+    const state = makeCustomState(3, {
+      1: [other], 2: [keep], 3: [{ id: 'jack', suit: 'clubs', rank: 'J' }, keep],
+    }, top, [], { currentPlayer: 3 });
+    expect(makeMove(createRoom('blazing-eights', state), createSocketMock('p3'), { action: 'play', cardId: 'jack' })).toBe(true);
+    expect(state.lastAction?.skippedPlayerName).toBe('Player 1');
+    expect(state.currentPlayer).toBe(2);
+  });
+
+  it('recycles the old discards mid-King and keeps the King on top', () => {
+    const king: BlazingEightsCard = { id: 'king', suit: 'clubs', rank: 'K' };
+    const state = makeCustomState(3, { 1: [king, keep], 2: [], 3: [] }, top, [other]);
+    makeMove(createRoom('blazing-eights', state), createSocketMock('p1'), { action: 'play', cardId: 'king' });
+    expect(state.hands).toEqual({ 1: [keep], 2: [other], 3: [top] });
+    expect(state.discardPile).toEqual([king]);
+    expect(state.lastAction?.quickDrawCount).toBe(2);
+  });
+
+  it('swaps backwards across seat one and only shows the new owner each hand', () => {
+    const state = makeCustomState(3, {
+      1: [{ id: 'swap', suit: 'wild', rank: 'swap' }, keep], 2: [], 3: [other],
+    }, top, [], { direction: -1 });
+    makeMove(createRoom('blazing-eights', state), createSocketMock('p1'), { action: 'play', cardId: 'swap' });
+    expect(state.lastAction?.affectedPlayerName).toBe('Player 3');
+    expect(state.currentPlayer).toBe(3);
+    expect(getFilteredState(state, 1).myHand).toEqual([other]);
+    expect(getFilteredState(state, 3).myHand).toEqual([keep]);
+    expect(getFilteredState(state, 2).myHand).toEqual([]);
+    expect(getFilteredState(state, 2).hands).toBeUndefined();
+  });
+
+  it('rejects an expired Wild 8 before the timer runs and again when the seat returns', () => {
+    const state = makeCustomState(2, {
+      1: [{ id: 'eight', suit: 'wild', rank: '8' }], 2: [other],
+    }, top, [keep], { turnDeadline: Date.now(), turnTimerSeconds: 15 });
+    const room = createRoom('blazing-eights', state);
+    const move = { action: 'play', cardId: 'eight', chosenSuit: 'hearts', expectedMoves: 0 };
+    expect(makeMove(room, createSocketMock('p1'), move)).toBe(false);
+    handleTurnTimeout(room);
+    expect(state.handCounts[1]).toBe(2);
+    expect(state.lastAction?.penaltyDrawn).toBe(true);
+    expect(state.currentPlayer).toBe(2);
+    handleTurnTimeout(room);
+    expect(makeMove(room, createSocketMock('p1'), move)).toBe(false);
+    expect(state.activeSuit).toBe('clubs');
+  });
+});

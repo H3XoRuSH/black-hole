@@ -271,6 +271,40 @@ describe('started room reconnect window', () => {
     expect(manager.getSocketRoom(seats[2].id)).toBeUndefined();
   });
 
+  it('keeps a playable draw private across reconnect and expires it once without a second draw', async () => {
+    // Leave the deck in order except for putting a Wild 8 at the first draw position.
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    for (let i = 55; i > 48; i--) random.mockReturnValueOnce(0.999);
+    random.mockReturnValueOnce(41 / 49);
+    const { manager, seats, roomKey, io, emit, drop, reconnect } = start('blazing-eights');
+    random.mockRestore();
+    const starts = emit.mock.calls.filter(([event]) => event === 'room-started');
+    for (const [, { gameState }] of starts) {
+      expect(gameState.myHand).toHaveLength(7);
+      expect(gameState.hands).toBeUndefined();
+      expect(gameState.drawPile).toBeUndefined();
+    }
+    vi.advanceTimersByTime(14999);
+    emit.mockClear();
+    await manager.makeMove({ roomKey, action: 'draw' }, seats[0], io);
+    const views = emit.mock.calls.filter(([event]) => event === 'game-state').map(([, state]) => state);
+    expect(views[0].pendingDrawnCardId).toBeTruthy();
+    expect(views[1].pendingDrawnCardId).toBeNull();
+    drop(0);
+    const restored = reconnect(0).gameState;
+    expect(restored.pendingDrawnCardId).toBe(views[0].pendingDrawnCardId);
+    expect(restored.myHand).toEqual(views[0].myHand);
+    expect(restored.turnDeadline).toBe(Date.now() + 1);
+    emit.mockClear();
+    vi.advanceTimersByTime(1);
+    const updates = emit.mock.calls.filter(([event]) => event === 'game-state');
+    expect(updates).toHaveLength(2);
+    for (const [, state] of updates) {
+      expect(state).toMatchObject({ currentPlayer: 2, totalMoves: 2, handCounts: { 1: 8, 2: 7 }, pendingDrawnCardId: null });
+      expect(state.lastAction.penaltyDrawn).toBe(false);
+    }
+  });
+
   it('restores only the right hand and keeps the original turn deadline', () => {
     const { drop, reconnect } = start('blazing-eights');
     const deadline = Date.now() + 15000;

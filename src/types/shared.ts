@@ -555,9 +555,12 @@ export interface BlazingEightsLastAction {
   skippedPlayerName?: string;
   directionReversed?: boolean;
   quickDrawCount?: number;
+  penaltyDrawn?: boolean;
 }
 
 export interface BlazingEightsGameState {
+  serverNow?: number;
+  receivedAt?: number;
   players: Player[];
   currentPlayer: number;
   direction: 1 | -1;
