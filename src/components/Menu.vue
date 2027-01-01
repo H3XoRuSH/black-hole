@@ -1,85 +1,33 @@
 <template>
-  <div class="flex flex-col items-center justify-start min-h-full bg-transparent p-4 pt-8 sm:pt-10 pb-8 select-none">
-    <!-- Header Section -->
-    <header class="text-center mb-6 sm:mb-8 max-w-md w-full">
-      <h1 class="text-4xl sm:text-5xl font-black text-neo-text uppercase tracking-tighter mb-2">
-        Gab's Arcade
-      </h1>
-      <p class="text-neo-text/80 text-sm sm:text-base font-bold">
-        Select a game to start playing with your friends.
-      </p>
-    </header>
-
-    <!-- Join via Room Code Card -->
-    <div class="w-full max-w-md bg-white dark:bg-neo-card-bg neo-border neo-shadow p-6 mb-6 rounded-none relative">
-      <div class="flex items-center space-x-2.5 mb-4">
-        <div class="p-2 bg-white dark:bg-neo-card-bg neo-border-2 text-neo-text rounded-none">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
-          </svg>
-        </div>
-        <div>
-          <h2 class="text-base font-black text-neo-text uppercase tracking-wide">Join via Room Code</h2>
-          <p class="text-xs font-bold text-neo-text/70">Enter a 6-digit code to jump directly into the game</p>
-        </div>
-      </div>
-
-      <div class="flex flex-col sm:flex-row gap-3">
-        <div class="relative flex-grow">
-          <input
-            v-model="roomCode"
-            @input="onRoomCodeInput"
-            @keyup.enter="joinRoomByCode"
-            type="text"
-            placeholder="ENTER CODE"
-            maxlength="6"
-            class="w-full pl-4 pr-12 h-[52px] neo-input text-center font-mono tracking-widest text-lg placeholder:font-sans placeholder:tracking-normal placeholder:text-sm uppercase"
-            :disabled="isValidating"
-            aria-label="Room code input"
-          />
-          <!-- Camera Scan QR Button inside input -->
-          <button
-            @click="startScanner"
-            class="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-neo-text/50 hover:text-neo-accent transition-colors duration-100 cursor-pointer touch-target"
-            title="Scan QR Code"
-            aria-label="Scan QR code"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
+  <div class="arcade">
+    <div class="shelf">
+      <header>
+        <h1>
+          <img src="/arcade-token.svg" alt="" width="72" height="72" />
+          <span>Gab's <b>Arcade</b></span>
+        </h1>
+        <div class="join">
+          <div class="code">
+            <input v-model="roomCode" @input="onRoomCodeInput" @keyup.enter="joinRoomByCode"
+              placeholder="Room code" maxlength="6" :disabled="isValidating" aria-label="Room code" />
+            <button @click="startScanner" title="Scan QR code" aria-label="Scan QR code">
+              <svg width="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+                <path d="M2 8V2h6m8 0h6v6m0 8v6h-6m-8 0H2v-6M6 6h3v3H6zm9 0h3v3h-3zM6 15h3v3H6zm8-2v4h5m-2-5h2"/>
+              </svg>
+            </button>
+          </div>
+          <button class="enter" @click="joinRoomByCode" :disabled="isValidating || roomCode.length !== 6">
+            {{ isValidating ? 'Joining...' : 'Join room' }}
           </button>
+          <p v-if="validationError" role="alert" class="text-sm font-bold text-red-700 dark:text-red-300">{{ validationError }}</p>
         </div>
-        <button
-          @click="joinRoomByCode"
-          :disabled="isValidating || roomCode.length !== 6"
-           class="px-6 h-[52px] bg-neo-accent text-white font-black uppercase tracking-wider neo-btn rounded-none disabled:bg-gray-300 dark:disabled:bg-slate-700 disabled:text-gray-500 dark:disabled:text-slate-500 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0 cursor-pointer flex items-center justify-center min-w-[120px]"
-        >
-          <span v-if="isValidating" class="flex items-center space-x-1.5">
-            <svg class="animate-spin -ml-1 mr-1 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            <span>Joining...</span>
-          </span>
-          <span v-else>Join Room</span>
-        </button>
-      </div>
-
-      <transition name="fade">
-        <div v-if="validationError" class="mt-3 flex items-center space-x-2 text-red-600 dark:text-red-400 text-xs bg-red-50 dark:bg-red-950/20 p-2.5 neo-border-2 rounded-none font-bold">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-          </svg>
-          <span>{{ validationError }}</span>
-        </div>
-      </transition>
-    </div>
+        <DarkModeToggle class="theme" />
+      </header>
 
     <!-- QR Code Scanner Modal -->
     <div v-if="showScanner" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/85 p-4 backdrop-blur-xs animate-[fade_0.2s_ease]">
       <div class="w-full max-w-md bg-white dark:bg-neo-card-bg neo-border neo-shadow-lg p-6 relative flex flex-col items-center rounded-none text-neo-text">
-        <button @click="stopScanner" class="absolute top-4 right-4 p-2 text-neo-text/70 hover:text-neo-text transition-colors duration-100 cursor-pointer">
+        <button @click="stopScanner" aria-label="Close scanner" class="absolute top-4 right-4 p-2 text-neo-text/70 hover:text-neo-text transition-colors duration-100 cursor-pointer">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -106,100 +54,31 @@
       </div>
     </div>
 
-    <!-- Filter Bar -->
-    <div class="w-full max-w-md px-4 sm:px-0 mb-4 relative z-10">
-      <div class="flex flex-wrap items-center gap-2">
-        <!-- View Mode Dropdown -->
-        <div class="relative">
-          <button
-            @click="showViewDropdown = !showViewDropdown"
-            @blur="closeViewDropdown"
-            class="h-10 px-3 bg-white dark:bg-neo-card-bg neo-btn text-neo-text cursor-pointer flex items-center focus:outline-none rounded-none"
-          >
-            <span v-html="currentViewIcon"></span>
-          </button>
-          <transition name="fade">
-            <div
-              v-if="showViewDropdown"
-              class="absolute left-0 top-full mt-1.5 w-40 bg-white dark:bg-neo-card-bg neo-border neo-shadow-sm z-[60] overflow-hidden rounded-none"
-            >
-              <button
-                v-for="v in viewModes"
-                :key="v.value"
-                @mousedown.prevent="selectViewMode(v.value)"
-                class="w-full px-4 py-2.5 text-left text-sm transition-colors duration-100 cursor-pointer flex items-center space-x-3 text-neo-text"
-                :class="viewMode === v.value
-                  ? 'bg-neo-secondary text-black font-black'
-                  : 'hover:bg-neo-muted/20'
-                "
-              >
-                <span v-html="v.icon" class="w-5 h-5 flex-shrink-0"></span>
-                <span>{{ v.label }}</span>
-              </button>
-            </div>
-          </transition>
+      <div class="tools">
+        <div class="filters">
+          <button v-for="filter in filters" :key="filter.value" :aria-pressed="activeFilter === filter.value"
+            @click="activeFilter = filter.value">{{ filter.label }}</button>
         </div>
-
-        <!-- Search Input -->
-        <div class="relative flex-1">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neo-text/60 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        <label class="search">
+          <svg width="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+            <circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/>
           </svg>
-          <input
-            v-model="searchQuery"
-            type="text"
-            placeholder="Search games..."
-            class="w-full pl-10 pr-4 h-10 neo-input neo-shadow-sm text-sm rounded-none"
-          />
+          <input v-model="searchQuery" type="search" placeholder="Search games" aria-label="Search games" />
+        </label>
+        <div class="views">
+          <button v-for="mode in viewModes" :key="mode.value" :title="mode.label + ' view'"
+            :aria-label="mode.label + ' view'" :aria-pressed="viewMode === mode.value"
+            @click="viewMode = mode.value" v-html="mode.icon"></button>
         </div>
-
-        <!-- Category Filter Dropdown -->
-        <div class="relative">
-          <button
-            @click="showFilterDropdown = !showFilterDropdown"
-            @blur="closeFilterDropdown"
-            class="h-10 pl-3 pr-9 bg-white dark:bg-neo-card-bg neo-btn text-sm text-neo-text font-bold cursor-pointer flex items-center focus:outline-none w-[100px] rounded-none"
-          >
-            <span class="truncate">{{ currentFilterLabel }}</span>
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 absolute right-3 top-1/2 -translate-y-1/2 text-neo-text/60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-          <transition name="fade">
-            <div
-              v-if="showFilterDropdown"
-              class="absolute right-0 top-full mt-1.5 w-44 bg-white dark:bg-neo-card-bg neo-border neo-shadow-sm z-[60] overflow-hidden rounded-none"
-            >
-              <button
-                v-for="f in filters"
-                :key="f.value"
-                @mousedown.prevent="selectFilter(f.value)"
-                class="w-full px-4 py-2.5 text-left text-sm transition-colors duration-100 cursor-pointer text-neo-text"
-                :class="activeFilter === f.value
-                  ? 'bg-neo-secondary text-black font-black'
-                  : 'hover:bg-neo-muted/20'
-                "
-              >
-                <span class="flex items-center space-x-2.5">
-                  <svg v-if="activeFilter === f.value" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                  </svg>
-                  <span v-else class="w-4" />
-                  <span>{{ f.label }}</span>
-                </span>
-              </button>
-            </div>
-          </transition>
-        </div>
-        <DarkModeToggle />
       </div>
+      <main :class="'mode-' + viewMode" aria-label="Games">
+        <component v-if="filteredGames.length" :is="activeComponent" :games="filteredGames" @select-game="handleSelectGame" />
+        <div v-else class="text-center py-12 font-bold">
+          <p role="status">No games found</p>
+          <button class="underline mt-2" @click="searchQuery = ''; activeFilter = 'all'">Show all games</button>
+        </div>
+      </main>
     </div>
-
-    <!-- Games Display Section -->
-    <main class="w-full max-w-md relative px-4 sm:px-0" role="region" aria-label="Games list">
-      <component :is="activeComponent" :games="filteredGames" @select-game="handleSelectGame" />
-    </main>
-
     <!-- Footer -->
     <footer class="mt-12 pb-6 text-gray-500 dark:text-gray-400 text-xs text-center flex flex-col items-center space-y-1">
       <p>© 2026 Gab Samonte.</p>
@@ -269,13 +148,11 @@ export default defineComponent({
       scannerError: '',
       activeFilter: 'all',
       searchQuery: '',
-      showFilterDropdown: false,
-      showViewDropdown: false,
       hostingGameId: '',
       filters: [
-        { label: 'All', value: 'all' },
-        { label: 'Play Vs AI', value: 'ai' },
-        { label: 'Single Player', value: 'single' },
+        { label: 'All games', value: 'all' },
+        { label: 'Vs AI', value: 'ai' },
+        { label: 'Solo', value: 'single' },
         { label: 'Multiplayer', value: 'multiplayer' },
       ],
       viewModes: [
@@ -295,29 +172,17 @@ export default defineComponent({
       let result = this.games;
       const query = this.searchQuery.toLowerCase().trim();
 
-      if (this.activeFilter === 'ai') {
-        result = result.filter((g: any) => g.tags?.includes('ai'));
-      } else if (this.activeFilter === 'single') {
-        result = result.filter((g: any) => g.tags?.includes('single'));
-      } else if (this.activeFilter === 'multiplayer') {
-        result = result.filter((g: any) => g.tags?.includes('multiplayer'));
+      if (this.activeFilter !== 'all') {
+        result = result.filter((g) => g.tags?.includes(this.activeFilter));
       }
 
       if (query) {
-        result = result.filter((g: any) =>
+        result = result.filter((g) =>
           g.name.toLowerCase().includes(query)
         );
       }
 
       return result;
-    },
-    currentFilterLabel() {
-      const found = this.filters.find((f: any) => f.value === this.activeFilter);
-      return found ? found.label : 'All';
-    },
-    currentViewIcon() {
-      const found = this.viewModes.find((v: any) => v.value === this.viewMode);
-      return found ? found.icon : '';
     },
   },
   watch: {
@@ -427,6 +292,7 @@ export default defineComponent({
       }
     },
     joinRoomByCode() {
+      if (this.isValidating) return;
       if (this.roomCode.length !== 6) {
         this.validationError = 'Room code must be exactly 6 characters.';
         return;
@@ -453,6 +319,7 @@ export default defineComponent({
       this.hostingGameId = '';
     },
     handleDisconnect() {
+      this.isValidating = false;
       this.hostingGameId = '';
     },
     handleRoomValidated({ roomKey, gameId }: { roomKey: string; gameId: string }) {
@@ -467,24 +334,6 @@ export default defineComponent({
     },
     openBugReport() {
       window.dispatchEvent(new CustomEvent('open-bug-report'));
-    },
-    selectFilter(value: string) {
-      this.activeFilter = value;
-      this.showFilterDropdown = false;
-    },
-    closeFilterDropdown() {
-      setTimeout(() => {
-        this.showFilterDropdown = false;
-      }, 120);
-    },
-    selectViewMode(value: string) {
-      this.viewMode = value;
-      this.showViewDropdown = false;
-    },
-    closeViewDropdown() {
-      setTimeout(() => {
-        this.showViewDropdown = false;
-      }, 120);
     },
   },
 });
@@ -502,12 +351,118 @@ export default defineComponent({
     top: 0%;
   }
 }
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
+
+.arcade {
+  --ink: #181527;
+  --paper: #fffdf8;
+  --gold: #ffdc45;
+  color: var(--ink);
+  padding: 0 22px;
+  flex: 1;
 }
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
+.dark .arcade {
+  --ink: #f7f3ff;
+  --paper: #292640;
+}
+.shelf { max-width: 1140px; margin: auto; }
+header, h1, .join, .tools, .filters, .views, .search, .code {
+  display: flex;
+  align-items: center;
+}
+header {
+  gap: 20px;
+  padding: 38px 0 30px;
+  border-bottom: 3px solid;
+}
+h1 {
+  gap: 14px;
+  margin-right: auto;
+  font: italic 1000 clamp(34px, 4vw, 56px)/1 'Arial Black', sans-serif;
+  letter-spacing: -.065em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+h1 img { height: auto; }
+h1 span {
+  color: white;
+  -webkit-text-stroke: .115em #181527;
+  paint-order: stroke fill;
+  filter: drop-shadow(2px 4px #181527);
+}
+h1 b { margin-left: .07em; color: var(--gold); font-weight: inherit; }
+.arcade button { cursor: pointer; font-weight: 700; }
+.arcade button:focus-visible, .search:focus-within, .code:focus-within {
+  outline: 3px solid #9261fa;
+  outline-offset: 3px;
+}
+.join { gap: 12px; position: relative; }
+.join p { position: absolute; top: 110%; right: 0; }
+.code, .enter, .search, .views, .theme, .filters button {
+  border: 3px solid var(--ink);
+  border-radius: 9px;
+  background: var(--paper);
+  box-shadow: 3px 3px #181527;
+  height: 44px;
+}
+.code, .enter { height: 48px; }
+.theme { width: 44px; color: inherit; }
+.code { width: 183px; }
+.code button, .views button {
+  height: 100%;
+  width: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.code button:hover { color: #9760ff; }
+.join input, .search input {
+  min-width: 0;
+  width: 100%;
+  outline: none;
+  padding-left: 14px;
+  font-weight: 700;
+}
+.join input { text-transform: uppercase; letter-spacing: .12em; }
+input::placeholder { text-transform: none; letter-spacing: normal; color: inherit; opacity: .68; }
+.enter {
+  padding: 0 20px;
+  color: #181527;
+  background: var(--gold);
+  white-space: nowrap;
+}
+.enter:disabled { cursor: default; background: #ffdf80; }
+.tools { gap: 16px; margin: 28px 0; }
+.filters { gap: 10px; margin-right: auto; }
+.filters button { padding: 0 17px; }
+.views button { border-radius: 5px; }
+.views button[aria-pressed=true], .filters button[aria-pressed=true] {
+  color: #181527;
+  background: var(--gold);
+}
+.filters button:hover, .views button:hover, .enter:enabled:hover { background: #ffbd50; color: #181527; }
+.search { width: 240px; padding: 0 12px; }
+.search input { padding-left: 9px; }
+.mode-carousel { max-width: 450px; margin: auto; }
+@media (max-width: 940px) {
+  header, .tools { flex-wrap: wrap; }
+  .filters { order: 1; width: 100%; }
+  .search { flex: 1; min-width: 0; }
+  h1 img { width: 52px; }
+  header { gap: 14px; }
+}
+@media (max-width: 760px) {
+  .arcade { padding: 0 16px; }
+  header { padding: 20px 0; gap: 18px 6px; }
+  h1 { font-size: clamp(21px, 7vw, 36px); gap: 8px; }
+  h1 img { width: 1.55em; }
+  .join { order: 1; width: 100%; flex-wrap: wrap; }
+  .join p { position: static; width: 100%; }
+  .code { flex: 1; min-width: 0; }
+  .enter { padding: 0 14px; }
+  .tools { margin: 18px 0 22px; gap: 14px 10px; }
+  .filters { gap: 7px; }
+  .filters button { padding: 0 3px; flex: auto; font-size: clamp(12px, 3.5vw, 16px); height: 39px; }
+  .views button { width: 34px; }
+  .search { padding: 0 8px; font-size: 14px; }
 }
 </style>

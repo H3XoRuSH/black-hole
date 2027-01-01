@@ -207,6 +207,8 @@ export interface Room {
 }
 
 export interface MenuGame {
+  minPlayers: number;
+  maxPlayers: number;
   id: string;
   name: string;
   description: string;
