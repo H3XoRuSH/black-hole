@@ -1,3 +1,4 @@
+import { describeRoll } from '../../../src/utils/snakesLadders.js';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import {
   createInitialState,
@@ -66,6 +67,33 @@ describe('createInitialState / resetState / recreateBoard', () => {
 });
 
 describe('makeMove', () => {
+  it.each([false, true])('checks the bounce path and caption with a snake: %s', (slide) => {
+    const state = stateWithPlayers();
+    state.positions[1] = 98;
+    if (slide) state.snakes[97] = 23;
+    vi.spyOn(Math, 'random').mockReturnValue(0.8);
+    makeMove(createRoom('snakes-ladders', state), createSocketMock('p1'), { action: 'roll' });
+    expect(describeRoll(state)).toMatchObject({
+      steps: [99, 100, 99, 98, 97],
+      caption: 'P1 · 98 + 5 → 100 → 97' + (slide ? ' · snake → 23' : ''),
+    });
+    expect(state.positions[1]).toBe(slide ? 23 : 97);
+    state.lastMove!.to = 96;
+    expect(describeRoll(state)).toBeNull();
+  });
+
+  it('wins on an exact six without another roll', () => {
+    const state = stateWithPlayers();
+    state.positions[1] = 94;
+    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    const room = createRoom('snakes-ladders', state);
+    const player = createSocketMock('p1');
+    expect(makeMove(room, player, { action: 'roll' })).toBe(true);
+    expect(state.winner).toBe('Alice');
+    expect(describeRoll(state)?.caption).toBe('P1 · 94 + 6 → 100');
+    expect(makeMove(room, player, { action: 'roll' })).toBe(false);
+  });
+
   it('moves the player forward by the roll', () => {
     const state = stateWithPlayers();
     state.positions[1] = 5;

@@ -1,34 +1,14 @@
 import type { Player, Room } from '../../src/types/shared.js';
 import type { SnakesLaddersGameState } from '../../src/types/shared.js';
 
-export const createInitialState = (playerId: string): SnakesLaddersGameState => {
-  const state: SnakesLaddersGameState = {
-    boardType: 'classic',
-    gridSize: 10,
-    snakesCount: 8,
-    laddersCount: 8,
-    snakes: {},
-    ladders: {},
-    players: [{ id: playerId, player: 1, ready: false }],
-    currentPlayer: 1,
-    positions: { 1: 1 },
-    winner: '',
-    totalMoves: 0,
-    lastRoll: null,
-    lastRollWasSix: false,
-    lastMove: null,
-  };
-  recreateBoard(state);
-  return state;
-};
+type BoardOptions = Pick<SnakesLaddersGameState, 'boardType' | 'gridSize' | 'snakesCount' | 'laddersCount'>;
 
-export const resetState = (players: Player[]): SnakesLaddersGameState => {
-  // Extract configuration from previous state if available, otherwise defaults
+export const resetState = (players: Player[], options?: BoardOptions): SnakesLaddersGameState => {
   const state: SnakesLaddersGameState = {
-    boardType: 'classic',
-    gridSize: 10,
-    snakesCount: 8,
-    laddersCount: 8,
+    boardType: options?.boardType ?? 'classic',
+    gridSize: options?.gridSize ?? 10,
+    snakesCount: options?.snakesCount ?? 8,
+    laddersCount: options?.laddersCount ?? 9,
     snakes: {},
     ladders: {},
     players: players.map((p) => ({ ...p, ready: false })),
@@ -41,14 +21,17 @@ export const resetState = (players: Player[]): SnakesLaddersGameState => {
     lastMove: null,
   };
 
-  // Initialize all player positions to cell 1
-  players.forEach((p) => {
-    state.positions[p.player] = 1;
-  });
-
   recreateBoard(state);
   return state;
 };
+
+export const createInitialState = (playerId: string) =>
+  resetState([{ id: playerId, player: 1, ready: false }]);
+
+export function onGameStart(room: Room) {
+  const state = room.gameState as SnakesLaddersGameState;
+  for (const p of state.players) state.positions[p.player] ??= 1;
+}
 
 // Classic snakes & ladders layouts
 const CLASSIC_LADDERS: Record<number, number> = {
@@ -142,8 +125,8 @@ export const recreateBoard = (state: SnakesLaddersGameState) => {
 
     state.snakes = snakes;
     state.ladders = ladders;
-    state.snakesCount = laddersPlaced; // Adjust actual count to what succeeded
-    state.laddersCount = snakesPlaced; // Adjust actual count to what succeeded
+    state.snakesCount = snakesPlaced; // Adjust actual count to what succeeded
+    state.laddersCount = laddersPlaced; // Adjust actual count to what succeeded
   }
 
   // Ensure all players are initialized in positions

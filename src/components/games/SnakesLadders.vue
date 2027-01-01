@@ -44,10 +44,10 @@
       <div v-else class="flex justify-between items-center gap-2 bg-white dark:bg-neo-card-bg p-2 sm:p-2.5 neo-border neo-shadow-sm text-xs sm:text-sm text-neo-text">
         <div class="flex items-center space-x-2 min-w-0 flex-1">
           <span
-            class="w-3 h-3 rounded-full border border-black shrink-0 animate-pulse"
-            :style="{ backgroundColor: getPlayerColor(gameState.currentPlayer) }"
+            class="w-3 h-3 rounded-full border border-black shrink-0 "
+            :style="{ backgroundColor: getPlayerColor(displaySeat) }"
           ></span>
-          <span class="font-extrabold uppercase truncate">Turn: {{ activePlayerName }}</span>
+          <span class="font-extrabold uppercase truncate">{{ isAnimating ? 'Moving P' + roll?.move.player : 'Turn: ' + activePlayerName }}</span>
         </div>
         <div class="font-bold text-neo-text/60 shrink-0 whitespace-nowrap">
           You: <span class="font-black" :style="{ color: getPlayerColor(player) }">P{{ player }}</span>
@@ -60,10 +60,10 @@
           v-for="p in gameState.players"
           :key="'legend-' + p.player"
           class="flex items-center gap-1.5 px-2 py-1 border-2 border-black text-[11px] font-black shrink-0 bg-white dark:bg-neo-card-bg text-neo-text"
-          :class="gameState.currentPlayer === p.player && !gameOver ? 'bg-neo-secondary/30' : 'opacity-80'"
+          :class="displaySeat === p.player && !gameOver ? 'bg-neo-secondary/30' : 'opacity-80'"
         >
           <span class="w-2.5 h-2.5 rounded-full border border-black shrink-0" :style="{ backgroundColor: getPlayerColor(p.player) }"></span>
-          <span class="max-w-[72px] truncate">{{ p.name || `P${p.player}` }}</span>
+          <span class="max-w-[100px] truncate">P{{ p.player }} {{ p.name }}</span>
           <span class="font-mono text-neo-text/60">#{{ localPositions[p.player] || 1 }}</span>
         </div>
       </div>
@@ -71,31 +71,33 @@
 
     <!-- Main Board + Controls (Stacks vertically in portrait; side-by-side in short landscape) -->
     <div class="snakes-play-area flex-grow flex flex-col items-center justify-center w-full max-w-lg min-h-0 gap-3 py-1">
-      <div class="snakes-board w-[min(100%,calc(100dvh-300px),460px)] aspect-square bg-white dark:bg-zinc-900 border-4 border-black neo-shadow-sm sm:neo-shadow relative select-none flex-shrink-0">
+      <div class="snakes-board w-[min(100%,max(270px,calc(100dvh-360px)),460px)] aspect-square bg-white dark:bg-zinc-900 border-4 border-black neo-shadow-sm sm:neo-shadow relative select-none flex-shrink-0">
 
         <!-- Board Cells -->
         <div
           v-for="cell in cells"
           :key="cell"
-          class="absolute border border-black/10 dark:border-white/10 flex flex-col justify-between p-0.5 sm:p-1"
+          class="absolute border border-black/10 dark:border-white/10 grid place-items-center"
           :class="getCellBg(cell)"
           :style="getCellStyle(cell)"
         >
-          <!-- Cell Number -->
-          <span class="text-[9px] sm:text-xs font-black text-black/60 dark:text-white/60 leading-none">
-            {{ cell }}
-          </span>
-
+          <span class="number">{{ cell }}</span>
+          <button v-if="stacks[cell]?.length > 2" class="stack"
+            :aria-label="`Square ${cell}, ${stacks[cell].length} players. Show players`"
+            @click="stackCell = cell; roster?.showModal()"
+          >
+            <span>×{{ stacks[cell].length }}</span>
+          </button>
         </div>
 
         <!-- SVG overlay for Snakes and Ladders -->
         <svg
-          class="absolute inset-0 w-full h-full pointer-events-none z-10 opacity-75"
+          class="absolute inset-0 w-full h-full pointer-events-none z-10 connectors"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
         >
           <!-- Ladders -->
-          <g v-for="(ladder, index) in renderedLadders" :key="'ladder-' + index">
+          <g v-for="(ladder, index) in renderedLadders" :key="'ladder-' + index" :class="{ used: roll?.move.to === ladder.bottom }">
             <!-- Left rail -->
             <line
               :x1="ladder.rail1.x1" :y1="ladder.rail1.y1"
@@ -119,11 +121,11 @@
 
           <!-- Draw heads last so crossing snakes never hide a face. -->
           <g stroke="#271923" stroke-width="0.45" stroke-linejoin="round" fill="#f43f36">
-            <g v-for="snake in renderedSnakes" :key="snake.head" :transform="snake.transform">
+            <g v-for="snake in renderedSnakes" :key="snake.head" :class="{ used: roll?.move.to === snake.head }" :transform="snake.transform">
               <path :d="snake.body" />
               <path :d="snake.markings" fill="#ffe58a" stroke="none" />
             </g>
-            <g v-for="snake in renderedSnakes" :key="'head-' + snake.head" :transform="snake.transform">
+            <g v-for="snake in renderedSnakes" :key="'head-' + snake.head" :class="{ used: roll?.move.to === snake.head }" :transform="snake.transform">
               <path d="M-1.9 0 H-3.25 L-4.15 -0.65 M-3.25 0 L-4.15 0.65"
                 stroke="#c20f38" stroke-linecap="round" fill="none"
               />
@@ -136,23 +138,23 @@
           </g>
         </svg>
 
-        <!-- Player Tokens -->
-        <transition-group name="token-move">
-          <div
-            v-for="p in gameState.players"
-            :key="'token-' + p.player"
-            class="absolute rounded-full border-2 border-black flex items-center justify-center font-black text-white shadow-md z-20 transition-all duration-300 ease-out leading-none"
-            :class="[gameState.currentPlayer === p.player ? 'ring-2 ring-yellow-400 scale-110 z-30 animate-pulse' : '']"
-            :style="getTokenStyle(p.player)"
-          >
-            {{ p.player }}
-          </div>
-        </transition-group>
+        <template v-for="p in gameState.players" :key="p.player">
+          <span v-if="stacks[localPositions[p.player] ?? 1].length <= 2"
+            class="piece" :class="{ moving: isAnimating, active: p.player === displaySeat }"
+            :style="pieceStyle(p.player)"
+          >{{ p.player }}</span>
+        </template>
+        <dialog ref="roster" class="m-auto neo-border neo-shadow-sm bg-white dark:bg-neo-card-bg text-neo-text p-4 w-64 backdrop:bg-black/50">
+          <h2 class="font-black mb-2">Square {{ stackCell }}</h2>
+          <p v-for="p in stacks[stackCell]" :key="p.player" class="truncate font-bold">P{{ p.player }} · {{ p.name || 'Guest' }}</p>
+          <button class="mt-3 w-full neo-border-2 font-black min-h-11" @click="roster?.close()">Close</button>
+        </dialog>
 
       </div>
 
       <!-- Active Controls and Roll/Die Bar (Die on left so ChatBox FAB never covers it) -->
       <div class="snakes-controls w-full bg-white dark:bg-neo-card-bg neo-border neo-shadow-sm p-3 sm:p-4 flex items-center justify-between gap-3 sm:gap-4 flex-shrink-0">
+        <p class="caption" aria-live="polite">{{ roll?.caption ?? `Land exactly on ${maxCell} to win` }}</p>
         <!-- Die Visualizer -->
         <div
           class="w-14 h-14 sm:w-20 sm:h-20 bg-white dark:bg-zinc-800 border-4 border-black shadow-[4px_4px_0px_#000] rounded-none p-2 sm:p-3 relative flex items-center justify-center flex-shrink-0"
@@ -177,14 +179,13 @@
           <button
             v-if="!gameOver"
             @click="rollDie"
-            :disabled="!isMyTurn || isAnimating || rolling"
-            class="w-full min-h-12 bg-neo-accent hover:bg-neo-accent/90 disabled:bg-gray-300 dark:disabled:bg-slate-700 text-neo-text font-black py-3 px-4 sm:px-5 border-3 border-black rounded-none shadow-[3px_3px_0px_#000] disabled:shadow-none hover:translate-y-[1px] hover:shadow-[2px_2px_0px_#000] active:translate-y-[3px] active:shadow-none transition-all duration-75 cursor-pointer text-sm sm:text-base uppercase flex items-center justify-center space-x-2 touch-manipulation"
-            :class="{ 'animate-pulse': isMyTurn && !rolling && !isAnimating }"
+            :disabled="!socket.connected || !isMyTurn || isAnimating || rolling"
+            class="w-full min-h-12 dark:enabled:text-black bg-neo-accent hover:bg-neo-accent/90 disabled:bg-gray-300 dark:disabled:bg-slate-700 text-neo-text font-black py-3 px-4 sm:px-5 border-3 border-black rounded-none shadow-[3px_3px_0px_#000] disabled:shadow-none hover:translate-y-[1px] hover:shadow-[2px_2px_0px_#000] active:translate-y-[3px] active:shadow-none transition-all duration-75 cursor-pointer text-sm sm:text-base uppercase flex items-center justify-center space-x-2 touch-manipulation"
           >
             <span v-if="rolling">Rolling...</span>
             <span v-else-if="isAnimating">Moving...</span>
-            <span v-else-if="isMyTurn">🎲 Roll Die!</span>
-            <span v-else>Waiting for Turn</span>
+            <span v-else-if="isMyTurn">{{ gameState.lastRollWasSix ? 'Roll again · 6' : 'Roll die' }}</span>
+            <span v-else>{{ gameState.lastRollWasSix ? 'P' + gameState.currentPlayer + ' rolls again' : 'Waiting for turn' }}</span>
           </button>
 
           <button
@@ -197,9 +198,6 @@
             <span v-else>🎮 Play Again</span>
           </button>
 
-          <p class="text-[10px] text-neo-text/60 font-bold uppercase tracking-wider mt-1.5 text-center" v-if="gameState.lastRollWasSix && !gameOver">
-            🔥 Rolled a 6! Extra turn granted!
-          </p>
         </div>
       </div>
     </div>
@@ -211,7 +209,8 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, PropType, ref } from 'vue';
+import { describeRoll } from '../../utils/snakesLadders.js';
+import { computed, defineComponent, PropType, ref } from 'vue';
 import { Socket } from 'socket.io-client';
 import { useGame } from '../../composables/useGame.js';
 import { useConfetti } from '../../composables/useConfetti.js';
@@ -231,155 +230,122 @@ export default defineComponent({
     connectionStatus: String,
   },
   setup(props) {
-    const gameState = ref<GameState>(
-      props.initialGameState || {
-        boardType: 'classic',
-        gridSize: 10,
-        snakesCount: 8,
-        laddersCount: 8,
-        snakes: {},
-        ladders: {},
-        players: [],
-        currentPlayer: 1,
-        positions: {},
-        winner: '',
-        totalMoves: 0,
-        lastRoll: null,
-        lastRollWasSix: false,
-        lastMove: null,
-      }
-    );
-
+    const gameState = ref(props.initialGameState);
     const isHowToPlayOpen = ref(false);
     const rolling = ref(false);
-    const activeDiceVal = ref<number | null>(null);
     const isAnimating = ref(false);
-    const localPositions = ref<Record<number, number>>({});
-    if (props.initialGameState && props.initialGameState.positions) {
-      Object.keys(props.initialGameState.positions).forEach((pNum) => {
-        localPositions.value[Number(pNum)] = props.initialGameState.positions[Number(pNum)];
-      });
-    }
-    const waiting = ref(false);
-
+    const localPositions = ref({ ...gameState.value.positions });
+    const stackCell = ref(0);
+    const roster = ref<HTMLDialogElement>();
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const confetti = useConfetti();
+    const roll = computed(() => describeRoll(gameState.value));
+    const queue: GameState[] = [];
+    let latest = props.initialGameState;
+    let timer: ReturnType<typeof setTimeout>;
 
-    // Step-by-step token movement animation
-    async function animatePlayerMove(lastMove: any) {
-      isAnimating.value = true;
-      const { player: playerNum, from, finalTo, snakeOrLadder } = lastMove;
-
-      const maxCell = gameState.value.gridSize * gameState.value.gridSize;
-      const rollAmount = gameState.value.lastRoll || 1;
-
-      // Compute path cells (supports bounce back)
-      const path: number[] = [];
-      const target = from + rollAmount;
-      if (target > maxCell) {
-        // Go forward to maxCell
-        for (let cell = from + 1; cell <= maxCell; cell++) {
-          path.push(cell);
-        }
-        // Go backward
-        const overshoot = target - maxCell;
-        for (let cell = maxCell - 1; cell >= maxCell - overshoot; cell--) {
-          path.push(cell);
-        }
-      } else {
-        for (let cell = from + 1; cell <= target; cell++) {
-          path.push(cell);
-        }
-      }
-
-      // Step-by-step walk
-      for (const stepCell of path) {
-        localPositions.value[playerNum] = stepCell;
-        await new Promise((resolve) => setTimeout(resolve, 200));
-      }
-
-      // Resolve snake head slide or ladder climb
-      if (snakeOrLadder) {
-        await new Promise((resolve) => setTimeout(resolve, 400));
-        localPositions.value[playerNum] = finalTo;
-        // Wait for sliding transition to end
-        await new Promise((resolve) => setTimeout(resolve, 600));
-      }
-
+    function settle() {
+      clearTimeout(timer);
+      queue.length = 0;
       isAnimating.value = false;
+      gameState.value = latest;
+      localPositions.value = { ...latest.positions };
+      confetti.cleanup();
+    }
 
-      // Ensure local state matches server state completely
-      if (gameState.value) {
-        Object.keys(gameState.value.positions).forEach((pNum) => {
-          localPositions.value[Number(pNum)] = gameState.value.positions[Number(pNum)];
-        });
+    function playNext() {
+      const state = queue.shift();
+      if (!state) {
+        isAnimating.value = false;
+        gameState.value = latest;
+        if (latest.winner) confetti.fire();
+        return;
       }
+      gameState.value = state;
+      const path = roll.value;
+      if (!path || (localPositions.value[path.move.player] ?? 1) !== path.move.from) {
+        settle();
+        return;
+      }
+      isAnimating.value = true;
+      const positions = state.positions;
+      const { player, snakeOrLadder, finalTo } = path.move;
+      const steps = [...path.steps];
+      if (snakeOrLadder) steps.push(finalTo);
+      let index = 0;
+      function advance() {
+        if (index === steps.length) {
+          localPositions.value = { ...positions };
+          playNext();
+          return;
+        }
+        localPositions.value[player] = steps[index++];
+        const jumping = snakeOrLadder && index >= steps.length - 1;
+        timer = setTimeout(advance, jumping ? 420 : 165);
+      }
+      timer = setTimeout(advance, 150);
+    }
+
+    function clearPending() {
+      rolling.value = false;
+    }
+
+    function restore({ gameState: state }: { gameState: GameState }) {
+      latest = state;
+      clearPending();
+      settle();
     }
 
     const game = useGame({
-      socket: props.socket as any,
+      socket: props.socket,
       player: props.player,
       roomKey: props.roomKey,
       gameState,
-      gameOver: () => !!gameState.value?.winner,
+      gameOver: () => !!latest.winner,
       lobbyRoute: '/snakes-ladders/lobby',
-      onGameState: (newState: any) => {
-        const oldState = gameState.value;
-        gameState.value = newState;
-
-        if (newState.totalMoves === 0) {
-          waiting.value = false;
-          // Reset token positions instantly on game reset
-          Object.keys(newState.positions).forEach((pNum) => {
-            localPositions.value[Number(pNum)] = newState.positions[Number(pNum)];
-          });
-        }
-
-        if (newState.winner) {
-          setTimeout(() => confetti.fire(), 300);
-        }
-
-        // Handle dice roll animation and token stepping trigger
-        if (oldState && newState.totalMoves > oldState.totalMoves && newState.lastMove) {
-          // If the dice is not spinning yet, start it
-          if (!rolling.value) {
-            rolling.value = true;
-          }
-
-          let cycleCount = 0;
-          const spinInterval = setInterval(() => {
-            activeDiceVal.value = Math.floor(Math.random() * 6) + 1;
-            cycleCount++;
-            if (cycleCount > 6) {
-              clearInterval(spinInterval);
-              activeDiceVal.value = newState.lastRoll;
-              rolling.value = false;
-              // Trigger token steps
-              animatePlayerMove(newState.lastMove);
-            }
-          }, 80);
-        } else {
-          // Force sync if no animations
-          if (!isAnimating.value) {
-            Object.keys(newState.positions).forEach((pNum) => {
-              localPositions.value[Number(pNum)] = newState.positions[Number(pNum)];
-            });
-          }
-          if (newState.lastRoll !== null) {
-            activeDiceVal.value = newState.lastRoll;
-          }
-        }
+      onMounted() {
+        motion.addEventListener('change', settle);
+        props.socket.on('invalid-move', clearPending);
+        props.socket.on('reconnect-success', restore);
       },
+      onBeforeUnmount() {
+        motion.removeEventListener('change', settle);
+        props.socket.off('invalid-move', clearPending);
+        props.socket.off('reconnect-success', restore);
+        settle();
+      },
+      onGameState(state: GameState, { setReady }) {
+        const delta = state.totalMoves - latest.totalMoves;
+        latest = state;
+        if (delta === 0 && state.totalMoves > 0) {
+          if (!isAnimating.value) gameState.value = state;
+          return;
+        }
+        clearPending();
+        roster.value?.close();
+        if (!state.totalMoves) setReady(false);
+        if (delta !== 1 || motion.matches || !state.totalMoves) {
+          settle();
+          return;
+        }
+        queue.push(state);
+        if (!isAnimating.value) playNext();
+      },
+    });
+
+    const stacks = computed(() => {
+      const groups: Record<number, GameState['players']> = {};
+      for (const p of [...gameState.value.players].sort((a, b) => a.player - b.player)) {
+        const square = localPositions.value[p.player] ?? 1;
+        (groups[square] ??= []).push(p);
+      }
+      return groups;
     });
 
     return {
       ...game,
-      gameState,
-      isHowToPlayOpen,
-      rolling,
-      activeDiceVal,
-      isAnimating,
-      localPositions,
-      waiting,
+      gameState, isHowToPlayOpen, rolling, isAnimating, localPositions,
+      roll, stacks, roster, stackCell,
     };
   },
   computed: {
@@ -387,7 +353,7 @@ export default defineComponent({
       return !!(this.gameState && this.gameState.players);
     },
     gameOver(): boolean {
-      return !!this.gameState.winner;
+      return !!this.gameState.winner && !this.isAnimating;
     },
     maxCell(): number {
       return this.gameState.gridSize * this.gameState.gridSize;
@@ -400,11 +366,14 @@ export default defineComponent({
       }
       return cellsArr;
     },
+    displaySeat(): number {
+      return this.isAnimating && this.roll ? this.roll.move.player : this.gameState.currentPlayer;
+    },
     isMyTurn(): boolean {
       return this.gameState.currentPlayer === this.player;
     },
     activePlayerName(): string {
-      const activeP = this.gameState.players.find((p: any) => p.player === this.gameState.currentPlayer);
+      const activeP = this.gameState.players.find((p) => p.player === this.gameState.currentPlayer);
       return activeP?.name || `Player ${this.gameState.currentPlayer}`;
     },
     // Generate absolute rail lines and steps for SVG drawing
@@ -449,7 +418,7 @@ export default defineComponent({
           });
         }
 
-        list.push({ rail1, rail2, rungs });
+        list.push({ bottom, rail1, rail2, rungs });
       });
       return list;
     },
@@ -493,23 +462,8 @@ export default defineComponent({
   },
   methods: {
     rollDie() {
-      if (!this.isMyTurn || this.isAnimating || this.rolling || this.gameOver) return;
+      if (!this.socket.connected || !this.isMyTurn || this.isAnimating || this.rolling || this.gameOver) return;
       this.rolling = true;
-
-      // Play a quick local roll effect, but wait for game state update from socket
-      let localCycle = 0;
-      const interval = setInterval(() => {
-        if (!this.rolling) {
-          clearInterval(interval);
-          return;
-        }
-        this.activeDiceVal = Math.floor(Math.random() * 6) + 1;
-        localCycle++;
-        // Limit local roll preview if network is slow
-        if (localCycle > 20) {
-          clearInterval(interval);
-        }
-      }, 70);
 
       this.socket.emit('make-move', {
         roomKey: this.roomKey,
@@ -526,6 +480,16 @@ export default defineComponent({
       const x = ((c + 0.5) / N) * 100;
       const y = 100 - ((r + 0.5) / N) * 100;
       return { x, y, r, c };
+    },
+    pieceStyle(seat: number) {
+      const cell = this.localPositions[seat] ?? 1;
+      const { x, y } = this.getCellCoords(cell);
+      const offset = (this.stacks[cell][0].player === seat ? -33 : 33) / this.gameState.gridSize;
+      return {
+        left: `${x + offset}%`, top: `${y + offset}%`,
+        backgroundColor: this.getPlayerColor(seat),
+        width: `${34 / this.gameState.gridSize}%`,
+      };
     },
     getCellStyle(cell: number) {
       const N = this.gameState.gridSize;
@@ -556,7 +520,7 @@ export default defineComponent({
       return colors[(cell + r) % colors.length];
     },
     showDot(dotIndex: number): boolean {
-      const val = this.activeDiceVal || 1;
+      const val = this.gameState.lastRoll || 1;
       if (dotIndex === 4) return val === 1 || val === 3 || val === 5;
       if (dotIndex === 1) return val === 4 || val === 5 || val === 6;
       if (dotIndex === 2) return val === 2 || val === 3 || val === 4 || val === 5 || val === 6;
@@ -579,66 +543,93 @@ export default defineComponent({
       ];
       return colors[(playerNum - 1) % colors.length];
     },
-    getTokenStyle(playerNum: number) {
-      const currentCell = this.localPositions[playerNum] || 1;
-      const coords = this.getCellCoords(currentCell);
-      const N = this.gameState.gridSize;
-      const tokenPx = N >= 12 ? 14 : N >= 10 ? 17 : 20;
-      const fontSize = N >= 12 ? '8px' : '10px';
-
-      // Align token spacing offsets if multiple players land on the same square
-      const playersOnSameCell = Object.entries(this.localPositions)
-        .filter(([_, cellVal]) => cellVal === currentCell)
-        .map(([pNum, _]) => Number(pNum))
-        .sort((a, b) => a - b);
-
-      const playerIdx = playersOnSameCell.indexOf(playerNum);
-
-      let offsetX = 0;
-      let offsetY = 0;
-
-      if (playersOnSameCell.length > 1) {
-        const total = playersOnSameCell.length;
-        const cellPct = 100 / N;
-        if (total <= 4) {
-          const angle = (playerIdx / total) * 2 * Math.PI + Math.PI / 4;
-          const radius = cellPct * 0.28;
-          offsetX = Math.cos(angle) * radius;
-          offsetY = Math.sin(angle) * radius;
-        } else {
-          const cols = Math.ceil(total / 2);
-          const col = playerIdx % cols;
-          const row = Math.floor(playerIdx / cols);
-          offsetX = ((col / Math.max(1, cols - 1)) - 0.5) * cellPct * 0.65;
-          offsetY = (row - 0.5) * cellPct * 0.48;
-        }
-      }
-
-      return {
-        width: `${tokenPx}px`,
-        height: `${tokenPx}px`,
-        fontSize,
-        left: `calc(${coords.x}% - ${tokenPx / 2}px + ${offsetX}%)`,
-        top: `calc(${coords.y}% - ${tokenPx / 2}px + ${offsetY}%)`,
-        backgroundColor: this.getPlayerColor(playerNum),
-      };
-    },
   },
 });
 </script>
 
 <style scoped>
-/* Token sliding transitions */
-.token-move-move {
-  transition: all 0.3s ease-in-out;
+.snakes-board { container-type: inline-size; }
+.number {
+  z-index: 11;
+  font: 900 clamp(9px, 2.7cqw, 13px)/1 system-ui;
+  color: #171423;
+  -webkit-text-stroke: 2px #ffffffba;
+  paint-order: stroke fill;
+}
+:global(.dark .snakes-board .number) {
+  color: white;
+  -webkit-text-stroke-color: #10101b;
+}
+.connectors g[transform]:not(.used), .connectors > g:not([stroke], .used) { opacity: .52; }
+.connectors .used {
+  filter: drop-shadow(0 0 2px #ffce00);
+}
+.piece, .stack span {
+  position: absolute;
+  z-index: 20;
+  border-radius: 50%;
+  border: 1px solid black;
+  display: grid;
+  place-items: center;
+  font: 900 clamp(8px, 2.4cqw, 12px)/1 system-ui;
+  color: white;
+  text-shadow: 0 1px 2px black;
+  pointer-events: none;
+}
+.piece { aspect-ratio: 1; transform: translate(-50%, -50%); }
+.piece.active { box-shadow: 0 0 0 2px #ffda29; z-index: 21; }
+.piece.moving { transition: left 145ms linear, top 145ms linear; }
+.stack {
+  position: absolute;
+  inset: -1px;
+  z-index: 22;
+  cursor: pointer;
+}
+.stack span {
+  bottom: 0;
+  right: 0;
+  background: #221d35;
+  border-radius: 4px;
+  padding: 1px 2px;
+}
+@container (max-width: 310px) {
+  .number:has(+ .stack) { transform: translateY(-3px); }
+  .stack span {
+    bottom: -1px;
+    padding: 0 2px;
+    border: 0;
+    background: #ffda29;
+    color: #171423;
+    text-shadow: none;
+  }
+}
+.stack:focus-visible { outline: 3px solid #1661ef; }
+.snakes-controls {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 14px;
+}
+.caption {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: clamp(12px, 3.5vw, 15px);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 680px) and (orientation: portrait) {
+  .snakes-controls { padding-right: 4.75rem; }
+  .caption { margin-right: -4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snakes-page * { transition: none; animation: none; }
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
   .snakes-page {
-    padding-block: 0.35rem;
+    padding-block: 0.2rem;
   }
 
-  .snakes-legend {
+  .snakes-header span, .snakes-legend {
     display: none;
   }
 
@@ -650,13 +641,26 @@ export default defineComponent({
   }
 
   .snakes-board {
-    width: min(calc(100dvh - 110px), 320px);
+    width: min(calc(100dvh - 134px), calc(100vw - 202px), 320px);
   }
 
   .snakes-controls {
-    width: 15rem;
+    width: clamp(10rem, calc(100vw - 100dvh + 10px), 15rem);
+    display: flex;
     flex-direction: column;
-    align-items: stretch;
+    align-items: center;
+  }
+  .snakes-controls > div:first-of-type {
+    width: 56px;
+    height: 56px;
+    padding: 6px;
+  }
+  .snakes-controls > div:first-of-type .grid > div {
+    width: 9px;
+    height: 9px;
+  }
+  .snakes-controls > div:last-child {
+    width: 100%;
   }
 }
 </style>

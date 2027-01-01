@@ -381,7 +381,7 @@
       },
       {
         "title": "Roll a Six",
-        "desc": "Rolling a 6 grants you an immediate extra turn! Roll wisely."
+        "desc": "Roll a 6 to roll again, unless you reached the finish and won."
       },
       {
         "title": "Winning",

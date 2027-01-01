@@ -1108,9 +1108,14 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
             : undefined;
           const prevGridSize = room.gameId === 'jigsaw' ? room.gameState.gridSize : undefined;
           const prevBlazingTimer = room.gameId === 'blazing-eights' ? room.gameState.turnTimerSeconds : undefined;
-          room.gameState = room.gameId === 'blazing-eights'
-            ? (game.resetState as any)(room.gameState.players, prevBlazingTimer ?? 0)
-            : game.resetState(room.gameState.players);
+          if (room.gameId === 'snakes-ladders') {
+            const snakes = game as typeof import('./games/snakesLadders.js');
+            room.gameState = snakes.resetState(room.gameState.players, room.gameState);
+          } else if (room.gameId === 'blazing-eights') {
+            room.gameState = (game.resetState as any)(room.gameState.players, prevBlazingTimer ?? 0);
+          } else {
+            room.gameState = game.resetState(room.gameState.players);
+          }
           if (trivia && !customTopic) room.gameState.triviaOptions = trivia.triviaOptions;
           if (nextDeck) room.gameState.triviaOptions = { customTopic, aiQuestions: nextDeck };
           if (prevGridSize !== undefined) {

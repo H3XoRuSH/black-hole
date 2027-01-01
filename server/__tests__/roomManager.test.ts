@@ -1,3 +1,4 @@
+import * as snakesLadders from '../games/snakesLadders.js';
 import * as bingo from '../games/bingo.js';
 import { describe, expect, it, vi } from 'vitest';
 import { createRoomManager } from '../roomManager.js';
@@ -22,6 +23,27 @@ describe('roomManager.makeMove turn checking', () => {
       to: vi.fn(() => ({ emit: vi.fn() })),
     } as any;
   };
+
+  it('starts every seat on square one and retains random board settings on replay', async () => {
+    const rm = createRoomManager({ 'snakes-ladders': snakesLadders });
+    const a = createMockSocket('a');
+    const b = createMockSocket('b');
+    const emit = vi.fn();
+    const io = { to: () => ({ emit }), emit } as any;
+    const key = rm.createRoom('snakes-ladders', a)!;
+    const options = { boardType: 'random', gridSize: 12, snakesCount: 2, laddersCount: 5 } as const;
+    rm.setSnakesLaddersOptions(key, a, options, io);
+    rm.joinRoom(key, 'snakes-ladders', b, io);
+    rm.toggleReady(key, a, io);
+    rm.toggleReady(key, b, io);
+    rm.startGame(key, a, io);
+    const expected = { ...options, positions: { 1: 1, 2: 1 }, totalMoves: 0, currentPlayer: 1 };
+    expect(emit).toHaveBeenCalledWith('room-started', expect.objectContaining({ gameState: expect.objectContaining(expected) }));
+    emit.mockClear();
+    await rm.newGame(key, a, io);
+    await rm.newGame(key, b, io);
+    expect(emit).toHaveBeenCalledWith('game-state', expect.objectContaining(expected));
+  });
 
   it('allows any player to make a move in noTurns games like Jigsaw', async () => {
     const rm = createRoomManager({
