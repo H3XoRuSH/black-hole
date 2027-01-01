@@ -1,3 +1,4 @@
+import * as bingo from '../games/bingo.js';
 import { describe, expect, it, vi } from 'vitest';
 import { createRoomManager } from '../roomManager.js';
 import * as jigsaw from '../games/jigsaw.js';
@@ -244,6 +245,96 @@ describe('roomManager.makeMove turn checking', () => {
     expect(socketP1.emit).toHaveBeenCalledWith('room-error', {
       message: 'Game has already started.',
     });
+  });
+
+  it('keeps Bingo private and on one clock through reconnect, exhaustion and replay', async (context) => {
+    vi.useFakeTimers();
+    context.onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const rm = createRoomManager({ bingo: bingo as any });
+    const host = createMockSocket('host');
+    const guest = createMockSocket('guest');
+    const views: Record<string, bingo.BingoGameState> = {};
+    const io = {
+      to: (id: string) => ({
+        emit(event: string, payload: any) {
+          if (event === 'room-started' || event === 'game-state') {
+            views[id] = structuredClone(payload.gameState ?? payload);
+          }
+        },
+      }),
+    } as any;
+    const roomKey = rm.createRoom('bingo', host);
+    const token = host.emit.mock.calls[0][1].sessionToken;
+    rm.joinRoom(roomKey, 'bingo', guest, io);
+    rm.toggleReady(roomKey, host, io);
+    rm.toggleReady(roomKey, guest, io);
+    rm.startGame(roomKey, host, io);
+    const privateView = (id: string, seat: number) => {
+      expect(Object.keys(views[id].cards)).toEqual([String(seat)]);
+      expect(Object.keys(views[id].daubed)).toEqual([String(seat)]);
+      expect(views[id]).not.toHaveProperty('moveHistory');
+    };
+    privateView('host', 1);
+    privateView('guest', 2);
+    vi.advanceTimersByTime(7000);
+    rm.handleDisconnect('host', io);
+    vi.advanceTimersByTime(4000);
+    const returned = createMockSocket('returned');
+    rm.reconnectRoom(roomKey, 1, returned, io, token);
+    expect(views.returned.cards).toEqual(views.host.cards);
+    expect(views.returned.drawnNumbers).toHaveLength(2);
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(75 * 5000 - 11000);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(10000);
+    expect([...views.returned.drawnNumbers].sort((a, b) => a - b)).toEqual(Array.from({ length: 75 }, (_, i) => i + 1));
+    expect(views.guest.drawnNumbers).toEqual(views.returned.drawnNumbers);
+    for (const socket of [returned, guest]) {
+      for (const col of [0, 1, 3, 4]) {
+        await rm.makeMove({ roomKey, action: 'daub', row: 2, col }, socket, io);
+      }
+    }
+    privateView('returned', 1);
+    privateView('guest', 2);
+    await Promise.all([returned, guest].map((socket) => rm.makeMove({ roomKey, action: 'call-bingo' }, socket, io)));
+    expect(views.guest.winningPlayer).toBe(1);
+    expect(guest.emit).toHaveBeenCalledWith('invalid-move', expect.anything());
+    rm.handleDisconnect('returned', io);
+    const winner = createMockSocket('winner');
+    rm.reconnectRoom(roomKey, 1, winner, io, token);
+    privateView('winner', 1);
+    expect(winner.emit).toHaveBeenCalledWith('reconnect-success', expect.objectContaining({
+      gameState: expect.objectContaining({
+        cards: views.host.cards, daubed: views.returned.daubed, winningPlayer: 1,
+        winningLine: ['2,0', '2,1', '2,2', '2,3', '2,4'],
+      }),
+    }));
+    await rm.newGame(roomKey, winner, io);
+    await rm.newGame(roomKey, guest, io);
+    privateView('winner', 2);
+    privateView('guest', 1);
+    expect(views.winner.daubed).toEqual({ 2: ['2,2'] });
+    expect(views.winner.winningLine).toBeUndefined();
+    vi.advanceTimersByTime(4999);
+    expect(views.winner.drawnNumbers).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(views.winner.drawnNumbers).toHaveLength(1);
+    expect(views.guest.drawnNumbers).toEqual(views.winner.drawnNumbers);
+
+    // With one call left, at most one row can still be missing a number.
+    vi.advanceTimersByTime(73 * 5000);
+    const { cards, drawnNumbers } = views.guest;
+    const row = cards[1].findIndex((numbers) => numbers.every((n) => drawnNumbers.includes(n)));
+    for (let col = 0; col < 5; col++) {
+      await rm.makeMove({ roomKey, action: 'daub', row, col }, guest, io);
+    }
+    await rm.makeMove({ roomKey, action: 'call-bingo' }, guest, io);
+    expect(views.winner.winningPlayer).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(5000);
+    expect(views.winner.drawnNumbers).toHaveLength(74);
   });
 
   it('restores the winning Connect Four line and cancels room expiry', async (context) => {

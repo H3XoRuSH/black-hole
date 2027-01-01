@@ -1,17 +1,8 @@
-import type { Player, Room } from '../../src/types/shared.js';
+import type { BingoGameState, Room, Player } from '../../src/types/shared.js';
+import { bingoLine } from '../../src/utils/bingo.js';
 
+export type { BingoGameState };
 export const noTurns = true;
-
-export interface BingoGameState {
-  cards: Record<number, number[][]>;
-  daubed: Record<number, string[]>;
-  drawnNumbers: number[];
-  phase: string;
-  winner: string;
-  players: Player[];
-  currentPlayer: number;
-  totalMoves: number;
-}
 
 const generateCardArray = (): number[][] => {
   const card: number[][] = Array.from({ length: 5 }, () => Array(5).fill(0));
@@ -46,21 +37,6 @@ const generateCardsForPlayers = (players: Player[]): { cards: Record<number, num
     daubed[p.player] = ['2,2'];
   });
   return { cards, daubed };
-};
-
-const checkBingo = (card: number[][], daubedSet: Set<string>): boolean => {
-  const isDaubed = (r: number, c: number) => daubedSet.has(`${r},${c}`) || (r === 2 && c === 2);
-
-  for (let r = 0; r < 5; r++) {
-    if ([0, 1, 2, 3, 4].every((c) => isDaubed(r, c))) return true;
-  }
-  for (let c = 0; c < 5; c++) {
-    if ([0, 1, 2, 3, 4].every((r) => isDaubed(r, c))) return true;
-  }
-  if ([0, 1, 2, 3, 4].every((i) => isDaubed(i, i))) return true;
-  if ([0, 1, 2, 3, 4].every((i) => isDaubed(i, 4 - i))) return true;
-
-  return false;
 };
 
 export const createInitialState = (playerId: string): BingoGameState => {
@@ -112,13 +88,18 @@ export const makeMove = (
     return false;
   }
 
+  if (gameState.winner) {
+    socket.emit('invalid-move', { message: 'Game is already over.' });
+    return false;
+  }
+
   if (data.action === 'daub') {
     const { row, col } = data;
     if (row === undefined || col === undefined) {
       socket.emit('invalid-move', { message: 'Missing row/col.' });
       return false;
     }
-    if (row < 0 || row > 4 || col < 0 || col > 4) {
+    if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row > 4 || col < 0 || col > 4) {
       socket.emit('invalid-move', { message: 'Invalid cell.' });
       return false;
     }
@@ -147,17 +128,15 @@ export const makeMove = (
   }
 
   if (data.action === 'call-bingo') {
-    if (gameState.winner) {
-      socket.emit('invalid-move', { message: 'Game is already over.' });
-      return false;
-    }
     const card = gameState.cards[player.player];
     if (!card) {
       socket.emit('invalid-move', { message: 'No card found.' });
       return false;
     }
-    const daubedSet = new Set(gameState.daubed[player.player] || []);
-    if (checkBingo(card, daubedSet)) {
+    const line = bingoLine(gameState.daubed[player.player] || []);
+    if (line) {
+      gameState.winningLine = line;
+      gameState.winningPlayer = player.player;
       const winnerName = player.name || `Player ${player.player}`;
       gameState.winner = `${winnerName} wins!`;
       gameState.phase = 'game-over';

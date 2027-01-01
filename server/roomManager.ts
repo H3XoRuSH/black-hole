@@ -133,6 +133,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
       }
       const pick = remaining[Math.floor(Math.random() * remaining.length)];
       gameState.drawnNumbers.push(pick);
+      if (remaining.length === 1) stopBingoTimer(roomKey);
       gameState.totalMoves++;
       gameState.players.forEach((p: any) => (p.ready = false));
       if (!gameState.moveHistory) {
@@ -1046,7 +1047,7 @@ export function createRoomManager(gamesRegistry: Record<string, GameModule>) {
         return;
       }
       const trivia = room.gameId === 'trivia' ? room.gameState as TGS : undefined;
-      if (['word-bomb', 'pictionary'].includes(room.gameId) && !room.gameState.winner) return;
+      if (['word-bomb', 'pictionary', 'bingo'].includes(room.gameId) && !room.gameState.winner) return;
       if (trivia && (trivia.phase !== 'game-over' || trivia.triviaOptions.isGeneratingAi)) return;
       player.ready = true;
       io.to(roomKey).emit('player-ready', { player: player.player });

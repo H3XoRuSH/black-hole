@@ -3,13 +3,14 @@
     class="bingo-page flex-grow flex flex-col items-center h-full p-2 sm:p-4 md:p-6 pb-safe select-none overflow-hidden"
   >
     <div class="w-full max-w-lg flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1.5 sm:mb-2 flex-shrink-0">
-      <div class="flex items-center gap-1.5 sm:gap-2">
-        <span class="text-xs text-neo-text/70 font-mono font-bold">Drawn: {{ gameState.drawnNumbers.length }}/75</span>
+      <div class="flex items-center gap-1 sm:gap-2">
+        <span class="text-xs text-neo-text/70 font-mono font-bold">Drawn {{ gameState.drawnNumbers.length }}/75</span>
         <span class="text-[11px] font-black uppercase px-1.5 py-0.5 border border-black bg-neo-secondary/30 text-neo-text">
           {{ gameState.players.length }}P
         </span>
         <button
           type="button"
+          v-if="muted || speechUnlocked"
           @click="toggleMute"
           class="p-2 sm:p-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 flex items-center justify-center rounded-lg hover:bg-neo-muted/20 transition-colors cursor-pointer active:scale-95 touch-manipulation"
           :title="muted ? 'Unmute announcements' : 'Mute announcements'"
@@ -24,12 +25,12 @@
           </svg>
         </button>
         <button
-          v-if="!muted && !speechUnlocked && !gameOver"
+          v-else
           type="button"
           @click="unlockSpeech"
-          class="text-[11px] font-black uppercase px-2 py-1 border border-black bg-neo-secondary text-black cursor-pointer touch-manipulation"
+          class="text-[11px] font-black uppercase px-2 min-h-11 border border-black bg-neo-secondary text-black cursor-pointer touch-manipulation"
         >
-          Enable Voice
+          Enable voice
         </button>
       </div>
       <div class="flex items-center gap-2">
@@ -56,75 +57,77 @@
       </div>
     </div>
 
-    <div v-if="gameOver" class="text-base sm:text-lg font-black text-green-600 dark:text-green-400 mb-1 flex-shrink-0 text-center break-words w-full max-w-lg px-2 animate-slide-up">
-      Game Over! {{ gameState.winner }}
-    </div>
-
-    <div class="bingo-body flex-grow min-h-0 flex flex-col items-center justify-start w-full overflow-y-auto py-1">
-      <div class="bingo-card-wrap bg-white dark:bg-neo-card-bg text-neo-text neo-border neo-shadow-sm sm:neo-shadow p-2 sm:p-3 rounded-none w-full max-w-[332px] sm:max-w-[400px]">
-        <div class="grid grid-cols-5 gap-1 mb-1">
-          <div
-            v-for="letter in ['B', 'I', 'N', 'G', 'O']"
-            :key="letter"
-            class="text-center text-xs sm:text-sm font-black text-neo-text/70 uppercase"
-          >{{ letter }}</div>
+    <div class="w-full max-w-[400px] flex flex-col min-h-0 items-center gap-2">
+      <div class="w-full flex gap-1 items-center font-black text-xs sm:text-sm tabular-nums">
+        <div class="flex-1 grid grid-cols-5 gap-1 items-center" aria-label="Latest calls, newest first">
+          <template v-if="recent.length">
+            <span v-for="(n, i) in recent" :key="n"
+              class="text-center whitespace-nowrap"
+              :class="i === 0 ? 'bg-neo-secondary text-black neo-border-2 py-2 text-base sm:text-xl' : 'text-neo-text/80'"
+            >{{ callLabel(n) }}</span>
+          </template>
+          <span v-else class="col-span-5">First call in a few seconds…</span>
         </div>
-        <div class="grid grid-cols-5 gap-1">
+        <button class="min-h-11 px-2 underline cursor-pointer" @click="historyDialog?.showModal()">History</button>
+      </div>
+      <span class="sr-only" aria-live="polite" aria-atomic="true">{{ announcement }}</span>
+      <div v-if="gameOver" role="status" class="font-black text-center break-all">{{ gameState.winner }}</div>
+      <div v-else class="text-xs font-bold text-center">
+        {{ gameState.drawnNumbers.length === 75 ? 'All called! You can still mark and claim.' : 'Tap dashed numbers to mark them.' }}
+      </div>
+
+      <div class="w-full overflow-y-auto p-1">
+        <div class="bingo-card-wrap mx-auto bg-neo-card-bg neo-border neo-shadow-sm p-2 grid grid-cols-5 gap-1">
+          <span v-for="letter in 'BINGO'" :key="letter" class="text-center text-sm font-black">{{ letter }}</span>
           <button
-            v-for="(_, idx) in 25"
-            :key="idx"
+            v-for="cell in cells"
+            :key="cell.key"
             type="button"
-            class="aspect-square flex items-center justify-center rounded-none text-sm sm:text-base font-black transition-all duration-100 cursor-pointer active:scale-95 touch-manipulation"
-            :class="getCellClass(idx)"
-            @click="daubCell(idx)"
+            class="relative aspect-square flex items-center justify-center border-2 text-lg sm:text-xl font-black touch-manipulation"
+            :class="cell.winning ? 'bg-neo-secondary text-black border-black outline-2 outline-black'
+              : cell.marked ? 'bg-emerald-700 text-white border-black'
+                : cell.called ? 'bg-amber-200 text-black border-dashed border-black enabled:cursor-pointer'
+                  : 'border-neo-text/25'"
+            :aria-label="cell.label"
+            :disabled="gameOver || !cell.called || cell.marked"
+            @click="daubCell(cell.row, cell.col)"
           >
-            <span v-if="getCellNumber(idx) !== 0">{{ getCellNumber(idx) }}</span>
-            <span v-else class="text-yellow-500 dark:text-yellow-400 text-[10px] sm:text-xs font-black">FREE</span>
+            <span v-if="cell.number">{{ cell.number }}</span>
+            <span v-else class="text-[10px] sm:text-xs">FREE</span>
+            <span v-if="cell.marked" aria-hidden="true" class="absolute top-0 right-0.5 text-xs leading-none">{{ cell.winning ? '★' : '✓' }}</span>
           </button>
         </div>
-
-        <div class="bingo-status mt-3 text-center">
-          <div v-if="lastDrawnNumber !== null"
-            class="inline-flex items-center justify-center bg-neo-accent text-white rounded-none px-4 py-1.5 neo-border-2 neo-shadow-sm"
-          >
-            <span class="text-lg sm:text-xl font-black tracking-wider">{{ lastDrawnLetter }} {{ lastDrawnNumber }}</span>
-          </div>
-          <div v-else class="text-xs text-neo-text/60 italic font-bold">
-            {{ gameOver ? 'No number drawn' : 'Auto-drawing numbers...' }}
-          </div>
-
-          <details class="text-xs text-neo-text/70 mt-2" :open="isWideScreen">
-            <summary class="cursor-pointer font-bold select-none text-center hover:text-neo-accent py-2 touch-manipulation">
-              Drawn Numbers ({{ gameState.drawnNumbers.length }}/75)
-            </summary>
-            <div class="flex flex-wrap gap-1 mt-1 max-h-20 overflow-y-auto justify-center">
-              <span
-                v-for="n in gameState.drawnNumbers"
-                :key="n"
-                class="inline-block px-1.5 py-0.5 bg-neo-bg neo-border-2 rounded-none text-[10px] font-mono text-neo-text"
-              >{{ n }}</span>
-              <span v-if="gameState.drawnNumbers.length === 0" class="text-neo-text/40 italic">No numbers drawn yet</span>
-            </div>
-          </details>
-        </div>
       </div>
+
+      <dialog ref="historyDialog" class="m-auto w-[90vw] max-w-sm bg-neo-card-bg text-neo-text neo-border p-4 backdrop:bg-black/60" aria-label="Call history">
+        <div class="flex justify-between items-center font-black">
+          Latest first · {{ gameState.drawnNumbers.length }}/75
+          <button class="min-h-11 px-2 underline cursor-pointer" @click="historyDialog?.close()">Close</button>
+        </div>
+        <div class="grid grid-cols-5 gap-1 max-h-[60dvh] overflow-y-auto text-center font-bold text-sm">
+          <span v-for="n in [...gameState.drawnNumbers].reverse()" :key="n" class="py-1 bg-neo-bg">{{ callLabel(n) }}</span>
+          <span v-if="!recent.length" class="col-span-5">No calls yet</span>
+        </div>
+      </dialog>
     </div>
 
-    <div class="flex-shrink-0 w-full max-w-lg flex justify-center py-2 pb-safe animate-slide-up">
+    <div class="flex-shrink-0 w-full max-w-lg flex justify-center pt-2 pb-4">
       <button
         v-if="!gameOver"
         @click="callBingo"
-        class="bg-neo-accent text-white font-black px-8 py-2.5 min-h-11 rounded-none neo-btn uppercase tracking-wider text-sm touch-manipulation"
+        :disabled="!canClaim"
+        :class="canClaim ? 'bg-neo-secondary text-black ring-4 ring-emerald-600' : 'bg-neo-card-bg text-neo-text/70'"
+        class="font-black px-5 py-2.5 min-h-11 rounded-none neo-btn uppercase tracking-wider text-sm touch-manipulation"
       >
-        BINGO!
+        {{ canClaim ? 'Call BINGO!' : 'BINGO!' }}
       </button>
       <button
         v-else
-        @click="handlePlayAgain"
-        :disabled="waiting"
+        @click="newGame"
+        :disabled="ready"
         class="bg-neo-accent text-white font-black py-2.5 px-6 min-h-11 rounded-none transition-all duration-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0 cursor-pointer neo-btn uppercase tracking-wider touch-manipulation"
       >
-        <span v-if="waiting" class="flex items-center gap-1.5 justify-center">Waiting<WaitingIndicator /></span>
+        <span v-if="ready" class="flex items-center gap-1.5 justify-center">Waiting<WaitingIndicator /></span>
         <span v-else>Play Again</span>
       </button>
     </div>
@@ -144,6 +147,7 @@
 <script lang="ts">
 import { defineComponent, PropType, ref, watch } from 'vue';
 import { Socket } from 'socket.io-client';
+import { bingoLine } from '../../utils/bingo.js';
 import { useGame } from '../../composables/useGame.js';
 import { useSpeech } from '../../composables/useSpeech.js';
 import { useConfetti } from '../../composables/useConfetti.js';
@@ -176,7 +180,8 @@ export default defineComponent({
       }
     );
 
-    const waiting = ref(false);
+    const historyDialog = ref<HTMLDialogElement>();
+    const announcement = ref('');
     const isHowToPlayOpen = ref(false);
     const openHowToPlay = () => {
       isHowToPlayOpen.value = true;
@@ -187,27 +192,23 @@ export default defineComponent({
 
     const confetti = useConfetti();
     const { muted, unlocked: speechUnlocked, speak, toggleMute, unlockSpeech } = useSpeech();
-    const isWideScreen = ref(typeof window !== 'undefined' ? window.innerWidth >= 640 && window.innerHeight >= 600 : true);
-
-    let prevLen = gameState.value.drawnNumbers.length;
-    watch(() => gameState.value.drawnNumbers.length, (len) => {
-      if (len > prevLen) {
-        const num = gameState.value.drawnNumbers[len - 1];
-        let letter = '';
-        if (num <= 15) letter = 'B';
-        else if (num <= 30) letter = 'I';
-        else if (num <= 45) letter = 'N';
-        else if (num <= 60) letter = 'G';
-        else letter = 'O';
-        speak(`${letter} ${num}`);
+    const callLabel = (n: number) => `${'BINGO'[Math.floor((n - 1) / 15)]} ${n}`;
+    let socketId = props.socket.id;
+    watch(() => gameState.value.drawnNumbers, (calls, previous) => {
+      if (props.socket.id !== socketId || !calls.length) {
+        socketId = props.socket.id;
+        announcement.value = '';
+        historyDialog.value?.close();
+      } else if (calls.length === previous.length + 1) {
+        announcement.value = callLabel(calls[calls.length - 1]);
+        speak(announcement.value);
       }
-      prevLen = len;
     });
 
     watch(
       () => gameState.value?.winner,
       (winner) => {
-        if (winner) {
+        if (winner && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           confetti.fire();
         }
       }
@@ -220,24 +221,23 @@ export default defineComponent({
       gameState,
       gameOver: () => !!gameState.value?.winner,
       lobbyRoute: '/bingo/lobby',
-      onGameState: (newState: any) => {
-        gameState.value = newState;
-        if (newState.totalMoves === 0) {
-          waiting.value = false;
-        }
+      onGameState: (state: GameState, { setReady }) => {
+        gameState.value = state;
+        setReady(!!state.players.find((p) => p.player === props.player)?.ready);
       },
     });
 
     return {
       ...game,
       gameState,
-      waiting,
+      historyDialog,
+      announcement,
+      callLabel,
       isHowToPlayOpen,
       openHowToPlay,
       closeHowToPlay,
       muted,
       speechUnlocked,
-      isWideScreen,
       confetti,
       toggleMute,
       unlockSpeech,
@@ -250,96 +250,45 @@ export default defineComponent({
     gameOver() {
       return !!this.gameState.winner;
     },
-    myCard(): number[][] | null {
-      return this.gameState.cards?.[this.player] || null;
+    recent() {
+      return this.gameState.drawnNumbers.slice(-5).reverse();
     },
-    myDaubed(): Set<string> {
-      return new Set(this.gameState.daubed?.[this.player] || []);
+    canClaim() {
+      return !this.gameOver && !!bingoLine(this.gameState.daubed[this.player] || []);
     },
-    lastDrawnNumber(): number | null {
-      const nums = this.gameState.drawnNumbers;
-      return nums.length > 0 ? nums[nums.length - 1] : null;
-    },
-    lastDrawnLetter(): string {
-      if (this.lastDrawnNumber === null) return '';
-      const n = this.lastDrawnNumber;
-      if (n <= 15) return 'B';
-      if (n <= 30) return 'I';
-      if (n <= 45) return 'N';
-      if (n <= 60) return 'G';
-      return 'O';
+    cells() {
+      const state = this.gameState;
+      const marks = state.daubed[this.player] || [];
+      return (state.cards[this.player] || []).flatMap((numbers, row) => numbers.map((number, col) => {
+        const key = `${row},${col}`;
+        const marked = marks.includes(key);
+        const called = state.drawnNumbers.includes(number);
+        const winning = state.winningPlayer === this.player && state.winningLine?.includes(key);
+        const status = winning ? 'winning line' : marked ? 'marked' : called ? 'called' : 'uncalled';
+        const label = `${number ? this.callLabel(number) : 'Free'}, ${status}`;
+        return { key, row, col, number, marked, called, winning, label };
+      }));
     },
   },
   methods: {
-    rowCol(idx: number) {
-      return { r: Math.floor(idx / 5), c: idx % 5 };
-    },
-    getCellNumber(idx: number) {
-      if (!this.myCard) return 0;
-      const { r, c } = this.rowCol(idx);
-      return this.myCard[r][c];
-    },
-    getCellClass(idx: number) {
-      const { r, c } = this.rowCol(idx);
-      const key = `${r},${c}`;
-      const isDaubed = this.myDaubed.has(key);
-      const isFree = r === 2 && c === 2;
-
-      if (isFree && isDaubed) return 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 neo-border-2 border-emerald-500';
-      if (isFree) return 'bg-white dark:bg-neo-card-bg text-yellow-500 dark:text-yellow-400 neo-border-2';
-      if (isDaubed) return 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 line-through neo-border-2 border-emerald-500';
-      return 'bg-white dark:bg-neo-card-bg text-neo-text neo-border-2 [@media(hover:hover)]:hover:bg-neo-secondary dark:[@media(hover:hover)]:hover:bg-neo-secondary';
-    },
-    daubCell(idx: number) {
-      if (!this.speechUnlocked && !this.muted) {
-        this.unlockSpeech();
-      }
-      if (this.gameOver || !this.socket) return;
-      const { r, c } = this.rowCol(idx);
-      if (r === 2 && c === 2) return;
-      if (this.myDaubed.has(`${r},${c}`)) return;
-      this.socket.emit('make-move', { roomKey: this.roomKey, action: 'daub', row: r, col: c });
+    daubCell(row: number, col: number) {
+      if (!this.speechUnlocked && !this.muted) this.unlockSpeech();
+      this.socket.emit('make-move', { roomKey: this.roomKey, action: 'daub', row, col });
     },
     callBingo() {
-      if (this.gameOver || !this.socket) return;
-      this.socket.emit('make-move', { roomKey: this.roomKey, action: 'call-bingo' });
-    },
-    handlePlayAgain() {
-      if (this.waiting || !this.socket) return;
-      this.waiting = true;
-      this.socket.emit('new-game', { roomKey: this.roomKey });
+      if (this.canClaim) this.socket.emit('make-move', { roomKey: this.roomKey, action: 'call-bingo' });
     },
   },
 });
 </script>
 
 <style scoped>
-@media (orientation: landscape) and (max-height: 540px) {
-  .bingo-page {
-    padding-block: 0.35rem;
-  }
+.bingo-card-wrap {
+  max-width: clamp(256px, calc(100dvh - 280px), 388px);
+}
 
-  .bingo-card-wrap {
-    max-width: 540px;
-    display: grid;
-    grid-template-columns: minmax(0, min(calc(100dvh - 125px), 240px)) 1fr;
-    gap: 0.75rem;
-    align-items: center;
-  }
-
-  .bingo-card-wrap > div:first-child {
-    grid-column: 1;
-    margin-bottom: 0;
-  }
-
-  .bingo-card-wrap > div:nth-child(2) {
-    grid-column: 1;
-  }
-
-  .bingo-status {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    margin-top: 0;
-  }
+button:focus-visible {
+  outline: 3px solid var(--color-neo-text);
+  outline-offset: 1px;
 }
 </style>

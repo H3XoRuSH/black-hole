@@ -86,6 +86,8 @@ export interface BattleshipGameState {
 }
 
 export interface BingoGameState {
+  winningLine?: string[];
+  winningPlayer?: number;
   cards: Record<number, number[][]>;
   daubed: Record<number, string[]>;
   drawnNumbers: number[];

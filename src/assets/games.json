@@ -289,7 +289,7 @@
     "tags": [
       "multiplayer"
     ],
-    "description": "A classic multiplayer Bingo game for 2-8 players. The host draws numbers, and players mark their cards. First to complete a row, column, or diagonal shouts BINGO!",
+    "description": "Numbers are called every five seconds. Mark a row, column, or diagonal and be the first to call Bingo!",
     "route": "/bingo/lobby",
     "status": "active",
     "color": "#3939c6",
@@ -297,7 +297,7 @@
     "rules": [
       {
         "title": "Players",
-        "desc": "2 to 8 players can join. One player is the host who draws the numbers."
+        "desc": "2 to 8 players can join. The host starts the game when everyone is ready."
       },
       {
         "title": "Your Card",
@@ -305,15 +305,15 @@
       },
       {
         "title": "Drawing Numbers",
-        "desc": "The host clicks 'Draw Number' to randomly pick a number from 1-75 that hasn't been drawn yet."
+        "desc": "A new number from 1 to 75 is called automatically every five seconds. Open History to review all calls."
       },
       {
         "title": "Daubing",
-        "desc": "When a number is drawn, click on that number on your card to daub (mark) it."
+        "desc": "Tap a dashed number to mark it. You can catch up on missed numbers and call Bingo even after the last draw."
       },
       {
         "title": "Calling BINGO",
-        "desc": "If you daub all 5 cells in a row, column, or diagonal, click the BINGO! button to win. The server validates your card."
+        "desc": "Mark a full row, column, or diagonal, then press BINGO! The first valid claim wins."
       }
     ]
   },

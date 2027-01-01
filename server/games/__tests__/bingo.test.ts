@@ -139,6 +139,29 @@ describe('makeMove - call-bingo', () => {
     [5, 20, 35, 50, 65],
   ];
 
+  it.each([
+    ['2,0', '2,1', '2,2', '2,3', '2,4'],
+    ['0,2', '1,2', '2,2', '3,2', '4,2'],
+    ['0,0', '1,1', '2,2', '3,3', '4,4'],
+    ['0,4', '1,3', '2,2', '3,1', '4,0'],
+  ])('returns the validated line from %s through FREE', (...line) => {
+    const state = stateWithPlayers({
+      cards: { 1: completeCard },
+      daubed: { 1: ['2,2'] },
+      drawnNumbers: completeCard.flat().filter(Boolean),
+    });
+    const room = createRoom('bingo', state);
+    const socket = createSocketMock('p1');
+    for (const key of line.filter((key) => key !== '2,2')) {
+      const [row, col] = key.split(',').map(Number);
+      expect(makeMove(room, socket, { action: 'daub', row, col })).toBe(true);
+    }
+    expect(makeMove(room, socket, { action: 'call-bingo' })).toBe(true);
+    expect(state.winningLine).toEqual(line);
+    expect(state.winningPlayer).toBe(1);
+    expect(makeMove(room, socket, { action: 'daub', row: 0, col: 1 })).toBe(false);
+  });
+
   it('declares a winner when the player has a complete row', () => {
     const state = stateWithPlayers({
       cards: { 1: completeCard },
